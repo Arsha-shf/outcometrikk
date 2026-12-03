@@ -404,6 +404,17 @@ The web deployment target uses OpenNext and Cloudflare:
 pnpm nx run web:deploy
 ```
 
+The backend Render Blueprint is defined in [`render.yaml`](render.yaml). Connect
+this repository in Render as a Blueprint to create the API web service and its
+PostgreSQL database. `CD/API` builds the API image and triggers a Render deploy;
+`CD/Web` uses Nx affected-project analysis and deploys to Cloudflare only when
+the web project is affected. The API runs database migrations at startup and
+exposes `/api/health/status` for health checks. Set
+`DJANGO_CSRF_TRUSTED_ORIGINS` in Render to the public HTTPS origin of the web
+application before using authenticated browser writes. Add the Render service's
+deploy hook URL as the GitHub Actions secret `RENDER_DEPLOY_HOOK`; frontend
+changes also require `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+
 Production deployments must provide a real Django secret, secure session and
 CSRF cookie settings, the public HTTPS origin in
 `DJANGO_CSRF_TRUSTED_ORIGINS`, managed PostgreSQL and Redis, and a private
