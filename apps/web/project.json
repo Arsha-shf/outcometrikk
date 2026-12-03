@@ -16,6 +16,11 @@
       "options": {
         "cwd": "apps/web"
       },
+      "inputs": [
+        "production",
+        "^production",
+        { "env": "API_UPSTREAM" }
+      ],
       "outputs": ["{projectRoot}/.next"]
     },
     "start": {
@@ -46,7 +51,7 @@
       "cache": false
     },
     "deploy": {
-      "command": "opennextjs-cloudflare build && wrangler deploy",
+      "command": "opennextjs-cloudflare build --skipNextBuild && opennextjs-cloudflare deploy",
       "options": {
         "cwd": "apps/web"
       },

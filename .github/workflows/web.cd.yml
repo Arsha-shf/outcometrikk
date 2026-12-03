@@ -44,4 +44,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm nx run web:deploy
+          API_UPSTREAM: ${{ vars.API_UPSTREAM }}
+        run: |
+          if [ -z "$API_UPSTREAM" ]; then
+            echo "Set the API_UPSTREAM GitHub Actions variable to the public API base URL." >&2
+            exit 1
+          fi
+          pnpm nx run web:deploy
