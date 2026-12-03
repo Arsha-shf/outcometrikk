@@ -1,0 +1,53 @@
+version: 2
+
+multi-ecosystem-groups:
+  all-dependencies:
+    schedule:
+      interval: weekly
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    patterns:
+      - '*'
+    multi-ecosystem-group: all-dependencies
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  - package-ecosystem: uv
+    directories:
+      - /apps/api
+      - /libs/modules/calc
+    patterns:
+      - '*'
+    multi-ecosystem-group: all-dependencies
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  - package-ecosystem: docker
+    directory: /apps/api
+    patterns:
+      - '*'
+    multi-ecosystem-group: all-dependencies
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - '*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    patterns:
+      - '*'
+    multi-ecosystem-group: all-dependencies
+    groups:
+      security-updates:
+        applies-to: security-updates
+        patterns:
+          - '*'

@@ -1,0 +1,105 @@
+name: Dependabot Auto-Merge
+
+on:
+  workflow_run:
+    workflows: [CI, PR Validation, Dependabot PR Policy]
+    types: [completed]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: dependabot-automerge-${{ github.event.workflow_run.head_branch || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  merge-patch-updates:
+    if: github.event_name == 'pull_request_review' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reconcile eligible Dependabot pull requests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          REVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "pull_request_review" ]; then
+            candidates=$(gh pr view "$REVIEW_PR_NUMBER" --repo "$REPOSITORY" \
+              --json number,author,isDraft,labels --jq '[.]')
+          else
+            candidates=$(gh pr list --repo "$REPOSITORY" --state open --base main \
+              --author 'dependabot[bot]' --label 'automerge:patch' --limit 1000 \
+              --json number,author,isDraft,labels)
+          fi
+
+          other_pr_count=$(gh pr list --repo "$REPOSITORY" --state open --base main --limit 1000 \
+            --json author --jq '[.[] | select(.author.login != "dependabot[bot]")] | length')
+
+          while IFS= read -r pr; do
+            number=$(jq -r '.number' <<<"$pr")
+            author=$(jq -r '.author.login' <<<"$pr")
+            draft=$(jq -r '.isDraft' <<<"$pr")
+            has_label=$(jq -r '[.labels[].name] | index("automerge:patch") != null' <<<"$pr")
+
+            if [ "$author" != "dependabot[bot]" ] || [ "$draft" = "true" ] || [ "$has_label" != "true" ]; then
+              continue
+            fi
+
+            pr_data=$(gh pr view "$number" --repo "$REPOSITORY" \
+              --json mergeable,mergeStateStatus,headRefOid,reviewDecision)
+            mergeable=$(jq -r '.mergeable' <<<"$pr_data")
+            merge_state=$(jq -r '.mergeStateStatus' <<<"$pr_data")
+            head_sha=$(jq -r '.headRefOid' <<<"$pr_data")
+            review_decision=$(jq -r '.reviewDecision // "REVIEW_REQUIRED"' <<<"$pr_data")
+
+            if [ "$other_pr_count" -gt 0 ] && [ "$merge_state" = "BEHIND" ]; then
+              echo "Updating Dependabot PR #$number with main because other PRs are open."
+              if gh pr update-branch "$number" --repo "$REPOSITORY"; then
+                echo "PR #$number was updated; waiting for fresh CI before merging."
+              else
+                echo "PR #$number could not be updated (likely a conflict); leaving it open."
+              fi
+              continue
+            fi
+
+            if [ "$mergeable" = "CONFLICTING" ]; then
+              echo "PR #$number conflicts with main; leaving it open."
+              continue
+            fi
+            if [ "$mergeable" != "MERGEABLE" ]; then
+              echo "PR #$number mergeability is $mergeable; waiting for GitHub to recalculate."
+              continue
+            fi
+            if [ "$review_decision" = 'REVIEW_REQUIRED' ] || [ "$review_decision" = 'CHANGES_REQUESTED' ]; then
+              echo "PR #$number is waiting for required review."
+              continue
+            fi
+
+            runs=$(gh run list --repo "$REPOSITORY" --commit "$head_sha" --limit 100 \
+              --json name,event,status,conclusion,headSha,createdAt)
+            checks_ready=true
+            for workflow in 'CI' 'PR Validation'; do
+              run=$(jq -c --arg workflow "$workflow" --arg sha "$head_sha" \
+                '[.[] | select(.name == $workflow and .event == "pull_request" and .headSha == $sha)] | sort_by(.createdAt) | last // empty' \
+                <<<"$runs")
+              if [ -z "$run" ] || [ "$(jq -r '.status' <<<"$run")" != "completed" ] || [ "$(jq -r '.conclusion' <<<"$run")" != "success" ]; then
+                echo "PR #$number is waiting for successful $workflow checks on $head_sha."
+                checks_ready=false
+                break
+              fi
+            done
+
+            if [ "$checks_ready" != "true" ]; then
+              continue
+            fi
+
+            echo "All CI checks pass and PR #$number has no merge conflicts; merging with squash."
+            gh pr merge "$number" --repo "$REPOSITORY" --squash --delete-branch
+          done < <(jq -c '.[]' <<<"$candidates")

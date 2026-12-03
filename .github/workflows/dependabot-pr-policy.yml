@@ -1,0 +1,45 @@
+name: Dependabot PR Policy
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  label-patch-updates:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fetch Dependabot update metadata
+        id: metadata
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'automerge:patch') }}
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          skip-verification: true
+
+      - name: Create patch auto-merge label
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create 'automerge:patch' \
+            --repo "$REPOSITORY" \
+            --color 1D76DB \
+            --description 'Dependabot patch update eligible for CI-gated auto-merge' \
+            --force
+          gh pr edit "$PR_NUMBER" --repo "$REPOSITORY" --add-label 'automerge:patch'
+
+      - name: Remove patch auto-merge label from non-patch updates
+        if: steps.metadata.outputs.update-type != '' && steps.metadata.outputs.update-type != 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr edit "$PR_NUMBER" --repo "$REPOSITORY" --remove-label 'automerge:patch'

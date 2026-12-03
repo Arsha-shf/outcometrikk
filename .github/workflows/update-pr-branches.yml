@@ -1,0 +1,79 @@
+name: Update PR branches after main deploys
+
+on:
+  workflow_run:
+    workflows: [CI, CD/API, CD/Web]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-pr-branches-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  update-open-prs:
+    if: >-
+      github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_run')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Wait for CI and both CD workflows to succeed
+        id: readiness
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          MAIN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          runs=$(gh api "repos/$REPOSITORY/actions/runs?head_sha=$MAIN_SHA&per_page=100")
+
+          for workflow in 'CI' 'CD/API' 'CD/Web'; do
+            if [ "$workflow" = 'CI' ]; then
+              expected_event=push
+            else
+              expected_event=workflow_run
+            fi
+
+            run=$(jq -c --arg workflow "$workflow" --arg expected_event "$expected_event" \
+              '[.workflow_runs[] | select(.name == $workflow and .event == $expected_event and .head_branch == "main")] | sort_by(.run_number) | last // empty' \
+              <<<"$runs")
+
+            if [ -z "$run" ] || [ "$(jq -r '.status' <<<"$run")" != 'completed' ] || [ "$(jq -r '.conclusion' <<<"$run")" != 'success' ]; then
+              echo "$workflow has not succeeded for $MAIN_SHA; not updating PR branches."
+              exit 0
+            fi
+          done
+
+          echo "All three main workflows succeeded for $MAIN_SHA."
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Merge main into every open PR branch
+        if: steps.readiness.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          prs=$(gh pr list --repo "$REPOSITORY" --state open --base main --limit 1000 \
+            --json number,headRefName,author,isDraft)
+
+          while IFS= read -r pr; do
+            number=$(jq -r '.number' <<<"$pr")
+            branch=$(jq -r '.headRefName' <<<"$pr")
+            merge_state=$(gh pr view "$number" --repo "$REPOSITORY" --json mergeStateStatus --jq '.mergeStateStatus')
+            if [ "$merge_state" != 'BEHIND' ]; then
+              echo "PR #$number is $merge_state; no branch update is needed."
+              continue
+            fi
+            echo "Updating PR #$number ($branch) with main."
+            if gh pr update-branch "$number" --repo "$REPOSITORY"; then
+              echo "Requested update for PR #$number."
+            else
+              echo "Could not update PR #$number; it may have a merge conflict or disallow branch updates."
+            fi
+          done < <(jq -c '.[]' <<<"$prs")
