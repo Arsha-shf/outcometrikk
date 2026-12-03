@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.21",
+  "mirrorVersion": "",
+  "harnesses": [
+    {
+      "name": "claude",
+      "installedComponents": [
+        "skill+commands",
+        "mcp-gates",
+        "review-agents",
+        "design-memory"
+      ],
+      "installedAt": "2026-11-20T11:56:49Z"
+    },
+    {
+      "name": "cursor",
+      "installedComponents": [
+        "skill+commands",
+        "mcp-gates",
+        "review-agents",
+        "design-memory"
+      ],
+      "installedAt": "2026-11-20T11:56:49Z"
+    },
+    {
+      "name": "codex",
+      "installedComponents": [
+        "skill+commands",
+        "mcp-gates",
+        "review-agents",
+        "design-memory"
+      ],
+      "installedAt": "2026-11-20T11:56:49Z"
+    },
+    {
+      "name": "gemini",
+      "installedComponents": [
+        "skill+commands",
+        "mcp-gates",
+        "review-agents",
+        "design-memory"
+      ],
+      "installedAt": "2026-11-20T11:56:49Z"
+    },
+    {
+      "name": "opencode",
+      "installedComponents": [
+        "skill+commands",
+        "mcp-gates",
+        "review-agents",
+        "design-memory"
+      ],
+      "installedAt": "2026-11-20T11:56:49Z"
+    }
+  ]
+}
