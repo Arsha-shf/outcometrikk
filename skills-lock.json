@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "skills": {
+    "django-celery-expert": {
+      "source": "agusabas/django-skills",
+      "commit": "ee4b8878498ee150f6bd111c82238d580a1481c4",
+      "sourceType": "github",
+      "skillPath": "skills/django-celery-expert/SKILL.md",
+      "computedHash": "a01878b8ce5e8a537687dc216e6204cd55cb3e212b511c6ff3e69bc13bdfc687"
+    },
+    "django-clean-drf": {
+      "source": "agusabas/django-skills",
+      "commit": "ee4b8878498ee150f6bd111c82238d580a1481c4",
+      "sourceType": "github",
+      "skillPath": "skills/django-clean-drf/SKILL.md",
+      "computedHash": "eaa7dc1592f53e3e50fc861cbf1bd8a4c2fea07869c898598519f48c13d734bc"
+    },
+    "google-merchant-feed": {
+      "source": "agusabas/django-skills",
+      "commit": "ee4b8878498ee150f6bd111c82238d580a1481c4",
+      "sourceType": "github",
+      "skillPath": "skills/google-merchant-feed/SKILL.md",
+      "computedHash": "c72f34d1847aaa31e8af56fb27a1538f0d44dd71eb2cf5f87dc81602bb3726f7"
+    },
+    "refactordjango": {
+      "source": "agusabas/django-skills",
+      "commit": "ee4b8878498ee150f6bd111c82238d580a1481c4",
+      "sourceType": "github",
+      "skillPath": "skills/refactordjango/SKILL.md",
+      "computedHash": "73a46fc3b0ca182748acbf7cb2b4db058b54965038996ac2bd40bcb07f8f4e9b"
+    }
+  }
+}
