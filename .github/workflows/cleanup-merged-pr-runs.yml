@@ -1,0 +1,23 @@
+name: Cleanup merged PR actions
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  actions: write
+  pull-requests: read
+
+jobs:
+  cleanup:
+    if: github.event_name == 'schedule' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove failed runs and expired successful runs
+        uses: Krr0ptioN/workflow-cleanup-action@v1.0.0
+        with:
+          token: ${{ github.token }}
+          retention-days: 7

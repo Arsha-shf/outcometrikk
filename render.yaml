@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: outcometrik-api
+    runtime: image
+    plan: free
+    region: frankfurt
+    image:
+      url: ghcr.io/krr0ption/outcometrik-api:latest
+      creds:
+        fromRegistryCreds:
+          name: ghcr-outcometrik-api
+    dockerCommand: 'sh -c "python manage.py migrate && exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000}"'
+    healthCheckPath: /api/health/status
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        value: "https://outcometrik.mardin.cc"
+        sync: false

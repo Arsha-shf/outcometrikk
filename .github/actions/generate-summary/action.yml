@@ -5,7 +5,7 @@ inputs:
   title:
     description: Summary title
     required: false
-    default: 'CI Workflow Run Summary 🚀'
+    default: 'CI Summary'
   status:
     description: Job or workflow status
     required: false

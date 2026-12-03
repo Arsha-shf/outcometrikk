@@ -1,0 +1,64 @@
+name: Detect frontend changes
+description: Use Nx to detect whether the web project is affected by changes since the previous successful main CI run.
+inputs:
+  github-token:
+    description: GitHub token with actions:read permission.
+    required: true
+outputs:
+  frontend_changed:
+    description: Whether Nx marks the web project as affected.
+    value: ${{ steps.affected.outputs.frontend_changed }}
+runs:
+  using: composite
+  steps:
+    - name: Find the previous successful main CI run
+      id: base
+      uses: actions/github-script@v7
+      with:
+        github-token: ${{ inputs.github-token }}
+        script: |
+          const current = context.payload.workflow_run;
+          const runs = await github.rest.actions.listWorkflowRuns({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            workflow_id: current.workflow_id,
+            branch: 'main',
+            event: 'push',
+            status: 'completed',
+            per_page: 100,
+          });
+          const previous = runs.data.workflow_runs
+            .filter((run) =>
+              run.id < current.id &&
+              run.conclusion === 'success' &&
+              run.head_sha !== current.head_sha,
+            )
+            .sort((a, b) => b.id - a.id)[0];
+
+          if (previous) {
+            core.info(`Using ${previous.head_sha} as the Nx affected base.`);
+            core.setOutput('base_sha', previous.head_sha);
+          } else {
+            core.info('No previous successful main build found.');
+            core.setOutput('base_sha', '');
+          }
+    - name: Check whether Nx marks web as affected
+      id: affected
+      shell: bash
+      env:
+        BASE_SHA: ${{ steps.base.outputs.base_sha }}
+        HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      run: |
+        if [ -z "$BASE_SHA" ]; then
+          echo "No successful base run; deploying frontend."
+          echo "frontend_changed=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        affected_projects="$(pnpm nx show projects --affected --projects=web --base="$BASE_SHA" --head="$HEAD_SHA")"
+        echo "Nx affected projects: $affected_projects"
+        if printf '%s' "$affected_projects" | jq -e 'index("web") != null' >/dev/null; then
+          echo "frontend_changed=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "frontend_changed=false" >> "$GITHUB_OUTPUT"
+        fi

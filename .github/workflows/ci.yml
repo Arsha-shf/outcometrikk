@@ -11,6 +11,14 @@ on:
     paths:
       - 'apps/**'
       - 'libs/**'
+      - '.github/actions/**'
+      - '.github/workflows/**'
+      - 'infra/**'
+      - 'render.yaml'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'nx.json'
+      - 'Dockerfile'
 
 permissions:
   contents: read
