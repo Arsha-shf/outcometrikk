@@ -21,3 +21,4 @@ apps/api/reports/junit-*.xml
 *.tsbuildinfo
 .vscode/
 docs/perf/load/
+docs/perf/load/
