@@ -4,6 +4,7 @@ export {
 } from './api';
 export { StudentPOProfile } from './components/student-po-profile';
 export type { StudentPOProfileProps } from './components/student-po-profile';
+export { StudentSnapshotsPanel } from './components/student-snapshots-panel';
 export {
   studentProfileKeys,
   useStudentPublicationScores,

@@ -3,6 +3,7 @@
 export {
   CoordinatorAcademicOverview,
   InstructorDashboard,
+  StudentCoursesPanel,
   StudentDashboard,
 } from './features/workspace/components';
 export {

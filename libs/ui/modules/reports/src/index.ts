@@ -48,6 +48,7 @@ export type {
 export {
   CANONICAL_PO_CODES,
   StudentPOProfile,
+  StudentSnapshotsPanel,
   buildStudentPOProfile,
   getStudentPublicationScores,
   getStudentPublications,

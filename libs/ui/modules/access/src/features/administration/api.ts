@@ -31,20 +31,22 @@ export interface Audit {
   scope_id: string;
   occurred_at: string;
 }
-export interface Dashboard {
-  scope_id: string;
-  scopes: Scope[];
-  roles: Role[];
-  capabilities: string[];
-  users: Person[];
-  counts: {
+interface DashboardCounts {
     users: number;
     roles: number;
     grants: number;
     scopes: number;
     programs: number;
     offerings: number;
-  };
+}
+
+export interface Dashboard {
+  scope_id: string;
+  scopes: Scope[];
+  roles: Role[];
+  capabilities: string[];
+  users: Person[];
+  counts: DashboardCounts;
   total: number;
   page: number;
   page_size: number;

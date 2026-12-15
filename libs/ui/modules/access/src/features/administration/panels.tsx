@@ -37,26 +37,26 @@ import {
   TableRow,
 } from '@outcometrik/ui';
 import type { Dashboard } from './api';
+import { useStatsStore } from '../stats';
 
 export function PeoplePanel({
   data,
-  search,
-  page,
   busy,
-  onSearch,
-  onPage,
   onCreate,
   onManage,
 }: {
   data: Dashboard;
-  search: string;
-  page: number;
   busy: boolean;
-  onSearch: (value: string) => void;
-  onPage: (page: number) => void;
   onCreate: () => void;
   onManage: (id: number) => void;
 }) {
+  // Select fields individually: an object selector returns a new reference on
+  // every call and makes zustand re-render in a loop.
+  const search = useStatsStore((state) => state.search);
+  const setSearch = useStatsStore((state) => state.setSearch);
+  const page = useStatsStore((state) => state.page);
+  const setPage = useStatsStore((state) => state.setPage);
+
   return (
     <Card aria-labelledby="people-title" aria-busy={busy}>
       <CardHeader className="gap-4 sm:flex sm:flex-row sm:items-center sm:justify-between">
@@ -78,7 +78,7 @@ export function PeoplePanel({
             id="people-search"
             placeholder="Search by name or email…"
             value={search}
-            onChange={(e) => onSearch(e.target.value)}
+            onChange={(e) => setSearch(e.target.value)}
           />
         </Field>
       </CardHeader>
@@ -210,7 +210,7 @@ export function PeoplePanel({
             variant="outline"
             size="sm"
             disabled={page === 1 || busy}
-            onClick={() => onPage(page - 1)}
+            onClick={() => setPage(page - 1)}
           >
             <ChevronLeftIcon data-icon="inline-start" />
             Previous
@@ -219,7 +219,7 @@ export function PeoplePanel({
             variant="outline"
             size="sm"
             disabled={page * 20 >= data.total || busy}
-            onClick={() => onPage(page + 1)}
+            onClick={() => setPage(page + 1)}
           >
             Next
             <ChevronRightIcon data-icon="inline-end" />
@@ -308,10 +308,10 @@ export function StructurePanel({
 }
 export function ActivityPanel({
   data,
-  onViewAll,
+  viewAllHref,
 }: {
   data: Dashboard;
-  onViewAll?: () => void;
+  viewAllHref?: string;
 }) {
   return (
     <Card>
@@ -322,11 +322,13 @@ export function ActivityPanel({
         <CardDescription>
           The latest 20 account and access changes.
         </CardDescription>
-        {onViewAll && (
+        {viewAllHref && (
           <CardAction>
-            <Button variant="ghost" size="sm" onClick={onViewAll}>
-              View activity
-              <ArrowUpRightIcon data-icon="inline-end" />
+            <Button asChild variant="ghost" size="sm">
+              <a href={viewAllHref}>
+                View activity
+                <ArrowUpRightIcon data-icon="inline-end" />
+              </a>
             </Button>
           </CardAction>
         )}
@@ -357,7 +359,7 @@ export function ActivityPanel({
                     </p>
                   </div>
                   <time
-                    className="text-xs text-muted-foreground"
+                    className="text-xs tabular-nums text-muted-foreground"
                     dateTime={event.occurred_at}
                   >
                     {new Date(event.occurred_at).toLocaleString(undefined, {

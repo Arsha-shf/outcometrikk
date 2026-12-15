@@ -1,4 +1,5 @@
-import { AdminDashboard } from '@outcometrik/access';
+import { AdminOverview } from '@outcometrik/access';
+
 export default function AdminPage() {
-  return <AdminDashboard />;
+  return <AdminOverview />;
 }

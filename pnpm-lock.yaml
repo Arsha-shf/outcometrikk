@@ -361,6 +361,9 @@ importers:
       react:
         specifier: ^19.1.1
         version: 19.3.1
+      zustand:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/react@19.3.3)(immer@11.2.10)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
 
   libs/ui/modules/reports:
     dependencies:
