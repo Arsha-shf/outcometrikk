@@ -78,15 +78,79 @@ class AuthorizationService:
         )
         return inherited, exact
 
-    def scope_filter(self, principal, capability, prefix="scope"):
-        inherited, exact = self.scope_ids(principal, capability)
+    def scope_ids_by_capability(self, principal, capabilities):
+        """Batch-fetch (inherited_by_cap, exact_by_cap) in 2 queries instead of 2*N."""
+        valid = [cap for cap in capabilities if cap in CAPABILITIES]
+        inherited_by_cap = {cap: set() for cap in valid}
+        exact_by_cap = {cap: set() for cap in valid}
+        if not valid or not principal or not principal.is_authenticated or not principal.is_active:
+            return inherited_by_cap, exact_by_cap
+
+        role_rows = (
+            RoleAssignment.objects.filter(
+                user=principal,
+                revoked_at__isnull=True,
+                role__capabilities__code__in=valid,
+            )
+            .exclude(role_id="student")
+            .values_list("role__capabilities__code", "scope_id")
+        )
+        for cap, scope_id in role_rows:
+            if cap in inherited_by_cap:
+                inherited_by_cap[cap].add(scope_id)
+
+        grant_rows = DirectCapabilityGrant.objects.filter(
+            user=principal,
+            revoked_at__isnull=True,
+            capability_id__in=valid,
+        ).values_list("capability_id", "scope_id")
+        for cap, scope_id in grant_rows:
+            if cap in exact_by_cap:
+                exact_by_cap[cap].add(scope_id)
+
+        return inherited_by_cap, exact_by_cap
+
+    def scope_ids_for_capabilities(self, principal, capabilities):
+        """Return union of (inherited, exact) scope IDs across capabilities in 2 queries."""
+        valid = [cap for cap in capabilities if cap in CAPABILITIES]
+        if not valid or not principal or not principal.is_authenticated or not principal.is_active:
+            return set(), set()
+        inherited = set(
+            RoleAssignment.objects.filter(
+                user=principal,
+                revoked_at__isnull=True,
+                role__capabilities__code__in=valid,
+            )
+            .exclude(role_id="student")
+            .values_list("scope_id", flat=True)
+        )
+        exact = set(
+            DirectCapabilityGrant.objects.filter(
+                user=principal,
+                revoked_at__isnull=True,
+                capability_id__in=valid,
+            ).values_list("scope_id", flat=True)
+        )
+        return inherited, exact
+
+    @staticmethod
+    def scope_filter_from_ids(inherited, exact, prefix="scope"):
         root = f"{prefix}_id" if prefix else "pk"
+        if not inherited and not exact:
+            return Q(**{f"{root}__in": ()})
+        direct = inherited | exact
+        if not inherited:
+            return Q(**{f"{root}__in": direct})
         parent = f"{prefix}__" if prefix else ""
         return (
-            Q(**{f"{root}__in": inherited | exact})
+            Q(**{f"{root}__in": direct})
             | Q(**{f"{parent}parent_id__in": inherited})
             | Q(**{f"{parent}parent__parent_id__in": inherited})
         )
+
+    def scope_filter(self, principal, capability, prefix="scope"):
+        inherited, exact = self.scope_ids(principal, capability)
+        return self.scope_filter_from_ids(inherited, exact, prefix=prefix)
 
     def student_filter(self, principal, capability, prefix="scope"):
         ids = RoleAssignment.objects.filter(

@@ -140,20 +140,30 @@ class ReportExportService:
         return report, allowed, include_evidence
 
     def _cohort_report(self, publication_id, program_id):
-        inherited, exact = authorization.scope_ids(self.actor, "outcomes.view")
-        if not (inherited or exact):
+        inherited_by_cap, exact_by_cap = authorization.scope_ids_by_capability(
+            self.actor, ("outcomes.view", "evidence.view")
+        )
+        view_inherited = inherited_by_cap["outcomes.view"]
+        view_exact = exact_by_cap["outcomes.view"]
+        if not (view_inherited or view_exact):
             # No faculty/coordinator access at all, e.g. a student asking for a cohort report.
             raise PermissionDenied("This action is not permitted in this scope.")
-        scope = Scope.objects.filter(pk=program_id).first()
-        if scope is None or not authorization.allows(
-            principal=self.actor, capability="outcomes.view", scope=scope
-        ):
+        scope = (
+            Scope.objects.filter(pk=program_id)
+            .filter(authorization.scope_filter_from_ids(view_inherited, view_exact, prefix=""))
+            .first()
+        )
+        if scope is None:
             raise ExportNotFound
         report = self.reader.cohort_report(publication_id=publication_id, program_id=program_id)
         if report is None or program_id not in report.scope_ids:
             raise ExportNotFound
-        include_evidence = authorization.allows(
-            principal=self.actor, capability="evidence.view", scope=scope
+        ev_inherited = inherited_by_cap["evidence.view"]
+        ev_exact = exact_by_cap["evidence.view"]
+        include_evidence = bool(ev_inherited or ev_exact) and (
+            Scope.objects.filter(pk=scope.pk)
+            .filter(authorization.scope_filter_from_ids(ev_inherited, ev_exact, prefix=""))
+            .exists()
         )
         return report, [scope], include_evidence
 

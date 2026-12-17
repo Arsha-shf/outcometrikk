@@ -412,6 +412,12 @@ class Syllabus(TimestampedModel):
                 name="syllabus_status_matches_approval_metadata",
             ),
         ]
+        indexes = [
+            models.Index(
+                fields=["status", "po_set_version", "offering"],
+                name="syl_status_poset_off_idx",
+            ),
+        ]
 
     def delete(self, *args, **kwargs):
         if self.status != self.Status.DRAFT:
@@ -602,6 +608,10 @@ class Grade(TimestampedModel):
         indexes = [
             models.Index(fields=["offering", "batch"], name="grade_offering_batch_idx"),
             models.Index(fields=["enrollment"], name="grade_enrollment_idx"),
+            models.Index(
+                fields=["offering", "enrollment", "assessment"],
+                name="grade_offering_enr_asmt_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -1001,6 +1011,10 @@ class OutcomeScore(TimestampedModel):
         indexes = [
             models.Index(fields=["run", "level", "student"], name="outcome_score_run_lvl_stu_idx"),
             models.Index(fields=["run", "outcome_code"], name="outcome_score_run_code_idx"),
+            models.Index(
+                fields=["run", "level", "outcome_code", "id"],
+                name="outcome_score_run_lvl_code_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -1078,6 +1092,14 @@ class Publication(TimestampedModel):
                 name="pub_series_lookup_idx",
             ),
             models.Index(fields=["run"], name="pub_run_idx"),
+            models.Index(
+                fields=["program", "-published_at", "-series_version", "id"],
+                name="pub_prog_order_idx",
+            ),
+            models.Index(
+                fields=["audience", "program", "-published_at", "-series_version", "id"],
+                name="pub_aud_prog_order_idx",
+            ),
         ]
 
     def save(self, *args, **kwargs):

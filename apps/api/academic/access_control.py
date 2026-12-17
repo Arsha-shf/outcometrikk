@@ -18,14 +18,17 @@ class OfferingAuthorization:
 
     @staticmethod
     def editable_ids(*, actor, candidate_ids):
-        allowed = set()
-        for offering_id in candidate_ids:
-            try:
-                require(actor, "grades.edit", offering_id)
-            except PermissionDenied:
-                continue
-            allowed.add(offering_id)
-        return allowed
+        ids = list(candidate_ids)
+        if not ids:
+            return set()
+        inherited, exact = authorization.scope_ids(actor, "grades.edit")
+        if not inherited and not exact:
+            return set()
+        return set(
+            Scope.objects.filter(pk__in=ids)
+            .filter(authorization.scope_filter_from_ids(inherited, exact, prefix=""))
+            .values_list("pk", flat=True)
+        )
 
 
 def require_institution(actor, capability, institution_id):

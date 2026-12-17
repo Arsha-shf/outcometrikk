@@ -56,14 +56,16 @@ class GradeService:
         effective_actor = actor if actor is not None else self.actor
         if effective_actor is None or not getattr(effective_actor, "is_authenticated", False):
             return queryset.none()
-        candidates = Grade.objects.values_list("offering_id", flat=True).distinct()
-        staff_offerings = OfferingAuthorization.editable_ids(
-            actor=effective_actor, candidate_ids=candidates
-        )
-        return queryset.select_related("assessment", "batch").filter(
-            Q(offering_id__in=staff_offerings)
-            | Q(enrollment__student=effective_actor, batch__released_at__isnull=False)
-        )
+        from .. import scoping
+
+        staff_offerings = set(scoping._offering_ids(effective_actor, "grades.edit"))
+        qs = queryset.select_related("assessment", "batch")
+        if staff_offerings:
+            return qs.filter(
+                Q(offering_id__in=staff_offerings)
+                | Q(enrollment__student=effective_actor, batch__released_at__isnull=False)
+            )
+        return qs.filter(enrollment__student=effective_actor, batch__released_at__isnull=False)
 
     @transaction.atomic
     def create(

@@ -711,6 +711,9 @@ class PublicationSerializer(AcademicSerializer):
         read_only_fields = fields
 
     def get_stale(self, obj: Publication) -> bool:
+        stale_map = self.context.get("stale_map")
+        if stale_map is not None and obj.pk in stale_map:
+            return bool(stale_map[obj.pk])
         if "stale" in self.context:
             return bool(self.context["stale"])
         service = self.context.get("publication_service")
@@ -729,6 +732,11 @@ class PublicationSerializer(AcademicSerializer):
         return f"{obj.term.year} {obj.term.season.title()}"
 
     def get_program_outcomes(self, obj: Publication) -> list[dict[str, object]]:
+        outcomes_map = self.context.get("program_outcomes_map")
+        if outcomes_map is not None:
+            key = (obj.program_id, obj.po_set_version)
+            if key in outcomes_map:
+                return outcomes_map[key]
         outcomes = ProgramOutcome.objects.filter(
             outcome_set__program_id=obj.program_id,
             outcome_set__version=obj.po_set_version,

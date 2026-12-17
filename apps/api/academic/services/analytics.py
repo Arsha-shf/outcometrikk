@@ -10,6 +10,7 @@ from typing import Any
 from access.policy import AuthorizationService
 from calc.kernel import CTX, DISPLAY_QUANTUM, DISPLAY_ROUNDING
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.http import Http404
 from wireup import injectable
 
@@ -17,7 +18,7 @@ from .. import scoping
 from ..models import (
     CalculationRun,
     OutcomeScore,
-    ProgramOutcomeSet,
+    ProgramOutcome,
     Publication,
 )
 from .publications import PublicationService
@@ -128,11 +129,27 @@ class CohortAnalyticsService:
         effective_actor = actor if actor is not None else self.actor
         if effective_actor is None or not getattr(effective_actor, "is_authenticated", False):
             return Publication.objects.none()
-        qs = self.publication_service.get_queryset(actor=effective_actor, **filters)
         program_ids, offering_ids = scoping._staff_publication_scope_ids(effective_actor)
         if not program_ids and not offering_ids:
             return Publication.objects.none()
-        return qs
+        clauses = Q()
+        if program_ids:
+            clauses |= Q(program_id__in=program_ids)
+        if offering_ids:
+            clauses |= Q(offering_id__in=offering_ids)
+        qs = (
+            Publication.objects.filter(clauses)
+            .select_related(
+                "program", "offering", "offering__course", "term", "run", "published_by"
+            )
+            .defer("run__manifest")
+        )
+        if filters:
+            valid_fields = {f.name for f in self.model._meta.get_fields()}
+            clean = {k: v for k, v in filters.items() if k in valid_fields and v not in (None, "")}
+            if clean:
+                qs = qs.filter(**clean)
+        return qs.order_by("-published_at", "-series_version", "id")
 
     def resolve_publication(
         self,
@@ -247,34 +264,42 @@ class CohortAnalyticsService:
             raise Http404("No published outcomes found for the requested scope.")
         return publications
 
-    def _filtered_po_scores(
+    def _filtered_po_score_rows(
         self,
         *,
         publication: Publication,
         course_id: Any = None,
         term_id: Any = None,
-    ) -> list[OutcomeScore]:
-        """Read immutable PO-level OutcomeScore rows for a publication with optional filters."""
+    ) -> list[tuple[str, str, Decimal | None, Any, Any, str | None]]:
+        """Read immutable PO-level OutcomeScore scalar tuples without loading evidence JSONB."""
         parsed_course_id = _parse_uuid(course_id, "course_id") if course_id else None
         parsed_term_id = _parse_uuid(term_id, "term_id") if term_id else None
 
         run = publication.run
+        score_fields = (
+            "outcome_code",
+            "status",
+            "value",
+            "student_id",
+            "program_outcome_id",
+            "program_outcome__label",
+        )
         if run.scope_kind == CalculationRun.ScopeKind.OFFERING:
-            qs = run.scores.filter(level=OutcomeScore.Level.COURSE_PO).select_related(
-                "offering", "program_outcome"
+            qs = OutcomeScore.objects.filter(
+                run_id=publication.run_id, level=OutcomeScore.Level.COURSE_PO
             )
             if parsed_course_id is not None:
                 qs = qs.filter(offering__course_id=parsed_course_id)
             if parsed_term_id is not None:
                 qs = qs.filter(offering__term_id=parsed_term_id)
-            return list(qs.order_by("outcome_code", "id"))
+            return list(qs.order_by("outcome_code", "id").values_list(*score_fields))
 
         # Program-scoped (cumulative PO) publication
-        qs = run.scores.filter(level=OutcomeScore.Level.CUMULATIVE_PO).select_related(
-            "offering", "program_outcome"
+        qs = OutcomeScore.objects.filter(
+            run_id=publication.run_id, level=OutcomeScore.Level.CUMULATIVE_PO
         )
         if parsed_course_id is None and parsed_term_id is None:
-            return list(qs.order_by("outcome_code", "id"))
+            return list(qs.order_by("outcome_code", "id").values_list(*score_fields))
 
         manifest_offerings = (run.manifest or {}).get("offerings") or []
         if manifest_offerings:
@@ -292,7 +317,9 @@ class CohortAnalyticsService:
             if not matching_student_ids:
                 return []
             return list(
-                qs.filter(student_id__in=matching_student_ids).order_by("outcome_code", "id")
+                qs.filter(student_id__in=matching_student_ids)
+                .order_by("outcome_code", "id")
+                .values_list(*score_fields)
             )
 
         # Fallback if manifest has no offerings list (e.g. minimal fixture)
@@ -303,62 +330,70 @@ class CohortAnalyticsService:
         ):
             return []
 
-        rows = list(qs.order_by("outcome_code", "id"))
-        if parsed_course_id is not None:
-            target = str(parsed_course_id)
-            rows = [
-                row
-                for row in rows
-                if (row.offering_id is not None and str(row.offering.course_id) == target)
-                or any(
-                    str(c.get("course_id")) == target
-                    for c in (row.evidence or {}).get("contributions", [])
-                )
-            ]
-        return rows
+        if parsed_course_id is None:
+            return list(qs.order_by("outcome_code", "id").values_list(*score_fields))
 
-    def cohort_summary(
-        self,
+        target = str(parsed_course_id)
+        orm_rows = list(
+            qs.select_related("offering", "program_outcome").order_by("outcome_code", "id")
+        )
+        return [
+            (
+                row.outcome_code,
+                row.status,
+                row.value,
+                row.student_id,
+                row.program_outcome_id,
+                row.program_outcome.label if row.program_outcome_id else None,
+            )
+            for row in orm_rows
+            if (row.offering_id is not None and str(row.offering.course_id) == target)
+            or any(
+                str(c.get("course_id")) == target
+                for c in (row.evidence or {}).get("contributions", [])
+            )
+        ]
+
+    @staticmethod
+    def _load_po_entries(program_id: Any, po_set_version: int) -> list[tuple[str | None, str, str]]:
+        return [
+            (str(po_id), code, label)
+            for po_id, code, label in (
+                ProgramOutcome.objects.filter(
+                    outcome_set__program_id=program_id,
+                    outcome_set__version=po_set_version,
+                )
+                .order_by("ordering", "id")
+                .values_list("id", "code", "label")
+            )
+        ]
+
+    @staticmethod
+    def _assemble_cohort_summary(
         *,
         publication: Publication,
+        rows: list[tuple[str, str, Decimal | None, Any, Any, str | None]],
+        base_po_entries: list[tuple[str | None, str, str]],
+        is_stale: bool,
         course_id: Any = None,
         term_id: Any = None,
     ) -> dict[str, Any]:
-        """Compute read-only per-PO cohort distributions and coverage over a publication."""
-        publication = Publication.objects.select_related(
-            "program", "offering__term", "term", "run"
-        ).get(pk=publication.pk)
+        po_entries = list(base_po_entries)
+        seen_codes = {code for _, code, _ in po_entries}
 
-        rows = self._filtered_po_scores(
-            publication=publication,
-            course_id=course_id,
-            term_id=term_id,
-        )
-
-        # Resolve canonical PO ordering from the publication's bound ProgramOutcomeSet.
-        po_set = (
-            ProgramOutcomeSet.objects.filter(
-                program_id=publication.program_id,
-                version=publication.po_set_version,
-            )
-            .prefetch_related("outcomes")
-            .first()
-        )
-        po_entries: list[tuple[str | None, str, str]] = []
-        seen_codes: set[str] = set()
-        if po_set is not None:
-            for po in po_set.outcomes.order_by("ordering", "id"):
-                po_entries.append((str(po.pk), po.code, po.label))
-                seen_codes.add(po.code)
-
-        rows_by_code: dict[str, list[OutcomeScore]] = {}
+        rows_by_code: dict[str, list[tuple[str, str, Decimal | None, Any, Any, str | None]]] = {}
+        distinct_population_students: set[Any] = set()
+        distinct_scored_students: set[Any] = set()
         for row in rows:
-            rows_by_code.setdefault(row.outcome_code, []).append(row)
-            if row.outcome_code not in seen_codes:
-                label = row.program_outcome.label if row.program_outcome_id else row.outcome_code
-                po_id = str(row.program_outcome_id) if row.program_outcome_id else None
-                po_entries.append((po_id, row.outcome_code, label))
-                seen_codes.add(row.outcome_code)
+            outcome_code, status, value, student_id, po_id, po_label = row
+            rows_by_code.setdefault(outcome_code, []).append(row)
+            distinct_population_students.add(student_id)
+            if status == OutcomeScore.Status.OK and value is not None:
+                distinct_scored_students.add(student_id)
+            if outcome_code not in seen_codes:
+                label = po_label if po_id else outcome_code
+                po_entries.append((str(po_id) if po_id else None, outcome_code, label))
+                seen_codes.add(outcome_code)
 
         outcomes_summary: list[dict[str, Any]] = []
         total_exclusions = _empty_exclusions()
@@ -371,11 +406,11 @@ class CohortAnalyticsService:
             scored_values: list[Decimal] = []
             po_exclusions = _empty_exclusions()
 
-            for row in po_rows:
-                if row.status == OutcomeScore.Status.OK and row.value is not None:
-                    scored_values.append(row.value)
+            for _, status, value, _, _, _ in po_rows:
+                if status == OutcomeScore.Status.OK and value is not None:
+                    scored_values.append(value)
                 else:
-                    status_key = str(row.status)
+                    status_key = str(status)
                     if status_key in po_exclusions:
                         po_exclusions[status_key] += 1
                         total_exclusions[status_key] += 1
@@ -407,17 +442,9 @@ class CohortAnalyticsService:
                 }
             )
 
-        distinct_population_students = {row.student_id for row in rows}
-        distinct_scored_students = {
-            row.student_id
-            for row in rows
-            if row.status == OutcomeScore.Status.OK and row.value is not None
-        }
-
         effective_term = publication.term or (
             publication.offering.term if publication.offering_id is not None else None
         )
-        is_stale = self.publication_service.is_stale(publication=publication)
 
         return {
             "publication_id": str(publication.pk),
@@ -447,6 +474,36 @@ class CohortAnalyticsService:
             "outcomes": outcomes_summary,
         }
 
+    def cohort_summary(
+        self,
+        *,
+        publication: Publication,
+        course_id: Any = None,
+        term_id: Any = None,
+    ) -> dict[str, Any]:
+        """Compute read-only per-PO cohort distributions and coverage over a publication."""
+        needs_manifest = bool(course_id or term_id) and publication.offering_id is None
+        pub_qs = Publication.objects.select_related("program", "offering__term", "term", "run")
+        if not needs_manifest:
+            pub_qs = pub_qs.defer("run__manifest")
+        publication = pub_qs.get(pk=publication.pk)
+
+        rows = self._filtered_po_score_rows(
+            publication=publication,
+            course_id=course_id,
+            term_id=term_id,
+        )
+        po_entries = self._load_po_entries(publication.program_id, publication.po_set_version)
+        is_stale = self.publication_service.is_stale(publication=publication)
+        return self._assemble_cohort_summary(
+            publication=publication,
+            rows=rows,
+            base_po_entries=po_entries,
+            is_stale=is_stale,
+            course_id=course_id,
+            term_id=term_id,
+        )
+
     def compare_trends(self, *, publications: list[Publication]) -> dict[str, Any]:
         """Compare compatible publications across terms/cohorts.
 
@@ -459,9 +516,9 @@ class CohortAnalyticsService:
             )
 
         loaded = list(
-            Publication.objects.select_related("program", "offering__term", "term", "run").filter(
-                pk__in=[pub.pk for pub in publications]
-            )
+            Publication.objects.select_related("program", "offering__term", "term", "run")
+            .defer("run__manifest")
+            .filter(pk__in=[pub.pk for pub in publications])
         )
         if not loaded:
             raise ValidationError(
@@ -495,9 +552,60 @@ class CohortAnalyticsService:
             return (starts_at, published_at, pub.series_version, str(pub.pk))
 
         ordered = sorted(loaded, key=_sort_key)
+        first = ordered[0]
+
+        base_po_entries = self._load_po_entries(first.program_id, first.po_set_version)
+        stale_map = self.publication_service.batch_is_stale(publications=ordered)
+
+        offering_run_ids = [
+            pub.run_id for pub in ordered if pub.run.scope_kind == CalculationRun.ScopeKind.OFFERING
+        ]
+        program_run_ids = [
+            pub.run_id for pub in ordered if pub.run.scope_kind == CalculationRun.ScopeKind.PROGRAM
+        ]
+        score_filter = Q()
+        if offering_run_ids:
+            score_filter |= Q(run_id__in=offering_run_ids, level=OutcomeScore.Level.COURSE_PO)
+        if program_run_ids:
+            score_filter |= Q(run_id__in=program_run_ids, level=OutcomeScore.Level.CUMULATIVE_PO)
+
+        rows_by_run: dict[Any, list[tuple[str, str, Decimal | None, Any, Any, str | None]]] = {
+            pub.run_id: [] for pub in ordered
+        }
+        if offering_run_ids or program_run_ids:
+            for (
+                run_id,
+                outcome_code,
+                status,
+                value,
+                student_id,
+                po_id,
+                po_label,
+            ) in (
+                OutcomeScore.objects.filter(score_filter)
+                .order_by("outcome_code", "id")
+                .values_list(
+                    "run_id",
+                    "outcome_code",
+                    "status",
+                    "value",
+                    "student_id",
+                    "program_outcome_id",
+                    "program_outcome__label",
+                )
+            ):
+                rows_by_run[run_id].append(
+                    (outcome_code, status, value, student_id, po_id, po_label)
+                )
+
         points: list[dict[str, Any]] = []
         for pub in ordered:
-            summary = self.cohort_summary(publication=pub)
+            summary = self._assemble_cohort_summary(
+                publication=pub,
+                rows=rows_by_run.get(pub.run_id, []),
+                base_po_entries=base_po_entries,
+                is_stale=stale_map.get(pub.pk, False),
+            )
             term = pub.term or (pub.offering.term if pub.offering_id is not None else None)
             term_payload = (
                 {
@@ -541,7 +649,6 @@ class CohortAnalyticsService:
                 }
             )
 
-        first = ordered[0]
         return {
             "program_id": str(first.program_id),
             "po_set_version": first.po_set_version,

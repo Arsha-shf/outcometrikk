@@ -65,8 +65,12 @@ class PublicationService:
         if queryset is None:
             queryset = Publication.objects.all()
         effective_actor = actor if actor is not None else self.actor
-        return scoping.scope_publications(effective_actor, queryset).select_related(
-            "program", "offering", "offering__course", "term", "run", "published_by"
+        return (
+            scoping.scope_publications(effective_actor, queryset)
+            .select_related(
+                "program", "offering", "offering__course", "term", "run", "published_by"
+            )
+            .defer("run__manifest")
         )
 
     def is_stale(self, *, publication: Publication) -> bool:
@@ -92,6 +96,23 @@ class PublicationService:
             or current_po_set_version != publication.po_set_version
         )
 
+    def batch_is_stale(self, *, publications: list[Publication]) -> dict[Any, bool]:
+        """Batch-check staleness across many publications in O(1) queries."""
+        if not publications:
+            return {}
+        hashes = self.calculation_service.build_hashes_for_publications(publications=publications)
+        result: dict[Any, bool] = {}
+        for pub in publications:
+            computed = hashes.get(pub.pk)
+            if computed is None:
+                result[pub.pk] = True
+            else:
+                current_hash, current_po_set_version = computed
+                result[pub.pk] = (
+                    current_hash != pub.input_hash or current_po_set_version != pub.po_set_version
+                )
+        return result
+
     def list_scores(self, *, publication: Publication, actor: Any = None, **filters):
         """Return immutable OutcomeScore rows for a publication, strictly scoped for students."""
         effective_actor = actor if actor is not None else self.actor
@@ -106,7 +127,7 @@ class PublicationService:
             effective_filters.pop("student_id", None)
             effective_filters["student"] = effective_actor
 
-        return self.calculation_service.list_scores(run=publication.run, **effective_filters)
+        return self.calculation_service.list_scores(run_id=publication.run_id, **effective_filters)
 
     @transaction.atomic
     def publish(
