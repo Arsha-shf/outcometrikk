@@ -1,0 +1,14 @@
+[
+  {
+    "name": "postgres_perf",
+    "listen": "0.0.0.0:15432",
+    "upstream": "db-perf:5432",
+    "enabled": true
+  },
+  {
+    "name": "redis_perf",
+    "listen": "0.0.0.0:16379",
+    "upstream": "redis:6379",
+    "enabled": true
+  }
+]

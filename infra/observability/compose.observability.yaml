@@ -1,12 +1,19 @@
-# Stage 1 Observability Stack for Outcometrik load testing.
-# Usage:
+# Observability Stack for Outcometrik performance engineering (Stages 1–4).
+#
+# Stage 1 (default, lightweight):
 #   docker compose -f infra/compose.yaml -f infra/compose.load.yaml \
 #     -f infra/observability/compose.observability.yaml up -d
 #
-# Provides:
-#   - Prometheus with remote-write receiver for k6 metrics + postgres_exporter scrape
-#   - postgres_exporter scraping the isolated db-perf benchmark PostgreSQL instance
-#   - Grafana with auto-provisioned Prometheus datasource and k6 + PostgreSQL dashboards
+# Full stack (Stages 1–4: Node Exporter, cAdvisor, OTel Collector, Tempo, Loki, Pyroscope):
+#   docker compose -f infra/compose.yaml -f infra/compose.load.yaml \
+#     -f infra/observability/compose.observability.yaml \
+#     --profile observability-full up -d
+#
+# Selective profiles:
+#   --profile infra       Node Exporter + cAdvisor (Stage 2)
+#   --profile tracing     OTel Collector + Grafana Tempo + Grafana Loki (Stage 3)
+#   --profile profiling   Grafana Pyroscope (Stage 4)
+#   --profile observability-full  All of Stages 2–4
 
 services:
   prometheus:
@@ -70,6 +77,87 @@ services:
       timeout: 3s
       retries: 10
 
+  # Stage 2 — Host & Container Infrastructure Monitoring
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    profiles: ['infra', 'observability-full']
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    ports:
+      - '${NODE_EXPORTER_HOST_PORT:-9100}:9100'
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    profiles: ['infra', 'observability-full']
+    privileged: true
+    command:
+      - --housekeeping_interval=10s
+      - --docker_only=true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - '${CADVISOR_HOST_PORT:-8080}:8080'
+
+  # Stage 3 — Application Observability (OTel Collector + Tempo + Loki)
+  tempo:
+    image: grafana/tempo:2.6.1
+    profiles: ['tracing', 'observability-full']
+    command: ['-config.file=/etc/tempo.yaml']
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      - '${TEMPO_HOST_PORT:-3200}:3200'
+
+  loki:
+    image: grafana/loki:3.2.1
+    profiles: ['tracing', 'observability-full']
+    command: ['-config.file=/etc/loki/local-config.yaml']
+    volumes:
+      - ./loki/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+    ports:
+      - '${LOKI_HOST_PORT:-3100}:3100'
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    profiles: ['tracing', 'observability-full']
+    command: ['--config=/etc/otelcol-contrib/config.yaml']
+    volumes:
+      - ./otel/otel-collector.yml:/etc/otelcol-contrib/config.yaml:ro
+    ports:
+      - '${OTEL_GRPC_HOST_PORT:-4317}:4317'
+      - '${OTEL_HTTP_HOST_PORT:-4318}:4318'
+      - '${OTEL_METRICS_HOST_PORT:-8889}:8889'
+    depends_on:
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_started
+
+  # Stage 4 — Continuous Profiling (Grafana Pyroscope)
+  pyroscope:
+    image: grafana/pyroscope:1.9.1
+    profiles: ['profiling', 'observability-full']
+    volumes:
+      - pyroscope-data:/data
+    ports:
+      - '${PYROSCOPE_HOST_PORT:-4040}:4040'
+
 volumes:
   prometheus-data:
   grafana-data:
+  tempo-data:
+  loki-data:
+  pyroscope-data:

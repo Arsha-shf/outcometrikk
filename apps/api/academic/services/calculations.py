@@ -38,6 +38,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from wireup import injectable
 
+from config.telemetry import traced_span
+
 from .. import policy, scoping
 from ..models import (
     Assessment,
@@ -951,30 +953,45 @@ class CalculationService:
         offering: CourseOffering | None,
         actor: Any,
     ) -> tuple[CalculationRun, bool]:
-        # Phase 1: short atomic capture under deterministic row locks.
-        run, existing = self._capture_pending_run(
-            scope_kind=scope_kind,
-            program=program,
-            offering=offering,
-            actor=actor,
-        )
-        if existing is not None:
-            return existing, False
-        assert run is not None
+        with traced_span(
+            "calc.run",
+            {
+                "calc.scope_kind": scope_kind,
+                "calc.program_id": str(program.pk),
+                "calc.offering_id": str(offering.pk) if offering is not None else None,
+            },
+        ) as span:
+            # Phase 1: short atomic capture under deterministic row locks.
+            run, existing = self._capture_pending_run(
+                scope_kind=scope_kind,
+                program=program,
+                offering=offering,
+                actor=actor,
+            )
+            if existing is not None:
+                if span is not None:
+                    span.set_attribute("calc.replayed", True)
+                return existing, False
+            assert run is not None
 
-        # Phase 2: pure Decimal calculation outside any DB lock/transaction.
-        try:
-            score_dicts, is_complete = _compute_from_manifest(run.manifest)
-        except Exception as exc:
-            self._mark_failed(run=run, error_detail=str(exc))
-            raise
+            # Phase 2: pure Decimal calculation outside any DB lock/transaction.
+            try:
+                score_dicts, is_complete = _compute_from_manifest(run.manifest)
+            except Exception as exc:
+                self._mark_failed(run=run, error_detail=str(exc))
+                raise
 
-        # Phase 3: short atomic persist of OutcomeScore rows + completed transition.
-        return self._persist_completed_run(
-            run=run,
-            score_dicts=score_dicts,
-            is_complete=is_complete,
-        )
+            # Phase 3: short atomic persist of OutcomeScore rows + completed transition.
+            completed_run, created = self._persist_completed_run(
+                run=run,
+                score_dicts=score_dicts,
+                is_complete=is_complete,
+            )
+            if span is not None:
+                span.set_attribute("calc.replayed", not created)
+                span.set_attribute("calc.score_rows", len(score_dicts))
+                span.set_attribute("calc.complete_for_publication", is_complete)
+            return completed_run, created
 
     @transaction.atomic
     def _capture_pending_run(

@@ -1,5 +1,7 @@
 """One policy shared by HTTP adapters, selectors and domain services."""
 
+import os
+from contextlib import nullcontext
 from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied
@@ -7,6 +9,21 @@ from django.db.models import Q
 from wireup import injectable
 
 from .models import DirectCapabilityGrant, RoleAssignment, Scope
+
+_TRUTHY = {"1", "true", "yes", "on"}
+
+
+def _authorize_span(capability: str, scope, resource):
+    if os.getenv("OTEL_ENABLED", "").strip().lower() not in _TRUTHY:
+        return nullcontext(None)
+    try:
+        from opentelemetry import trace
+    except ImportError:
+        return nullcontext(None)
+    tracer = trace.get_tracer("outcometrik.access")
+    span_cm = tracer.start_as_current_span("access.authorize")
+    return span_cm
+
 
 CAPABILITIES = (
     "access.manage",
@@ -81,6 +98,22 @@ class AuthorizationService:
         return Q(**{f"{prefix}_id__in": ids})
 
     def allows(self, *, principal, capability, scope, resource=None):
+        with _authorize_span(capability, scope, resource) as span:
+            decision = self._evaluate_allows(
+                principal=principal,
+                capability=capability,
+                scope=scope,
+                resource=resource,
+            )
+            if span is not None:
+                span.set_attribute("access.capability", str(capability))
+                if scope is not None:
+                    span.set_attribute("access.scope_id", str(scope.pk))
+                span.set_attribute("access.has_resource", resource is not None)
+                span.set_attribute("access.allowed", decision)
+            return decision
+
+    def _evaluate_allows(self, *, principal, capability, scope, resource=None):
         if capability not in CAPABILITIES:
             return False
         if not principal or not principal.is_authenticated or not principal.is_active:

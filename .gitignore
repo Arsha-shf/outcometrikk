@@ -20,3 +20,7 @@ apps/api/reports/junit-*.xml
 /apps/web/.next
 *.tsbuildinfo
 .vscode/
+performance/results/
+performance/experiments/*/outputs/
+*.speedscope.json
+*.memray.bin

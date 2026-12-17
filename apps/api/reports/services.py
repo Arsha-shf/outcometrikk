@@ -16,6 +16,8 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
+from config.telemetry import traced_span
+
 from .csv_export import render_csv
 from .domain import Report, count_lines
 from .pdf_export import render_pdf
@@ -59,41 +61,53 @@ class ReportExportService:
     def export(
         self, *, publication_id: UUID, format: str, scope: str, program_id: UUID | None = None
     ) -> RenderedExport:
-        if scope == "student":
-            report, scopes, include_evidence = self._student_report(publication_id)
-        elif scope == "cohort":
-            report, scopes, include_evidence = self._cohort_report(publication_id, program_id)
-        else:
-            raise ExportNotFound
-        # Defence in depth: whatever the reader returned must be exactly what was asked for.
-        if report.kind != scope or report.header.publication_id != publication_id:
-            raise ExportNotFound
-        lines = count_lines(report, include_evidence=include_evidence)
-        if lines > self.max_rows:
-            raise ExportTooLarge
-        generated_at = self.clock()
-        content = self._render(report, format, include_evidence, generated_at)
-        with transaction.atomic():
-            AuditEvent.objects.create(
-                actor=self.actor,
-                scope=scopes[0],
-                action="reports.exported",
-                # Identifiers and counts only: never names, scores or other report content.
-                metadata={
-                    "publication_id": str(publication_id),
-                    "run_id": str(report.header.run_id),
-                    "format": format,
-                    "kind": scope,
-                    "rows": lines,
-                    "evidence": include_evidence,
-                    "bytes": len(content),
-                },
+        with traced_span(
+            "reports.export",
+            {
+                "reports.publication_id": str(publication_id),
+                "reports.format": format,
+                "reports.scope": scope,
+            },
+        ) as span:
+            if scope == "student":
+                report, scopes, include_evidence = self._student_report(publication_id)
+            elif scope == "cohort":
+                report, scopes, include_evidence = self._cohort_report(publication_id, program_id)
+            else:
+                raise ExportNotFound
+            # Defence in depth: whatever the reader returned must be exactly what was asked for.
+            if report.kind != scope or report.header.publication_id != publication_id:
+                raise ExportNotFound
+            lines = count_lines(report, include_evidence=include_evidence)
+            if lines > self.max_rows:
+                raise ExportTooLarge
+            generated_at = self.clock()
+            content = self._render(report, format, include_evidence, generated_at)
+            with transaction.atomic():
+                AuditEvent.objects.create(
+                    actor=self.actor,
+                    scope=scopes[0],
+                    action="reports.exported",
+                    # Identifiers and counts only: never names, scores or other report content.
+                    metadata={
+                        "publication_id": str(publication_id),
+                        "run_id": str(report.header.run_id),
+                        "format": format,
+                        "kind": scope,
+                        "rows": lines,
+                        "evidence": include_evidence,
+                        "bytes": len(content),
+                    },
+                )
+            if span is not None:
+                span.set_attribute("reports.rows", lines)
+                span.set_attribute("reports.bytes", len(content))
+                span.set_attribute("reports.evidence", include_evidence)
+            return RenderedExport(
+                content=content,
+                content_type=CONTENT_TYPES[format],
+                filename=f"outcome-report-{scope}-{str(publication_id)[:8]}.{format}",
             )
-        return RenderedExport(
-            content=content,
-            content_type=CONTENT_TYPES[format],
-            filename=f"outcome-report-{scope}-{str(publication_id)[:8]}.{format}",
-        )
 
     def _student_report(self, publication_id):
         is_student = RoleAssignment.objects.filter(

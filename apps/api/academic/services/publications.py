@@ -10,6 +10,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from wireup import injectable
 
+from config.telemetry import traced_span
+
 from .. import scoping
 from ..models import (
     AcademicTerm,
@@ -119,6 +121,40 @@ class PublicationService:
         term: AcademicTerm | None = None,
     ) -> tuple[Publication, bool]:
         """Publish a completed CalculationRun. Returns (publication, replayed)."""
+        with traced_span(
+            "academic.publish",
+            {
+                "academic.run_id": str(run.pk),
+                "academic.audience": audience,
+                "academic.expected_series_version": expected_series_version,
+            },
+        ) as span:
+            publication, replayed = self._publish_impl(
+                actor=actor,
+                run=run,
+                expected_series_version=expected_series_version,
+                expected_input_hash=expected_input_hash,
+                audience=audience,
+                idempotency_key=idempotency_key,
+                term=term,
+            )
+            if span is not None:
+                span.set_attribute("academic.replayed", replayed)
+                span.set_attribute("academic.series_version", publication.series_version)
+                span.set_attribute("academic.publication_id", str(publication.pk))
+            return publication, replayed
+
+    def _publish_impl(
+        self,
+        *,
+        actor: Any,
+        run: CalculationRun,
+        expected_series_version: int,
+        expected_input_hash: str,
+        audience: str,
+        idempotency_key: str,
+        term: AcademicTerm | None = None,
+    ) -> tuple[Publication, bool]:
         effective_actor = actor if actor is not None else self.actor
         if effective_actor is None or not getattr(effective_actor, "is_authenticated", False):
             raise ValidationError("An authenticated actor is required to publish outcomes.")
