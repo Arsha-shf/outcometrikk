@@ -488,3 +488,40 @@ def test_grade_correction_marks_publication_stale_without_rewriting_history(ui03
     midterm_ev = next(a for a in lo1_assessments if a["assessment_code"] == "Midterm")
     assert midterm_ev["points_earned"] == "90"
     assert midterm_ev["grade_version"] == 1
+
+
+def test_publication_exposes_manifest_hash_rounding_policy_and_threshold(ui03_world, settings):
+    settings.OUTCOME_ATTAINMENT_THRESHOLD = "60.0"
+    prog_run, _ = CalculationService().run_program(
+        program=ui03_world["program"], actor=ui03_world["coord"]
+    )
+    prog_pub, _ = PublicationService().publish(
+        actor=ui03_world["coord"],
+        run=prog_run,
+        expected_series_version=0,
+        expected_input_hash=prog_run.input_hash,
+        audience=Publication.Audience.STUDENT,
+        idempotency_key="ui16-manifest-v1",
+        term=ui03_world["term"],
+    )
+
+    data = _client(ui03_world["student1"]).get(f"/api/v1/publications/{prog_pub.pk}/").json()
+
+    assert data["input_hash"] == prog_run.input_hash
+    assert data["rounding_policy"] == "ROUND_HALF_UP"
+    assert data["attainment_threshold"] == "60.0"
+
+
+def test_student_grades_endpoint_returns_only_released_batches(ui03_world):
+    from academic.models import GradeBatch
+
+    released = {
+        str(pk)
+        for pk in GradeBatch.objects.filter(released_at__isnull=False).values_list("pk", flat=True)
+    }
+    resp = _client(ui03_world["student1"]).get("/api/v1/grades/?page_size=200")
+
+    assert resp.status_code == 200
+    rows = resp.json()["results"]
+    assert rows
+    assert all(str(row["batch"]) in released for row in rows)

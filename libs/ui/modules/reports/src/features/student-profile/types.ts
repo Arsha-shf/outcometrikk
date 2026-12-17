@@ -29,6 +29,9 @@ export interface StudentPublication {
   scope_kind: PublicationScopeKind;
   series_version: number;
   po_set_version: number;
+  input_hash: string | null;
+  rounding_policy: string | null;
+  attainment_threshold: number | null;
   audience: PublicationAudience;
   published_at: string;
   stale: boolean;

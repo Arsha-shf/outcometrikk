@@ -1,5 +1,7 @@
+from django.conf import settings
 from rest_framework import serializers
 
+ROUNDING_POLICY = "ROUND_HALF_UP"
 from . import policy
 from .models import (
     AcademicTerm,
@@ -682,6 +684,8 @@ class PublicationSerializer(AcademicSerializer):
     offering_label = serializers.SerializerMethodField()
     term_label = serializers.SerializerMethodField()
     program_outcomes = serializers.SerializerMethodField()
+    rounding_policy = serializers.SerializerMethodField()
+    attainment_threshold = serializers.SerializerMethodField()
 
     class Meta:
         model = Publication
@@ -700,6 +704,9 @@ class PublicationSerializer(AcademicSerializer):
             "po_set_version",
             "audience",
             "input_hash",
+            "input_hash",
+            "rounding_policy",
+            "attainment_threshold",
             "idempotency_key",
             "published_by",
             "published_at",
@@ -717,6 +724,13 @@ class PublicationSerializer(AcademicSerializer):
         if service is not None:
             return service.is_stale(publication=obj)
         return False
+
+    def get_rounding_policy(self, obj: Publication) -> str:
+        return ROUNDING_POLICY
+
+    def get_attainment_threshold(self, obj: Publication) -> str | None:
+        value = getattr(settings, "OUTCOME_ATTAINMENT_THRESHOLD", None)
+        return None if value is None else str(value)
 
     def get_offering_label(self, obj: Publication) -> str | None:
         if obj.offering_id is None:

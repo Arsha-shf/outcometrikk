@@ -66,6 +66,15 @@ function parseProgramOutcomes(value: unknown): ProgramOutcomeMetadata[] {
   });
 }
 
+function asThreshold(value: unknown): number | null {
+  const text = asDecimalStringOrNull(value);
+  if (text === null || text === undefined) return null;
+  const parsed = Number(text);
+  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100
+    ? parsed
+    : null;
+}
+
 function parsePublication(raw: unknown): StudentPublication {
   if (!isRecord(raw)) throw new ApiError('unexpected', 200);
   const id = asString(raw.id);
@@ -116,6 +125,10 @@ function parsePublication(raw: unknown): StudentPublication {
     scope_kind: scopeKind,
     series_version: seriesVersion,
     po_set_version: poSetVersion,
+    input_hash: typeof raw.input_hash === 'string' ? raw.input_hash : null,
+    rounding_policy:
+      typeof raw.rounding_policy === 'string' ? raw.rounding_policy : null,
+    attainment_threshold: asThreshold(raw.attainment_threshold),
     audience: audience as PublicationAudience,
     published_at: publishedAt,
     stale,

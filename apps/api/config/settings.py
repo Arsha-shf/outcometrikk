@@ -174,3 +174,5 @@ CSRF_TRUSTED_ORIGINS = env_list(
 )
 
 REPORT_EXPORT_MAX_ROWS = int(os.getenv("REPORT_EXPORT_MAX_ROWS", "5000"))
+
+OUTCOME_ATTAINMENT_THRESHOLD = "60.0"  # TODO(UI-16): confirm target with program owners

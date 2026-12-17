@@ -1,7 +1,8 @@
+
 'use client';
 
 import type { ReactNode } from 'react';
-import { Fragment, useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
   Alert,
   AlertAction,
@@ -32,67 +33,59 @@ import {
   FieldLabel,
   NativeSelect,
   NativeSelectOption,
-  Separator,
   Skeleton,
 } from '@outcometrik/ui';
+import {
+  formatPublishedTimestamp,
+  formatSnapshotLabel,
+  freshnessLabel,
+  shortHash,
+} from '../format';
 import {
   useStudentPublicationScores,
   useStudentPublications,
 } from '../hooks/use-student-profile';
 import { buildStudentPOProfile, studentProfileErrorMessage } from '../profile';
 import type { StudentPublication } from '../types';
-import {
-  EvidenceDrillDown,
-  statusBadgeVariant,
-} from './student-evidence-drilldown';
+import { StudentEvidenceDrawer } from './student-evidence-drawer';
+import { statusBadgeVariant } from './student-evidence-drilldown';
 import { StudentPoAttainmentChart } from './student-po-bar-chart';
+
+type ProfileView = 'chart' | 'table';
 
 export interface StudentPOProfileProps {
   /** Optional slot receiving the active publication ID (e.g. for wiring ExportPanel). */
   renderActions?: (publicationId: string | null) => ReactNode;
+
   /** Optional callback notified whenever the selected publication changes. */
   onSelectedPublicationChange?: (publicationId: string | null) => void;
-  /** Optional initial expanded PO code (useful for deep links or deterministic tests). */
+
+  /** Optional PO code whose evidence drawer is open on first render (deep links, tests). */
   initialExpandedCode?: string | null;
-}
 
-function shortRef(id: string): string {
-  return id.length > 8 ? id.slice(0, 8) : id;
-}
-
-function formatPublishedTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-}
-
-function formatSnapshotOptionLabel(pub: StudentPublication): string {
-  const scope =
-    pub.scope_kind === 'offering'
-      ? (pub.offering_label ?? 'Course offering')
-      : `${pub.program_code ?? 'Program'} cumulative`;
-  const term = pub.term_label ? ` · ${pub.term_label}` : '';
-  const staleTag = pub.stale ? ' (Stale)' : '';
-  return `v${pub.series_version} · ${scope}${term} · ${formatPublishedTimestamp(pub.published_at)}${staleTag}`;
+  /** Which view is shown first. Defaults to the chart. */
+  initialView?: ProfileView;
 }
 
 export function StudentPOProfile({
   renderActions,
   onSelectedPublicationChange,
   initialExpandedCode = null,
+  initialView = 'chart',
 }: StudentPOProfileProps) {
   const selectId = useId();
   const sectionHeadingId = useId();
+
   const publicationsQuery = useStudentPublications();
+
   const publications = useMemo(
     () => publicationsQuery.data ?? [],
     [publicationsQuery.data],
   );
 
   const [selectedId, setSelectedId] = useState<string>('');
-  const [expandedCode, setExpandedCode] = useState<string | null>(
-    initialExpandedCode,
-  );
+  const [view, setView] = useState<ProfileView>(initialView);
+  const [openCode, setOpenCode] = useState<string | null>(initialExpandedCode);
 
   const activePublication: StudentPublication | null = useMemo(() => {
     if (publications.length === 0) return null;
@@ -109,6 +102,7 @@ export function StudentPOProfile({
 
   const profileItems = useMemo(() => {
     if (!activePublication || !scoresQuery.data) return [];
+
     return buildStudentPOProfile(
       scoresQuery.data,
       activePublication.program_outcomes,
@@ -120,6 +114,11 @@ export function StudentPOProfile({
     [profileItems],
   );
 
+  const openItem = useMemo(
+    () => profileItems.find((item) => item.code === openCode) ?? null,
+    [profileItems, openCode],
+  );
+
   if (publicationsQuery.isPending) {
     return (
       <section
@@ -129,7 +128,9 @@ export function StudentPOProfile({
         <Card role="status" aria-live="polite">
           <CardHeader>
             <CardTitle>
-              <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
+              <h2 id={sectionHeadingId}>
+                Program Outcome profile (PO1–PO11)
+              </h2>
             </CardTitle>
             <CardDescription>
               Loading published outcome snapshots…
@@ -153,6 +154,7 @@ export function StudentPOProfile({
         <h2 id={sectionHeadingId} className="text-xl font-semibold">
           Program Outcome profile (PO1–PO11)
         </h2>
+
         <Alert variant="destructive" role="alert">
           <AlertTitle>Unable to load published outcome profile</AlertTitle>
           <AlertDescription>
@@ -182,13 +184,16 @@ export function StudentPOProfile({
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
+              <h2 id={sectionHeadingId}>
+                Program Outcome profile (PO1–PO11)
+              </h2>
             </CardTitle>
             <CardDescription>
               Published, traceable attainment across all eleven program
               outcomes.
             </CardDescription>
           </CardHeader>
+
           <CardContent>
             <Empty>
               <EmptyHeader>
@@ -201,13 +206,17 @@ export function StudentPOProfile({
             </Empty>
           </CardContent>
         </Card>
+
         {renderActions?.(null)}
       </section>
     );
   }
 
   return (
-    <section aria-labelledby={sectionHeadingId} className="flex flex-col gap-6">
+    <section
+      aria-labelledby={sectionHeadingId}
+      className="flex flex-col gap-6"
+    >
       <Card>
         <CardHeader className="flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -217,80 +226,84 @@ export function StudentPOProfile({
                   Program Outcome profile (PO1–PO11)
                 </h2>
               </CardTitle>
+
               <CardDescription>
                 Immutable published attainment across all 11 program outcomes.
-                Unassessed outcomes appear as &ldquo;Not assessed&rdquo; (—),
+                Unassessed outcomes appear as &ldquo;— Not assessed&rdquo;,
                 never zero.
               </CardDescription>
             </div>
+
             <Badge
               variant={activePublication.stale ? 'destructive' : 'default'}
             >
-              {activePublication.stale
-                ? 'Stale — source grades/mappings changed since publication; historical snapshot preserved'
-                : 'Current'}
+              {freshnessLabel(activePublication)}
             </Badge>
           </div>
 
           <Field>
-            <FieldLabel htmlFor={selectId}>Published snapshot</FieldLabel>
+            <FieldLabel htmlFor={selectId}>Snapshot / term</FieldLabel>
+
             <NativeSelect
               id={selectId}
               value={activePublication.id}
               onChange={(event) => {
                 setSelectedId(event.target.value);
-                setExpandedCode(null);
+                setOpenCode(null);
               }}
             >
               {publications.map((pub) => (
                 <NativeSelectOption key={pub.id} value={pub.id}>
-                  {formatSnapshotOptionLabel(pub)}
+                  {formatSnapshotLabel(pub)}
                 </NativeSelectOption>
               ))}
             </NativeSelect>
+
             <FieldDescription>
               Switch between your historical published snapshots without
               altering immutable records.
             </FieldDescription>
           </Field>
 
-          <dl className="grid gap-3 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
-            <div>
-              <dt className="text-muted-foreground">Publication</dt>
-              <dd
-                className="mt-0.5 font-mono font-medium"
-                title={activePublication.id}
-              >
-                {shortRef(activePublication.id)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Run</dt>
-              <dd
-                className="mt-0.5 font-mono font-medium"
-                title={activePublication.run}
-              >
-                {shortRef(activePublication.run)}
-              </dd>
-            </div>
+          <dl className="grid gap-3 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <div>
               <dt className="text-muted-foreground">PO-set version</dt>
               <dd className="mt-0.5 font-medium">
-                v{activePublication.po_set_version}
+                {`v${activePublication.po_set_version}`}
               </dd>
             </div>
+
             <div>
               <dt className="text-muted-foreground">Series version</dt>
               <dd className="mt-0.5 font-medium">
-                v{activePublication.series_version}
+                {`v${activePublication.series_version}`}
               </dd>
             </div>
+
             <div>
               <dt className="text-muted-foreground">Published at</dt>
               <dd className="mt-0.5 font-medium">
                 {formatPublishedTimestamp(activePublication.published_at)}
               </dd>
             </div>
+
+            <div>
+              <dt className="text-muted-foreground">Manifest hash</dt>
+              <dd
+                className="mt-0.5 font-mono font-medium"
+                title={activePublication.input_hash ?? undefined}
+              >
+                {shortHash(activePublication.input_hash)}
+              </dd>
+            </div>
+
+            <div>
+              <dt className="text-muted-foreground">Rounding policy</dt>
+              <dd className="mt-0.5 font-mono font-medium">
+                {activePublication.rounding_policy ?? '—'}
+              </dd>
+            </div>
+
             <div>
               <dt className="text-muted-foreground">Measured POs</dt>
               <dd className="mt-0.5 font-medium">
@@ -303,7 +316,7 @@ export function StudentPOProfile({
 
           {activePublication.stale && (
             <Alert variant="destructive" role="status">
-              <AlertTitle>Historical snapshot is stale</AlertTitle>
+              <AlertTitle>Republication pending</AlertTitle>
               <AlertDescription>
                 Source grades or syllabus mappings changed after this snapshot
                 was published. Historical scores and evidence below remain
@@ -313,7 +326,7 @@ export function StudentPOProfile({
           )}
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-6">
+        <CardContent className="flex flex-col gap-4">
           {scoresQuery.isPending && (
             <div
               role="status"
@@ -333,6 +346,7 @@ export function StudentPOProfile({
               <AlertDescription>
                 <p>{studentProfileErrorMessage(scoresQuery.error)}</p>
               </AlertDescription>
+
               <AlertAction>
                 <Button
                   type="button"
@@ -348,117 +362,122 @@ export function StudentPOProfile({
 
           {scoresQuery.data && (
             <>
-              <StudentPoAttainmentChart
-                items={profileItems}
-                measuredCount={measuredCount}
-              />
+              <div
+                role="group"
+                aria-label="Profile view"
+                className="flex flex-wrap gap-2"
+              >
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={view === 'chart' ? 'default' : 'outline'}
+                  aria-pressed={view === 'chart'}
+                  onClick={() => setView('chart')}
+                >
+                  Chart view
+                </Button>
 
-              <Separator />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={view === 'table' ? 'default' : 'outline'}
+                  aria-pressed={view === 'table'}
+                  onClick={() => setView('table')}
+                >
+                  Data table view
+                </Button>
+              </div>
 
-              <div className="flex flex-col gap-2">
-                <h3 className="text-base font-semibold">
-                  Detailed outcome breakdown &amp; evidence
-                </h3>
+              {view === 'chart' ? (
+                <StudentPoAttainmentChart
+                  items={profileItems}
+                  measuredCount={measuredCount}
+                  threshold={activePublication.attainment_threshold}
+                  onInspect={setOpenCode}
+                />
+              ) : (
                 <DataTable>
                   <DataTableContainer>
                     <DataTableContent>
                       <DataTableCaption>
-                        Published PO1–PO11 attainment table (0–100 scale) for
-                        snapshot v{activePublication.series_version}, PO set v
-                        {activePublication.po_set_version}. Measured outcomes:{' '}
-                        {measuredCount} of {profileItems.length}.
+                        {`Published PO1–PO11 attainment (0–100 scale) for series v${activePublication.series_version}, PO set v${activePublication.po_set_version}. Measured outcomes: ${measuredCount} of ${profileItems.length}.`}
                       </DataTableCaption>
+
                       <DataTableHeader>
                         <DataTableRow interactive={false}>
                           <DataTableHead>Outcome</DataTableHead>
-                          <DataTableHead numeric>Score (0–100)</DataTableHead>
+                          <DataTableHead numeric>
+                            Score (0–100)
+                          </DataTableHead>
                           <DataTableHead numeric>Coverage</DataTableHead>
                           <DataTableHead>Status</DataTableHead>
                           <DataTableHead>Evidence</DataTableHead>
                         </DataTableRow>
                       </DataTableHeader>
+
                       <DataTableBody>
-                        {profileItems.map((item) => {
-                          const isExpanded = expandedCode === item.code;
-                          const panelId = `po-evidence-${activePublication.id}-${item.code}`;
-                          return (
-                            <Fragment key={item.code}>
-                              <DataTableRow>
-                                <th
-                                  scope="row"
-                                  className="p-2 text-left align-middle font-medium"
-                                >
-                                  <div className="font-mono font-semibold">
-                                    {item.code}
-                                  </div>
-                                  {item.label && (
-                                    <div className="text-xs font-normal text-muted-foreground">
-                                      {item.label}
-                                    </div>
-                                  )}
-                                </th>
-                                <DataTableCell numeric className="font-medium">
-                                  {item.displayValue}
-                                </DataTableCell>
-                                <DataTableCell numeric>
-                                  {item.coverageDisplay}
-                                </DataTableCell>
-                                <DataTableCell>
-                                  <Badge
-                                    variant={statusBadgeVariant(item.status)}
-                                  >
-                                    {item.statusLabel}
-                                  </Badge>
-                                </DataTableCell>
-                                <DataTableCell>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    aria-expanded={isExpanded}
-                                    aria-controls={panelId}
-                                    onClick={() =>
-                                      setExpandedCode((current) =>
-                                        current === item.code
-                                          ? null
-                                          : item.code,
-                                      )
-                                    }
-                                  >
-                                    {isExpanded
-                                      ? 'Hide evidence'
-                                      : 'Inspect evidence'}
-                                  </Button>
-                                </DataTableCell>
-                              </DataTableRow>
-                              {isExpanded && (
-                                <DataTableRow interactive={false}>
-                                  <DataTableCell colSpan={5} className="p-3">
-                                    <div
-                                      id={panelId}
-                                      role="region"
-                                      aria-label={`Evidence for ${item.code}`}
-                                    >
-                                      <EvidenceDrillDown
-                                        item={item}
-                                        publication={activePublication}
-                                      />
-                                    </div>
-                                  </DataTableCell>
-                                </DataTableRow>
+                        {profileItems.map((item) => (
+                          <DataTableRow key={item.code}>
+                            <th
+                              scope="row"
+                              className="p-2 text-left align-middle font-medium"
+                            >
+                              <div className="font-mono font-semibold">
+                                {item.code}
+                              </div>
+
+                              {item.label && (
+                                <div className="text-xs font-normal text-muted-foreground">
+                                  {item.label}
+                                </div>
                               )}
-                            </Fragment>
-                          );
-                        })}
+                            </th>
+
+                            <DataTableCell numeric className="font-medium">
+                              {item.value === null
+                                ? `— ${item.statusLabel}`
+                                : item.displayValue}
+                            </DataTableCell>
+
+                            <DataTableCell numeric>
+                              {item.coverageDisplay}
+                            </DataTableCell>
+
+                            <DataTableCell>
+                              <Badge variant={statusBadgeVariant(item.status)}>
+                                {item.statusLabel}
+                              </Badge>
+                            </DataTableCell>
+
+                            <DataTableCell>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                aria-haspopup="dialog"
+                                aria-label={`Inspect evidence for ${item.code}`}
+                                onClick={() => setOpenCode(item.code)}
+                              >
+                                Inspect evidence
+                              </Button>
+                            </DataTableCell>
+                          </DataTableRow>
+                        ))}
                       </DataTableBody>
                     </DataTableContent>
                   </DataTableContainer>
                 </DataTable>
-              </div>
+              )}
             </>
           )}
         </CardContent>
       </Card>
+
+      <StudentEvidenceDrawer
+        item={openItem}
+        publication={activePublication}
+        onClose={() => setOpenCode(null)}
+      />
 
       {renderActions?.(activePublication.id)}
     </section>
