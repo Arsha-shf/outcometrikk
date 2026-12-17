@@ -1,0 +1,3 @@
+# Raw benchmark results and local baselines are never committed to Git.
+*
+!.gitignore

@@ -14,6 +14,7 @@ FROM base AS dependencies
 COPY apps/api/pyproject.toml apps/api/uv.lock ./
 COPY libs/modules/access /workspace/libs/modules/access
 COPY libs/modules/calc /workspace/libs/modules/calc
+COPY libs/generics/perf /workspace/libs/generics/perf
 RUN uv sync --locked --no-dev
 
 FROM base

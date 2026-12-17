@@ -35,7 +35,7 @@
       "cache": false
     },
     "lint": {
-      "command": "uv run ruff check . ../../libs/modules/access && uv run ruff format --check . ../../libs/modules/access",
+      "command": "uv run ruff check . ../../libs/modules/access ../../libs/modules/calc ../../libs/generics/perf && uv run ruff format --check . ../../libs/modules/access ../../libs/modules/calc ../../libs/generics/perf",
       "options": { "cwd": "apps/api" },
       "dependsOn": ["sync"]
     },

@@ -1,0 +1,193 @@
+"""Unit tests for outcometrik_perf helpers."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from outcometrik_perf import (
+    compare_runs,
+    evaluate_targets,
+    fmt_bytes,
+    load_targets,
+    parse_explain_json,
+    percentile,
+    render_markdown,
+    summarize,
+    verdict,
+)
+
+
+def test_percentile_and_summarize():
+    samples = [float(i) for i in range(1, 21)]
+    assert percentile(samples, 50) == 10.0
+    assert percentile(samples, 95) == 19.0
+    assert percentile(samples, 100) == 20.0
+
+    summary = summarize(samples)
+    assert summary["n"] == 20
+    assert summary["min"] == 1.0
+    assert summary["p50"] == 10.0
+    assert summary["p95"] == 19.0
+    assert summary["p99"] == 20.0
+    assert summary["max"] == 20.0
+    assert summary["p95_reliable"] is True
+    assert summary["stdev"] > 0
+    assert summary["iqr"] == 10.0
+
+    with pytest.raises(ValueError):
+        percentile([], 50)
+    with pytest.raises(ValueError):
+        percentile([1.0], 0)
+
+
+def test_fmt_bytes_and_verdict():
+    assert fmt_bytes(None) == "-"
+    assert fmt_bytes(512) == "512 B"
+    assert fmt_bytes(2048) == "2.0 KiB"
+    assert fmt_bytes(5 * 1024 * 1024) == "5.0 MiB"
+
+    assert verdict(50.0, 100.0) == "PASS"
+    assert "MISS" in verdict(150.0, 100.0)
+    assert verdict(50.0, None) == "no target recorded"
+    assert verdict(None, 100.0) == "not measured"
+
+
+def test_parse_explain_json_walks_nested_nodes():
+    raw = [
+        {
+            "Planning Time": 0.412,
+            "Execution Time": 12.875,
+            "Plan": {
+                "Node Type": "Hash Join",
+                "Total Cost": 450.25,
+                "Actual Rows": 150,
+                "Shared Hit Blocks": 42,
+                "Shared Read Blocks": 3,
+                "Shared Dirtied Blocks": 0,
+                "Shared Written Blocks": 0,
+                "Temp Read Blocks": 0,
+                "Temp Written Blocks": 0,
+                "Plans": [
+                    {
+                        "Node Type": "Seq Scan",
+                        "Relation Name": "academic_grade",
+                    },
+                    {
+                        "Node Type": "Index Scan",
+                        "Relation Name": "academic_enrollment",
+                    },
+                ],
+            },
+        }
+    ]
+    parsed = parse_explain_json(raw)
+    assert parsed.planning_ms == 0.412
+    assert parsed.execution_ms == 12.875
+    assert parsed.total_cost == 450.25
+    assert parsed.actual_rows == 150
+    assert parsed.shared_hit == 42
+    assert parsed.shared_read == 3
+    assert parsed.seq_scans == ["academic_grade"]
+    assert parsed.index_scans == ["academic_enrollment"]
+
+
+def test_evaluate_targets_and_compare_runs(tmp_path: Path):
+    targets_file = tmp_path / "targets.json"
+    targets_file.write_text(
+        json.dumps(
+            {
+                "fast_query": {"p95_ms": 100, "max_queries": 5},
+                "slow_query": {"p95_ms": 50, "max_queries": 2},
+                "untargeted": {"p95_ms": None},
+            }
+        ),
+        encoding="utf-8",
+    )
+    targets = load_targets(targets_file)
+
+    baseline = {
+        "meta": {"seed_version": "perf-cse321-v1"},
+        "latency": [
+            {
+                "name": "fast_query",
+                "n": 20,
+                "p50": 10.0,
+                "p95": 20.0,
+                "p99": 25.0,
+                "max": 26.0,
+                "queries": 3,
+            },
+            {
+                "name": "slow_query",
+                "n": 20,
+                "p50": 30.0,
+                "p95": 40.0,
+                "p99": 45.0,
+                "max": 48.0,
+                "queries": 2,
+            },
+            {
+                "name": "untargeted",
+                "n": 20,
+                "p50": 5.0,
+                "p95": 8.0,
+                "p99": 9.0,
+                "max": 10.0,
+                "queries": 1,
+            },
+        ],
+    }
+    current = {
+        "meta": {"seed_version": "perf-cse321-v1"},
+        "latency": [
+            {
+                "name": "fast_query",
+                "n": 20,
+                "p50": 11.0,
+                "p95": 22.0,
+                "p99": 26.0,
+                "max": 28.0,
+                "queries": 3,
+            },
+            {
+                "name": "slow_query",
+                "n": 20,
+                "p50": 55.0,
+                "p95": 80.0,
+                "p99": 90.0,
+                "max": 95.0,
+                "queries": 4,
+            },
+            {
+                "name": "untargeted",
+                "n": 20,
+                "p50": 5.0,
+                "p95": 8.0,
+                "p99": 9.0,
+                "max": 10.0,
+                "queries": 1,
+            },
+        ],
+    }
+
+    verdicts = {v.name: v for v in evaluate_targets(current, targets)}
+    assert verdicts["fast_query"].status == "PASS"
+    assert verdicts["slow_query"].status == "MISS"
+    assert "p95" in verdicts["slow_query"].reason
+    assert "queries" in verdicts["slow_query"].reason
+    assert verdicts["untargeted"].status == "NO_TARGET"
+
+    comparison = compare_runs(baseline, current, max_regression_pct=20.0, min_delta_ms=5.0)
+    assert comparison.passed is False
+    comp_map = {c.name: c for c in comparison.comparisons}
+    assert comp_map["fast_query"].regressed is False
+    assert comp_map["slow_query"].regressed is True
+    assert comp_map["slow_query"].delta_pct == 100.0
+
+    md = render_markdown(current, targets, comparison=comparison)
+    assert "# Outcometrik Performance Benchmark Summary" in md
+    assert "## Baseline Regression Comparison" in md
+    assert "REGRESSION" in md

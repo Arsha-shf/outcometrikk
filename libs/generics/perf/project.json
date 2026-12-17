@@ -1,0 +1,7 @@
+{
+  "name": "generics-perf",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/generics/perf/outcometrik_perf",
+  "projectType": "library",
+  "targets": {}
+}

@@ -17,7 +17,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+  "outcometrik-perf",
   "pytest>=8.4,<10",
+  "pytest-benchmark>=5.1,<6",
   "pytest-django>=4.11,<5",
   "ruff>=0.12,<1",
 ]
@@ -25,8 +27,19 @@ dev = [
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
-testpaths = ["config", "health", "academic", "reports", "../../libs/modules/access/access", "../../libs/modules/calc/calc"]
-addopts = "--junitxml=reports/junit-api.xml -o junit_family=xunit2"
+testpaths = [
+  "config",
+  "health",
+  "academic",
+  "reports",
+  "../../libs/modules/access/access",
+  "../../libs/modules/calc/calc",
+  "../../libs/generics/perf/outcometrik_perf",
+]
+markers = [
+  "benchmark: Python routine micro-benchmarks (run via pytest-benchmark)",
+]
+addopts = "--junitxml=reports/junit-api.xml -o junit_family=xunit2 -m 'not benchmark'"
 
 [tool.ruff]
 line-length = 100
@@ -38,3 +51,4 @@ ignore = ["RUF012"]
 [tool.uv.sources]
 outcometrik-access = { path = "../../libs/modules/access", editable = true }
 outcometrik-calc = { path = "../../libs/modules/calc", editable = true }
+outcometrik-perf = { path = "../../libs/generics/perf", editable = true }

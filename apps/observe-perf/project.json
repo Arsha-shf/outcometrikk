@@ -1,0 +1,25 @@
+{
+  "name": "observe-perf",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "apps/observe-perf/observe_perf",
+  "projectType": "application",
+  "implicitDependencies": ["api", "generics-perf"],
+  "targets": {
+    "lint": {
+      "command": "uv run --project ../../apps/api ruff check . ../../libs/generics/perf && uv run --project ../../apps/api ruff format --check . ../../libs/generics/perf",
+      "options": { "cwd": "apps/observe-perf" },
+      "dependsOn": ["^sync"]
+    },
+    "test": {
+      "command": "PYTHONPATH=.:../../apps/api uv run --project ../../apps/api pytest -c ../../apps/api/pyproject.toml --rootdir=../../apps/api -o addopts='' observe_perf/test_runner.py ../../libs/generics/perf/outcometrik_perf/test_perf.py",
+      "options": { "cwd": "apps/observe-perf" },
+      "dependsOn": ["^sync"]
+    },
+    "benchmark": {
+      "command": "PYTHONPATH=.:../../apps/api uv run --project ../../apps/api pytest -c ../../apps/api/pyproject.toml --rootdir=../../apps/api -o addopts='' observe_perf/test_benchmarks.py -m benchmark --benchmark-only --benchmark-columns=min,mean,median,stddev,iqr,ops",
+      "options": { "cwd": "apps/observe-perf" },
+      "dependsOn": ["^sync"],
+      "cache": false
+    }
+  }
+}
