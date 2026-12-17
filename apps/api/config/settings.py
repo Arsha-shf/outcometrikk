@@ -79,6 +79,7 @@ WIREUP = WireupSettings(
         "academic.services.grade_import",
         "academic.services.roster_import",
         "academic.services.workspaces",
+        "academic.services.policy_decisions",
     ],
     auto_inject_views=False,
 )

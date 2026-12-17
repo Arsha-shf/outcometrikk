@@ -20,6 +20,7 @@ from .models import (
     LearningOutcome,
     LOPOMapping,
     OutcomeScore,
+    PolicyDecision,
     Program,
     ProgramCourse,
     ProgramMembership,
@@ -784,3 +785,45 @@ class RosterImportApplySerializer(RosterImportPreviewSerializer):
         if not cleaned:
             raise serializers.ValidationError("This field may not be blank.")
         return cleaned
+
+
+class PolicyDecisionSerializer(AcademicSerializer):
+    class Meta:
+        model = PolicyDecision
+        fields = [
+            "id",
+            "program",
+            "question_key",
+            "revision",
+            "status",
+            "selected_option",
+            "effective_version",
+            "rationale",
+            "linked_tests",
+            "supersedes",
+            "decided_by",
+            "decided_at",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class PolicyDecisionCreateSerializer(serializers.Serializer):
+    program = serializers.PrimaryKeyRelatedField(queryset=Program.objects.all())
+    question_key = serializers.ChoiceField(choices=PolicyDecision.Question.choices)
+    status = serializers.ChoiceField(choices=PolicyDecision.Status.choices)
+    expected_revision = serializers.IntegerField(min_value=0)
+    selected_option = serializers.CharField(
+        max_length=64, required=False, allow_blank=True, default=""
+    )
+    effective_version = serializers.CharField(
+        max_length=64, required=False, allow_blank=True, default=""
+    )
+    rationale = serializers.CharField(required=False, allow_blank=True, default="")
+    linked_tests = serializers.ListField(
+        child=serializers.CharField(max_length=255),
+        required=False,
+        allow_empty=True,
+        default=list,
+    )

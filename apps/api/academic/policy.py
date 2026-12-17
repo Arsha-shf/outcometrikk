@@ -6,6 +6,7 @@ Every enrollment records the policy version that produced its eligibility.
 To change a rule, add a new version here; do not edit an old one silently.
 """
 
+import re
 from collections.abc import Iterable
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -28,6 +29,36 @@ COURSE_PO_WEIGHT_DEFAULT_LEVEL = "offering_syllabus_version"
 MIN_COURSE_PO_WEIGHT = 1
 MAX_COURSE_PO_WEIGHT = 5
 CUMULATIVE_PO_QUANTIZE = Decimal("0.1")
+
+# --- DEC-01: policy decision register (PRD §12) ---------------------------
+# Question keys and options come only from PRD §12. Do not add options here
+# without a coordinator-approved source; unresolved questions stay unresolved.
+QUESTION_WEIGHT_OWNERSHIP = "course_po_weight_ownership"
+QUESTION_RETAKE_ATTEMPT = "retake_attempt"
+QUESTION_PROVISIONAL_VISIBILITY = "provisional_visibility"
+QUESTION_ROUNDING = "rounding_convention"
+QUESTION_EXCUSAL_WITHDRAWAL = "excusal_withdrawal"
+POLICY_DECISION_CAPABILITY = "policy.decide"
+
+# Relative pytest node id (no leading '/' or '..'), e.g.:
+# "academic/test_calc03_publications.py::test_publication_immutability_enforced"
+# or "academic/test_foo.py::TestClass::test_method[param]"
+LINKED_TEST_PATTERN = re.compile(
+    r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.py::[A-Za-z_]\w*(?:::[A-Za-z_]\w*)?(?:\[[^\]\s]+\])?"
+)
+
+# question -> allowed options. The first option is the PRD §12 default proposal.
+POLICY_QUESTION_OPTIONS: dict[str, tuple[str, ...]] = {
+    QUESTION_WEIGHT_OWNERSHIP: ("coordinator_per_offering", "coordinator_per_catalog_course"),
+    QUESTION_RETAKE_ATTEMPT: ("latest_approved_attempt", "all_attempts"),
+    QUESTION_PROVISIONAL_VISIBILITY: ("distinctly_marked", "blocked_until_published"),
+    QUESTION_ROUNDING: ("display_one_decimal_round_half_up",),
+    QUESTION_EXCUSAL_WITHDRAWAL: ("exempt_removes_weight", "block_publication"),
+}
+
+
+def is_valid_policy_option(question_key: str, option: str) -> bool:
+    return option in POLICY_QUESTION_OPTIONS.get(question_key, ())
 
 
 def is_eligible(status: str) -> bool:

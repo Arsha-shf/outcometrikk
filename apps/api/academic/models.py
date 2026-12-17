@@ -1088,3 +1088,120 @@ class Publication(TimestampedModel):
     def __str__(self) -> str:
         target = self.offering_id if self.offering_id is not None else self.program_id
         return f"{target}:{self.audience}:v{self.series_version}"
+
+
+class PolicyDecision(TimestampedModel):
+    """Append-only record of a coordinator's decision on one PRD §12 policy question.
+
+    A question with no row is still an open proposal. Changing a decision creates
+    a new revision that supersedes the old one; rows are never edited.
+    """
+
+    class Question(models.TextChoices):
+        WEIGHT_OWNERSHIP = policy.QUESTION_WEIGHT_OWNERSHIP, "Course→PO weight ownership"
+        RETAKE_ATTEMPT = policy.QUESTION_RETAKE_ATTEMPT, "Retake attempt"
+        PROVISIONAL_VISIBILITY = (
+            policy.QUESTION_PROVISIONAL_VISIBILITY,
+            "Provisional result visibility",
+        )
+        ROUNDING = policy.QUESTION_ROUNDING, "Rounding convention"
+        EXCUSAL_WITHDRAWAL = policy.QUESTION_EXCUSAL_WITHDRAWAL, "Excusals and withdrawals"
+
+    class Status(models.TextChoices):
+        APPROVED = "approved", "Approved"
+        DEFERRED = "deferred", "Deferred"
+
+    program = models.ForeignKey(Program, on_delete=models.PROTECT, related_name="policy_decisions")
+    question_key = models.CharField(max_length=48, choices=Question.choices)
+    revision = models.PositiveIntegerField()
+    status = models.CharField(max_length=16, choices=Status.choices)
+    selected_option = models.CharField(max_length=64, blank=True)
+    # Policy version the decision takes effect under (e.g. "calc-policy-v1"). Blank if deferred.
+    effective_version = models.CharField(max_length=64, blank=True)
+    rationale = models.TextField(blank=True)
+    # Test node ids proving the decision. Required when approved (enforced in clean()).
+    linked_tests = models.JSONField(default=list, blank=True)
+    supersedes = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="successors"
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="policy_decisions"
+    )
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+    objects = AppendOnlyQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["program_id", "question_key", "-revision"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program", "question_key", "revision"],
+                name="uniq_policy_decision_revision",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1),
+                name="policy_decision_revision_positive",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status="approved")
+                    & ~models.Q(selected_option="")
+                    & ~models.Q(effective_version="")
+                )
+                | models.Q(status="deferred", selected_option="", effective_version=""),
+                name="policy_decision_status_matches_fields",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revision=1, supersedes__isnull=True)
+                | models.Q(revision__gt=1, supersedes__isnull=False),
+                name="policy_decision_supersedes_matches_revision",
+            ),
+        ]
+
+    def clean(self) -> None:
+        super().clean()
+        if self.status == self.Status.APPROVED:
+            if not policy.is_valid_policy_option(self.question_key, self.selected_option):
+                raise ValidationError(
+                    {"selected_option": "Not an allowed option for this question."}
+                )
+            if not isinstance(self.linked_tests, list) or not self.linked_tests:
+                raise ValidationError(
+                    {"linked_tests": "An approved decision must link at least one test."}
+                )
+            if not all(isinstance(t, str) and t.strip() for t in self.linked_tests):
+                raise ValidationError({"linked_tests": "Linked tests must be non-blank strings."})
+        elif self.status == self.Status.DEFERRED:
+            errors = {}
+            if self.selected_option:
+                errors["selected_option"] = "A deferred decision must not select an option."
+            if self.effective_version:
+                errors["effective_version"] = "A deferred decision has no effective version."
+            if self.linked_tests:
+                errors["linked_tests"] = "A deferred decision must not link tests."
+            if errors:
+                raise ValidationError(errors)
+
+        if self.revision == 1 and self.supersedes_id is not None:
+            raise ValidationError({"supersedes": "Revision 1 cannot supersede another decision."})
+        if self.revision is not None and self.revision > 1:
+            if self.supersedes is None:
+                raise ValidationError(
+                    {"supersedes": "Revisions above 1 must supersede the previous revision."}
+                )
+            if (
+                self.supersedes.program_id != self.program_id
+                or self.supersedes.question_key != self.question_key
+                or self.supersedes.revision != self.revision - 1
+            ):
+                raise ValidationError(
+                    {"supersedes": "Supersedes must reference the immediately preceding revision."}
+                )
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Policy decisions are immutable.")
+        return super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.program_id}:{self.question_key}:r{self.revision}={self.status}"

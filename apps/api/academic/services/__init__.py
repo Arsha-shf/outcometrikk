@@ -8,6 +8,7 @@ from .grades import GradeBatchService, GradeService
 from .offerings import CourseOfferingService, InstructorAssignmentService
 from .outcome_validation import ProgramOutcomeSetValidator
 from .outcomes import ProgramOutcomeService, ProgramOutcomeSetService
+from .policy_decisions import PolicyDecisionConflict, PolicyDecisionService
 from .programs import ProgramCourseService, ProgramMembershipService, ProgramService
 from .provider import WireupServiceProvider, academic_service_provider
 from .publications import PublicationConflict, PublicationService
@@ -35,6 +36,8 @@ __all__ = [
     "GradeValidator",
     "InstitutionService",
     "InstructorAssignmentService",
+    "PolicyDecisionConflict",
+    "PolicyDecisionService",
     "ProgramCourseService",
     "ProgramMembershipService",
     "ProgramOutcomeService",

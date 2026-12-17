@@ -23,6 +23,7 @@ CAPABILITIES = (
     "grades.export",
     "syllabus.draft",
     "syllabus.approve",
+    "policy.decide",
 )
 
 
