@@ -1,5 +1,7 @@
 from typing import Any
 
+from access.audit import AuditAction, record_audit_event
+from access.models import Scope
 from access.policy import AuthorizationService
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -160,6 +162,21 @@ class SyllabusService:
             ) from exc
         # Activating a syllabus changes calculation inputs; detect stale results.
         RevisionTracker.bump(program_id=offering.program_id, offering_id=offering.pk)
+        if effective_actor is not None and getattr(effective_actor, "is_authenticated", False):
+            scope = Scope.objects.filter(pk=offering.pk).first()
+            if scope is not None:
+                record_audit_event(
+                    actor=effective_actor,
+                    scope=scope,
+                    action=AuditAction.SYLLABUS_APPROVED,
+                    metadata={
+                        "syllabus_id": str(syllabus.pk),
+                        "offering_id": str(offering.pk),
+                        "program_id": str(offering.program_id),
+                        "version": syllabus.version,
+                        "po_set_version": syllabus.po_set_version,
+                    },
+                )
         return syllabus
 
     @transaction.atomic

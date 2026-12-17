@@ -7,10 +7,11 @@ from .administration import (
     CoordinatorDashboardView,
     DashboardView,
 )
-from .api import AssignmentsView, RevokeView
+from .api import AssignmentsView, AuditEventsView, RevokeView
 
 urlpatterns = [
     path("dashboard/", DashboardView.as_view()),
+    path("audit/", AuditEventsView.as_view()),
     path("accounts/", AccountsView.as_view()),
     path("accounts/<int:pk>/activate/", ActivateAccountView.as_view()),
     path("coordinator/", CoordinatorDashboardView.as_view()),

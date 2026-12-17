@@ -125,6 +125,9 @@ class AuditEvent(models.Model):
     def save(self, *args, **kwargs):
         if not self._state.adding:
             raise ValidationError("Audit events are immutable.")
+        from .audit import sanitize_audit_metadata
+
+        self.metadata = sanitize_audit_metadata(self.metadata)
         return super().save(*args, **kwargs)
 
     def delete(self, *args, **kwargs):

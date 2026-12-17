@@ -24,3 +24,7 @@ performance/results/
 performance/experiments/*/outputs/
 *.speedscope.json
 *.memray.bin
+infra/backups/
+*.dump
+*.sql.gz
+*.bak

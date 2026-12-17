@@ -1,5 +1,7 @@
 from typing import Any
 
+from access.audit import AuditAction, record_audit_event
+from access.models import Scope
 from access.policy import AuthorizationService
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -88,6 +90,22 @@ class ProgramOutcomeSetService:
         locked.activated_at = timezone.now()
         locked.activated_by = effective_actor
         locked.save()
+        if effective_actor is not None and getattr(effective_actor, "is_authenticated", False):
+            scope = Scope.objects.filter(pk=locked.program_id).first()
+            if scope is not None:
+                record_audit_event(
+                    actor=effective_actor,
+                    scope=scope,
+                    action=AuditAction.PO_SET_ACTIVATED,
+                    metadata={
+                        "po_set_id": str(locked.pk),
+                        "program_id": str(locked.program_id),
+                        "version": locked.version,
+                        "effective_date": (
+                            locked.effective_date.isoformat() if locked.effective_date else None
+                        ),
+                    },
+                )
         return locked
 
 

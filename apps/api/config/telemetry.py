@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+from access.audit import SensitiveDataRedactionFilter, redact_sensitive_text
+
 logger = logging.getLogger(__name__)
 
 _TRUTHY = {"1", "true", "yes", "on"}
@@ -72,26 +74,30 @@ class JsonTraceFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "service": self.service_name,
-            "message": record.getMessage(),
+            "message": redact_sensitive_text(record.getMessage()),
             "trace_id": trace_id or getattr(record, "otelTraceID", None),
             "span_id": span_id or getattr(record, "otelSpanID", None),
         }
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            payload["exception"] = redact_sensitive_text(self.formatException(record.exc_info))
         return json.dumps(payload, default=str)
 
 
 def _configure_json_logging(service_name: str) -> None:
-    """Attach JsonTraceFormatter to root logger handlers when telemetry is enabled."""
+    """Attach JsonTraceFormatter and secret redaction filter to root logger handlers."""
     formatter = JsonTraceFormatter(service_name=service_name)
+    redaction_filter = SensitiveDataRedactionFilter()
     root = logging.getLogger()
     if not root.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(formatter)
+        handler.addFilter(redaction_filter)
         root.addHandler(handler)
         return
     for handler in root.handlers:
         handler.setFormatter(formatter)
+        if not any(isinstance(f, SensitiveDataRedactionFilter) for f in handler.filters):
+            handler.addFilter(redaction_filter)
 
 
 def _otlp_traces_endpoint(base_endpoint: str) -> str:

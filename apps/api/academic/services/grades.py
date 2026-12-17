@@ -1,5 +1,7 @@
 from typing import Any
 
+from access.audit import AuditAction, record_audit_event
+from access.models import Scope
 from access.policy import AuthorizationService
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -130,6 +132,25 @@ class GradeService:
             RevisionTracker.bump(
                 program_id=enrollment.offering.program_id, offering_id=enrollment.offering_id
             )
+        if effective_actor is not None and getattr(effective_actor, "is_authenticated", False):
+            scope = Scope.objects.filter(pk=enrollment.offering_id).first()
+            if scope is not None:
+                record_audit_event(
+                    actor=effective_actor,
+                    scope=scope,
+                    action=AuditAction.GRADES_UPDATED,
+                    metadata={
+                        "operation": "create",
+                        "offering_id": str(enrollment.offering_id),
+                        "grade_id": str(grade.pk),
+                        "assessment_id": str(assessment.pk),
+                        "batch_id": str(batch.pk),
+                        "enrollment_id": str(enrollment.pk),
+                        "version": grade.version,
+                        "new_state": state,
+                        "released": released,
+                    },
+                )
         return grade
 
     @transaction.atomic
@@ -192,6 +213,26 @@ class GradeService:
             RevisionTracker.bump(
                 program_id=locked.offering.program_id, offering_id=locked.offering_id
             )
+        if effective_actor is not None and getattr(effective_actor, "is_authenticated", False):
+            scope = Scope.objects.filter(pk=locked.offering_id).first()
+            if scope is not None:
+                record_audit_event(
+                    actor=effective_actor,
+                    scope=scope,
+                    action=AuditAction.GRADES_UPDATED,
+                    metadata={
+                        "operation": "correct",
+                        "offering_id": str(locked.offering_id),
+                        "grade_id": str(locked.pk),
+                        "assessment_id": str(locked.assessment_id),
+                        "batch_id": str(batch.pk),
+                        "enrollment_id": str(enrollment.pk),
+                        "version": locked.version,
+                        "old_state": old_state,
+                        "new_state": state,
+                        "released": released,
+                    },
+                )
         return locked
 
     @transaction.atomic
@@ -299,6 +340,9 @@ class GradeService:
 
         saved_grades: list[Grade] = []
         any_released_change = False
+        created_count = 0
+        updated_count = 0
+        unchanged_count = 0
 
         for item in items:
             enrollment = locked_enrollments[item["enrollment"].pk]
@@ -336,11 +380,13 @@ class GradeService:
                     reason=reason or "created",
                     changed_by=effective_actor,
                 )
+                created_count += 1
                 if batch.released_at is not None:
                     any_released_change = True
                 saved_grades.append(grade)
             else:
                 if existing.state == state and existing.points_earned == points_earned:
+                    unchanged_count += 1
                     saved_grades.append(existing)
                     continue
 
@@ -360,6 +406,7 @@ class GradeService:
                     reason=reason,
                     changed_by=effective_actor,
                 )
+                updated_count += 1
                 if effective_batch.released_at is not None:
                     any_released_change = True
                 saved_grades.append(existing)
@@ -369,6 +416,28 @@ class GradeService:
                 program_id=locked_offering.program_id, offering_id=locked_offering.pk
             )
             locked_offering.refresh_from_db(fields=["input_revision"])
+
+        if (
+            (created_count > 0 or updated_count > 0)
+            and effective_actor is not None
+            and getattr(effective_actor, "is_authenticated", False)
+        ):
+            scope = Scope.objects.filter(pk=locked_offering.pk).first()
+            if scope is not None:
+                record_audit_event(
+                    actor=effective_actor,
+                    scope=scope,
+                    action=AuditAction.GRADES_UPDATED,
+                    metadata={
+                        "operation": "bulk_save",
+                        "offering_id": str(locked_offering.pk),
+                        "idempotency_key": idempotency_key,
+                        "created_count": created_count,
+                        "updated_count": updated_count,
+                        "unchanged_count": unchanged_count,
+                        "resulting_input_revision": locked_offering.input_revision,
+                    },
+                )
 
         return {
             "offering": str(locked_offering.pk),
@@ -448,8 +517,23 @@ class GradeBatchService:
             batch.released_by = effective_actor
             batch.save()
             # Previously private grades become eligible inputs when first released.
-            if Grade.objects.filter(batch=batch).exists():
+            grade_count = Grade.objects.filter(batch=batch).count()
+            if grade_count > 0:
                 RevisionTracker.bump(
                     program_id=batch.offering.program_id, offering_id=batch.offering_id
                 )
+            if effective_actor is not None and getattr(effective_actor, "is_authenticated", False):
+                scope = Scope.objects.filter(pk=batch.offering_id).first()
+                if scope is not None:
+                    record_audit_event(
+                        actor=effective_actor,
+                        scope=scope,
+                        action=AuditAction.GRADES_RELEASED,
+                        metadata={
+                            "batch_id": str(batch.pk),
+                            "offering_id": str(batch.offering_id),
+                            "program_id": str(batch.offering.program_id),
+                            "grade_count": grade_count,
+                        },
+                    )
         return batch
