@@ -6,9 +6,15 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  StaleTag,
+  LayerCard,
+  LayerCardAction,
+  LayerCardFooter,
+  LayerCardHeader,
+  LayerCardPanel,
+  LayerCardTitle,
   StatusDot,
 } from '@outcometrik/ui';
+import { StaleTag } from '../../status-tags';
 import { formatCoveragePercent, shortRef } from '../api';
 import type { CohortAnalyticsResponse } from '../types';
 import {
@@ -96,18 +102,19 @@ export const CohortHeroStrip = memo(function CohortHeroStrip({
       className="space-y-3"
     >
       <div className="grid gap-4 lg:grid-cols-12">
-        {/* Hero Metric Card (accent-tinted, 5 cols) */}
-        <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-card,10px)] border border-[var(--accent-border)] bg-[var(--accent-soft)]/55 p-4 lg:col-span-5">
-          <div className="flex items-start justify-between gap-3">
+        {/* Hero Metric Card (SevenUI layered accent tray + panel, 5 cols) */}
+        <LayerCard
+          size="sm"
+          className="border-[var(--accent-border)] bg-[var(--accent-soft)]/55 lg:col-span-5"
+        >
+          <LayerCardPanel className="flex items-start justify-between gap-3 border-[var(--accent-border)]/70">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground">
                 Cohort mean attainment
               </p>
               <div className="flex items-baseline gap-2">
                 <span className="tabular-mono text-[32px] leading-none font-semibold tracking-tight text-foreground">
-                  {summary.avgMean !== null
-                    ? summary.avgMean.toFixed(1)
-                    : '—'}
+                  {summary.avgMean !== null ? summary.avgMean.toFixed(1) : '—'}
                 </span>
                 {summary.avgMean !== null && (
                   <span className="tabular-mono text-xs text-muted-foreground">
@@ -146,10 +153,7 @@ export const CohortHeroStrip = memo(function CohortHeroStrip({
                   </linearGradient>
                 </defs>
                 {sparkPath.area && (
-                  <path
-                    d={sparkPath.area}
-                    fill={`url(#${sparkGradientId})`}
-                  />
+                  <path d={sparkPath.area} fill={`url(#${sparkGradientId})`} />
                 )}
                 <path
                   d={sparkPath.line}
@@ -161,9 +165,9 @@ export const CohortHeroStrip = memo(function CohortHeroStrip({
                 />
               </svg>
             )}
-          </div>
+          </LayerCardPanel>
 
-          <p className="text-xs text-muted-foreground">
+          <LayerCardFooter className="block text-xs text-muted-foreground">
             <span className="tabular-mono font-medium text-foreground">
               {summary.measuredCount} / {summary.totalCount}
             </span>{' '}
@@ -175,79 +179,87 @@ export const CohortHeroStrip = memo(function CohortHeroStrip({
             {summary.belowTarget > 0
               ? ` · ${summary.belowTarget} below target`
               : ''}
-          </p>
-        </div>
+          </LayerCardFooter>
+        </LayerCard>
 
-        {/* Supporting Coverage Card (neutral, 3 cols) */}
-        <div className="flex flex-col justify-between gap-3 rounded-[var(--radius-card,10px)] border border-border bg-card p-4 lg:col-span-3">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">
-              Measurement coverage
-            </p>
-            <p className="tabular-mono text-2xl leading-none font-semibold text-foreground">
-              {formatCoveragePercent(analytics.coverage)}
-            </p>
-          </div>
-          <div className="space-y-1.5">
+        {/* Supporting Coverage Card (SevenUI layered panel, 3 cols) */}
+        <LayerCard size="sm" className="lg:col-span-3">
+          <LayerCardPanel className="flex flex-col justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
+                Measurement coverage
+              </p>
+              <p className="tabular-mono text-2xl leading-none font-semibold text-foreground">
+                {formatCoveragePercent(analytics.coverage)}
+              </p>
+            </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-subtle)]">
               <div
                 className="h-full rounded-full bg-[var(--accent-primary)]"
                 style={{ width: `${coverageRatio}%` }}
               />
             </div>
-            <p className="tabular-mono text-xs text-muted-foreground">
-              n = {analytics.sample_size} / {analytics.population_size} ·{' '}
-              {exclusionTotal} excluded
-            </p>
-          </div>
-        </div>
+          </LayerCardPanel>
+          <LayerCardFooter className="tabular-mono">
+            n = {analytics.sample_size} / {analytics.population_size} ·{' '}
+            {exclusionTotal} excluded
+          </LayerCardFooter>
+        </LayerCard>
 
-        {/* Compact Traceability Proof Ledger (neutral, 4 cols) */}
-        <div className="flex flex-col justify-between gap-2.5 rounded-[var(--radius-card,10px)] border border-border bg-card p-4 lg:col-span-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {analytics.publication_status === 'stale' ? (
-              <>
-                <StaleTag label="STALE" />
-                <span className="sr-only">Stale</span>
-              </>
-            ) : (
-              <StatusDot variant="success" label="Published" />
-            )}
-            <div className="flex items-center gap-1.5">
+        {/* Compact Traceability Proof Ledger (SevenUI tray header + panel + footer, 4 cols) */}
+        <LayerCard size="sm" className="lg:col-span-4">
+          <LayerCardHeader>
+            <LayerCardTitle>
+              {analytics.publication_status === 'stale' ? (
+                <>
+                  <StaleTag label="STALE" />
+                  <span className="sr-only">Stale</span>
+                </>
+              ) : (
+                <StatusDot variant="success" label="Published" />
+              )}
+            </LayerCardTitle>
+            <LayerCardAction className="flex items-center gap-1.5">
               <Badge variant="secondary" className="tabular-mono text-[11px]">
                 Series v{analytics.series_version}
               </Badge>
               <Badge variant="secondary" className="tabular-mono text-[11px]">
                 PO-Set v{analytics.po_set_version}
               </Badge>
-            </div>
-          </div>
+            </LayerCardAction>
+          </LayerCardHeader>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <LayerCardPanel className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <Badge
               variant="outline"
-              className="tabular-mono bg-card"
+              className="tabular-mono"
               title={analytics.publication_id}
             >
               Publication {shortRef(analytics.publication_id)}
             </Badge>
             <Badge
               variant="outline"
-              className="tabular-mono bg-card"
+              className="tabular-mono"
               title={analytics.run_id}
             >
               Run {shortRef(analytics.run_id)}
             </Badge>
-            <Badge variant="outline" className="tabular-mono bg-card">
+            <Badge variant="outline" className="tabular-mono">
               Policy {analytics.policy_version}
             </Badge>
-          </div>
+          </LayerCardPanel>
 
-          <p className="truncate text-[11px] text-muted-foreground" title={analytics.publication_id}>
-            ID: <code className="tabular-mono text-foreground">{analytics.publication_id}</code>
+          <LayerCardFooter
+            className="block truncate text-[11px]"
+            title={analytics.publication_id}
+          >
+            ID:{' '}
+            <code className="tabular-mono text-foreground">
+              {analytics.publication_id}
+            </code>
             {exclusionParts.length > 0 && ` · ${exclusionParts.join(', ')}`}
-          </p>
-        </div>
+          </LayerCardFooter>
+        </LayerCard>
       </div>
 
       {analytics.publication_status === 'stale' && (

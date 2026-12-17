@@ -1,17 +1,14 @@
-'use client';
-
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
-import { RoleWorkspaceShell } from '@outcometrik/access';
+import { RoleLayoutShell } from '../_components/role-layout-shell';
+
+export const metadata: Metadata = {
+  title: 'Instructor Workspace | Outcometrik',
+  description: 'Course syllabi, outcome mappings, rosters, and gradebook.',
+};
 
 export default function InstructorLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const pathname = usePathname() || '/instructor';
-
-  return (
-    <RoleWorkspaceShell role="instructor" currentPath={pathname}>
-      {children}
-    </RoleWorkspaceShell>
-  );
+  return <RoleLayoutShell role="instructor">{children}</RoleLayoutShell>;
 }

@@ -16,9 +16,9 @@ import {
   ChartTooltipContent,
   NativeSelect,
   NativeSelectOption,
-  NotAssessedText,
   type ChartConfig,
 } from '@outcometrik/ui';
+import { NotAssessedText } from '../../../status-tags';
 import type { CohortTrendPoint } from '../../types';
 import { parseNumericScore } from '../cohort-formatters';
 import { useTrendsStore } from './trends-store-context';
@@ -129,7 +129,10 @@ export const TrendsOutcomeChart = memo(function TrendsOutcomeChart({
             </div>
           ) : (
             <>
-              <ChartContainer config={TREND_CHART_CONFIG} className="h-56 w-full">
+              <ChartContainer
+                config={TREND_CHART_CONFIG}
+                className="h-56 w-full"
+              >
                 <AreaChart
                   accessibilityLayer
                   data={chartData}

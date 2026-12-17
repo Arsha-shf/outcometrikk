@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Lock } from 'lucide-react';
+import { CheckIcon, EyeIcon, Lock } from 'lucide-react';
 import { errorMessage } from '@outcometrik/access';
 import {
   Alert,
@@ -26,7 +26,12 @@ import {
   EmptyHeader,
   EmptyTitle,
   Skeleton,
+  SwipeableList,
+  Tabs,
+  TabsList,
+  TabsTrigger,
   type QueryLike,
+  type SwipeableListItem,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../../academic-query';
 import {
@@ -54,6 +59,10 @@ export interface SyllabusApprovalQueueProps {
   programOutcomes: ProgramOutcome[];
 }
 
+/**
+ * Program coordinator approval queue combining SevenUI filter Tabs,
+ * a beUI SwipeableList queue rail with quick inspect/approve actions, and matrix review.
+ */
 export function SyllabusApprovalQueue({
   syllabiQuery,
   syllabi,
@@ -104,9 +113,56 @@ export function SyllabusApprovalQueue({
     },
   });
 
+  const queueItems = useMemo<SwipeableListItem[]>(
+    () =>
+      filteredSyllabi.map((syllabus) => {
+        const offering = offeringById.get(syllabus.offering);
+        const isSelected = activeSyllabus?.id === syllabus.id;
+        return {
+          id: syllabus.id,
+          selected: isSelected,
+          title: offering?.label ?? syllabus.offering.slice(0, 8),
+          description: offering?.term ?? '',
+          meta: (
+            <div className="flex flex-col items-end gap-1">
+              <Badge variant="outline" className="tabular-mono text-[11px]">
+                v{syllabus.version}
+              </Badge>
+              <SyllabusStatusDot status={syllabus.status} />
+            </div>
+          ),
+          onSelect: () => setSelectedSyllabusId(syllabus.id),
+          rightActions: [
+            {
+              id: 'inspect',
+              label: `Inspect ${offering?.label ?? syllabus.id}`,
+              icon: <EyeIcon className="size-4" />,
+              tone: 'primary',
+              onClick: () => setSelectedSyllabusId(syllabus.id),
+            },
+            ...(syllabus.status === 'draft'
+              ? [
+                  {
+                    id: 'approve',
+                    label: `Approve ${offering?.label ?? syllabus.id}`,
+                    icon: <CheckIcon className="size-4" />,
+                    tone: 'success' as const,
+                    onClick: () => {
+                      setSelectedSyllabusId(syllabus.id);
+                      setConfirmApproveOpen(true);
+                    },
+                  },
+                ]
+              : []),
+          ],
+        };
+      }),
+    [filteredSyllabi, offeringById, activeSyllabus?.id],
+  );
+
   return (
     <>
-      <Card className="border-border bg-card shadow-[var(--shadow-sm)]">
+      <Card>
         <CardHeader className="border-b border-border/70 pb-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -116,38 +172,24 @@ export function SyllabusApprovalQueue({
                 </h2>
               </CardTitle>
               <CardDescription>
-                Inspect A×LO and LO×PO mapping matrices and validation checks
-                before locking a syllabus version.
+                Inspect A×LO and LO×PO mapping matrices before locking a
+                syllabus version.
               </CardDescription>
             </div>
-            <div
-              role="tablist"
-              aria-label="Filter syllabus queue"
-              className="inline-flex items-center rounded-[var(--radius-input,6px)] border border-border bg-muted/50 p-0.5"
+            <Tabs
+              value={queueFilter}
+              onValueChange={(value) => setQueueFilter(value as QueueFilter)}
             >
-              {(
-                [
-                  { id: 'draft', label: `Pending drafts (${draftCount})` },
-                  { id: 'approved', label: `Approved (${approvedCount})` },
-                  { id: 'all', label: `All (${syllabi.length})` },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={queueFilter === tab.id}
-                  onClick={() => setQueueFilter(tab.id)}
-                  className={`rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
-                    queueFilter === tab.id
-                      ? 'bg-card text-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+              <TabsList aria-label="Filter syllabus queue">
+                <TabsTrigger value="draft">
+                  Pending drafts ({draftCount})
+                </TabsTrigger>
+                <TabsTrigger value="approved">
+                  Approved ({approvedCount})
+                </TabsTrigger>
+                <TabsTrigger value="all">All ({syllabi.length})</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
         </CardHeader>
 
@@ -182,117 +224,72 @@ export function SyllabusApprovalQueue({
             </AcademicQuery.Empty>
 
             <AcademicQuery.Ready>
-              <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
-              <div
-                role="listbox"
-                aria-label="Syllabi in queue"
-                className="space-y-2"
-              >
-                {filteredSyllabi.map((syllabus) => {
-                  const offering = offeringById.get(syllabus.offering);
-                  const isSelected = activeSyllabus?.id === syllabus.id;
-                  return (
-                    <button
-                      key={syllabus.id}
-                      type="button"
-                      role="option"
-                      aria-selected={isSelected}
-                      onClick={() => setSelectedSyllabusId(syllabus.id)}
-                      className={`w-full rounded-[var(--radius-card,10px)] border p-3 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring ${
-                        isSelected
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]'
-                          : 'border-border bg-card hover:bg-[var(--surface-hover)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-semibold text-foreground">
-                          {offering?.label ?? syllabus.offering.slice(0, 8)}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className="tabular-mono shrink-0 text-[11px]"
-                        >
-                          v{syllabus.version}
-                        </Badge>
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        {offering?.term ?? ''}
-                      </p>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <SyllabusStatusDot status={syllabus.status} />
-                        {syllabus.po_set_version !== null && (
-                          <span className="tabular-mono text-[11px] text-muted-foreground">
-                            PO-Set v{syllabus.po_set_version}
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <div className="grid gap-6 lg:grid-cols-[290px_minmax(0,1fr)]">
+                <SwipeableList items={queueItems} />
 
-              {activeSyllabus && (
-                <div className="min-w-0 space-y-5">
-                  <div className="flex flex-wrap items-start justify-between gap-4 rounded-[var(--radius-card,10px)] border border-border bg-[var(--surface-subtle)]/40 p-4">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold tracking-tight">
-                          {offeringById.get(activeSyllabus.offering)?.label ??
-                            'Offering'}{' '}
-                          — Syllabus v{activeSyllabus.version}
-                        </h3>
-                        <SyllabusStatusDot status={activeSyllabus.status} />
+                {activeSyllabus && (
+                  <div className="min-w-0 space-y-5">
+                    <div className="flex flex-wrap items-start justify-between gap-4 rounded-[var(--radius-card,10px)] border border-border bg-[var(--surface-subtle)]/40 p-4">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base font-semibold tracking-tight">
+                            {offeringById.get(activeSyllabus.offering)?.label ??
+                              'Offering'}{' '}
+                            — Syllabus v{activeSyllabus.version}
+                          </h3>
+                          <SyllabusStatusDot status={activeSyllabus.status} />
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {offeringById.get(activeSyllabus.offering)?.course} ·{' '}
+                          {offeringById.get(activeSyllabus.offering)?.term}
+                          {activeSyllabus.approved_at
+                            ? ` · Locked ${activeSyllabus.approved_at.slice(0, 10)}`
+                            : ''}
+                        </p>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        {offeringById.get(activeSyllabus.offering)?.course} ·{' '}
-                        {offeringById.get(activeSyllabus.offering)?.term}
-                        {activeSyllabus.approved_at
-                          ? ` · Locked ${activeSyllabus.approved_at.slice(0, 10)}`
-                          : ''}
-                      </p>
+
+                      {activeSyllabus.status === 'draft' ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setConfirmApproveOpen(true)}
+                          disabled={
+                            approveMutation.isPending ||
+                            (validationQuery.data !== undefined &&
+                              !validationQuery.data.is_valid_for_approval)
+                          }
+                        >
+                          <Lock className="size-3.5" aria-hidden="true" />
+                          Approve &amp; lock
+                        </Button>
+                      ) : (
+                        <Badge
+                          variant="secondary"
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <Lock className="size-3" aria-hidden="true" />
+                          Immutable locked version
+                        </Badge>
+                      )}
                     </div>
 
-                    {activeSyllabus.status === 'draft' ? (
-                      <Button
-                        type="button"
-                        onClick={() => setConfirmApproveOpen(true)}
-                        disabled={
-                          approveMutation.isPending ||
-                          (validationQuery.data !== undefined &&
-                            !validationQuery.data.is_valid_for_approval)
-                        }
-                      >
-                        <Lock className="size-4" aria-hidden="true" />
-                        Approve &amp; lock
-                      </Button>
-                    ) : (
-                      <Badge
-                        variant="secondary"
-                        className="inline-flex items-center gap-1.5"
-                      >
-                        <Lock className="size-3" aria-hidden="true" />
-                        Immutable locked version
-                      </Badge>
+                    {approveMutation.isError && (
+                      <Alert variant="destructive">
+                        <AlertTitle>Approval blocked</AlertTitle>
+                        <AlertDescription>
+                          {errorMessage(approveMutation.error)}
+                        </AlertDescription>
+                      </Alert>
                     )}
+
+                    <SyllabusMatrixPreview
+                      syllabus={activeSyllabus}
+                      programOutcomes={programOutcomes}
+                      validation={validationQuery.data}
+                      validationPending={validationQuery.isPending}
+                    />
                   </div>
-
-                  {approveMutation.isError && (
-                    <Alert variant="destructive">
-                      <AlertTitle>Approval blocked</AlertTitle>
-                      <AlertDescription>
-                        {errorMessage(approveMutation.error)}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-
-                  <SyllabusMatrixPreview
-                    syllabus={activeSyllabus}
-                    programOutcomes={programOutcomes}
-                    validation={validationQuery.data}
-                    validationPending={validationQuery.isPending}
-                  />
-                </div>
-              )}
+                )}
               </div>
             </AcademicQuery.Ready>
           </AcademicQuery>
@@ -318,6 +315,7 @@ export function SyllabusApprovalQueue({
           <DialogFooter>
             <Button
               type="button"
+              size="sm"
               variant="outline"
               onClick={() => setConfirmApproveOpen(false)}
               disabled={approveMutation.isPending}
@@ -326,6 +324,7 @@ export function SyllabusApprovalQueue({
             </Button>
             <Button
               type="button"
+              size="sm"
               disabled={!activeSyllabus || approveMutation.isPending}
               onClick={() =>
                 activeSyllabus && approveMutation.mutate(activeSyllabus.id)

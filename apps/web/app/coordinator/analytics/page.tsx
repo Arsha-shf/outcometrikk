@@ -9,7 +9,6 @@ import type {
   CohortSelection,
 } from '@outcometrik/reports';
 import { Skeleton } from '@outcometrik/ui';
-import { CoordinatorShell } from '../_components/coordinator-shell';
 
 function CoordinatorAnalyticsContent() {
   const searchParams = useSearchParams();
@@ -102,14 +101,26 @@ function CoordinatorAnalyticsContent() {
 
 export default function CoordinatorAnalyticsPage() {
   return (
-    <CoordinatorShell
-      activePath="/coordinator/analytics"
-      title="Cohort analytics & trends"
-      description="Inspect immutable PO1–PO11 distributions, measurement coverage, exclusion breakdowns, chronological trends, and accreditation exports."
+    <section
+      aria-labelledby="coordinator-analytics-title"
+      className="flex w-full flex-col gap-6"
     >
+      <header className="space-y-1">
+        <p className="text-sm text-muted-foreground">Coordinator workspace</p>
+        <h1
+          id="coordinator-analytics-title"
+          className="text-2xl font-semibold tracking-tight text-balance text-foreground"
+        >
+          Cohort analytics &amp; trends
+        </h1>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Inspect immutable PO1–PO11 distributions, measurement coverage,
+          exclusion breakdowns, chronological trends, and accreditation exports.
+        </p>
+      </header>
       <Suspense
         fallback={
-          <div className="space-y-4" role="status">
+          <div className="flex flex-col gap-4" role="status">
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-72 w-full" />
           </div>
@@ -117,6 +128,6 @@ export default function CoordinatorAnalyticsPage() {
       >
         <CoordinatorAnalyticsContent />
       </Suspense>
-    </CoordinatorShell>
+    </section>
   );
 }

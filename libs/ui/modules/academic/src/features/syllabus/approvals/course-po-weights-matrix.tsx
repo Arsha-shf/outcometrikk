@@ -18,7 +18,6 @@ import {
   EmptyHeader,
   EmptyTitle,
   Input,
-  NotAssessedText,
   Table,
   TableBody,
   TableCaption,
@@ -27,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from '@outcometrik/ui';
+import { NotAssessedText } from '../../status-tags';
 import { getCatalogRows } from '../../catalog/api';
 import {
   deleteSyllabusPOContribution,
@@ -35,7 +35,10 @@ import {
   type ProgramOutcome,
   type Syllabus,
 } from '../api';
-import { SyllabusStatusDot, validateCoursePoRelevanceWeight } from './validation';
+import {
+  SyllabusStatusDot,
+  validateCoursePoRelevanceWeight,
+} from './validation';
 
 export interface CoursePoWeightsMatrixProps {
   programId: string;

@@ -14,10 +14,15 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import {
-  ErrorBanner,
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+  Button,
   RoleSidebarShell,
   Skeleton,
   StudentTopNavShell,
+  type ShellLinkComponent,
   type ShellNavItem,
 } from '@outcometrik/ui';
 import { errorMessage, signOut } from './api';
@@ -35,6 +40,7 @@ export interface RoleWorkspaceShellProps {
   navItems?: ShellNavItem[];
   currentPath?: string;
   currentHash?: string;
+  linkComponent?: ShellLinkComponent;
   onRedirect?: (target: string) => void;
   children: React.ReactNode;
 }
@@ -56,6 +62,7 @@ export function buildDefaultRoleNav(
     return [
       {
         id: 'overview',
+        section: 'Institution',
         label: 'Overview',
         href: '/admin',
         icon: <LayoutDashboardIcon />,
@@ -63,6 +70,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'academic',
+        section: 'Institution',
         label: 'Academic catalog',
         href: '/admin/academic',
         icon: <BookOpenIcon />,
@@ -70,6 +78,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'access',
+        section: 'Operations',
         label: 'People & access',
         href: '/admin/access',
         icon: <UsersIcon />,
@@ -77,6 +86,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'offerings',
+        section: 'Operations',
         label: 'Programs & offerings',
         href: '/admin/offerings',
         icon: <LayersIcon />,
@@ -84,6 +94,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'activity',
+        section: 'Operations',
         label: 'Activity log',
         href: '/admin/activity',
         icon: <HistoryIcon />,
@@ -96,6 +107,7 @@ export function buildDefaultRoleNav(
     return [
       {
         id: 'overview',
+        section: 'Program',
         label: 'Overview',
         href: '/coordinator',
         icon: <LayoutDashboardIcon />,
@@ -103,6 +115,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'analytics',
+        section: 'Analytics',
         label: 'Cohort analytics & trends',
         href: '/coordinator/analytics',
         icon: <BarChart3Icon />,
@@ -110,6 +123,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'approvals',
+        section: 'Curriculum',
         label: 'Syllabus approvals & weights',
         href: '/coordinator/approvals',
         icon: <ClipboardCheckIcon />,
@@ -117,6 +131,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'po-sets',
+        section: 'Curriculum',
         label: 'PO1–PO11 set manager',
         href: '/coordinator/po-sets',
         icon: <LayersIcon />,
@@ -124,6 +139,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'publications',
+        section: 'Curriculum',
         label: 'Calculations & publications',
         href: '/coordinator/publications',
         icon: <FileTextIcon />,
@@ -136,6 +152,7 @@ export function buildDefaultRoleNav(
     return [
       {
         id: 'courses',
+        section: 'Teaching',
         label: 'My courses & mapping',
         href: '/instructor',
         icon: <BookOpenIcon />,
@@ -143,6 +160,7 @@ export function buildDefaultRoleNav(
       },
       {
         id: 'gradebook',
+        section: 'Teaching',
         label: 'Gradebook',
         href: '/instructor/gradebook',
         icon: <ClipboardCheckIcon />,
@@ -183,6 +201,7 @@ export function RoleWorkspaceShell({
   navItems,
   currentPath,
   currentHash = '',
+  linkComponent,
   onRedirect,
   children,
 }: RoleWorkspaceShellProps) {
@@ -236,11 +255,20 @@ export function RoleWorkspaceShell({
     </div>
   ) : session.isError ? (
     <div className="mx-auto max-w-2xl p-6 sm:p-8">
-      <ErrorBanner
-        title="Unable to verify session"
-        message={errorMessage(session.error)}
-        onRetry={() => void session.refetch()}
-      />
+      <Alert variant="destructive">
+        <AlertTitle>Unable to verify session</AlertTitle>
+        <AlertDescription>{errorMessage(session.error)}</AlertDescription>
+        <AlertAction>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void session.refetch()}
+          >
+            Try again
+          </Button>
+        </AlertAction>
+      </Alert>
     </div>
   ) : redirectTarget ? (
     <div
@@ -269,6 +297,7 @@ export function RoleWorkspaceShell({
         onSignOut={() => logout.mutate()}
         signingOut={logout.isPending}
         signOutError={signOutError}
+        linkComponent={linkComponent}
       >
         {content}
       </StudentTopNavShell>
@@ -284,6 +313,7 @@ export function RoleWorkspaceShell({
       onSignOut={() => logout.mutate()}
       signingOut={logout.isPending}
       signOutError={signOutError}
+      linkComponent={linkComponent}
     >
       {content}
     </RoleSidebarShell>

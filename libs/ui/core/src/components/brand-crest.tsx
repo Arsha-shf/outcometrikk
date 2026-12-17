@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { cn } from '../lib/utils';
+import { Slot } from '../primitives/slot';
+import { cn } from '../utils/cn';
 
 export interface BrandCrestProps {
   href?: string;
@@ -7,6 +8,13 @@ export interface BrandCrestProps {
   collapsed?: boolean;
   className?: string;
   size?: 'sm' | 'md';
+  asChild?: boolean;
+  linkComponent?: React.ComponentType<{
+    href: string;
+    className?: string;
+    'aria-label'?: string;
+    children?: React.ReactNode;
+  }>;
 }
 
 export function BrandCrest({
@@ -15,20 +23,14 @@ export function BrandCrest({
   collapsed = false,
   className,
   size = 'md',
+  asChild = false,
+  linkComponent: LinkComp,
 }: BrandCrestProps) {
   const iconBoxSize = size === 'sm' ? 'size-7' : 'size-8';
   const svgSize = size === 'sm' ? 15 : 16;
 
-  return (
-    <a
-      href={href}
-      aria-label="Outcometrik home"
-      data-slot="brand-crest"
-      className={cn(
-        'group inline-flex min-w-0 items-center gap-2.5 rounded-[var(--radius-input)] text-foreground no-underline transition-opacity duration-150 ease-out hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none',
-        className,
-      )}
-    >
+  const content = (
+    <>
       <span
         aria-hidden="true"
         className={cn(
@@ -56,13 +58,50 @@ export function BrandCrest({
           <span className="truncate text-[15px] font-semibold tracking-[-0.02em] text-foreground">
             Outcometrik
           </span>
-          {subtitle ? (
+          {subtitle && (
             <span className="truncate text-[11.5px] font-normal text-muted-foreground">
               {subtitle}
             </span>
-          ) : null}
+          )}
         </span>
       )}
+    </>
+  );
+
+  const sharedClass = cn(
+    'group inline-flex min-w-0 items-center gap-2.5 rounded-[var(--radius-input)] text-foreground no-underline transition-opacity duration-150 ease-out hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none',
+    className,
+  );
+
+  if (asChild) {
+    return (
+      <Slot data-slot="brand-crest" className={sharedClass}>
+        {content}
+      </Slot>
+    );
+  }
+
+  if (LinkComp) {
+    return (
+      <LinkComp
+        href={href}
+        aria-label="Outcometrik home"
+        data-slot="brand-crest"
+        className={sharedClass}
+      >
+        {content}
+      </LinkComp>
+    );
+  }
+
+  return (
+    <a
+      href={href}
+      aria-label="Outcometrik home"
+      data-slot="brand-crest"
+      className={sharedClass}
+    >
+      {content}
     </a>
   );
 }

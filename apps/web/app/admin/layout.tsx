@@ -1,23 +1,14 @@
-'use client';
-
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
-import {
-  InstitutionsStoreProvider,
-  RoleWorkspaceShell,
-  StatsStoreProvider,
-} from '@outcometrik/access';
+import { AdminLayoutShell } from '../_components/role-layout-shell';
+
+export const metadata: Metadata = {
+  title: 'Administration | Outcometrik',
+  description: 'Institution structure, accounts, and role-based access.',
+};
 
 export default function AdminLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const pathname = usePathname() || '/admin';
-
-  return (
-    <RoleWorkspaceShell role="admin" currentPath={pathname}>
-      <InstitutionsStoreProvider>
-        <StatsStoreProvider>{children}</StatsStoreProvider>
-      </InstitutionsStoreProvider>
-    </RoleWorkspaceShell>
-  );
+  return <AdminLayoutShell>{children}</AdminLayoutShell>;
 }

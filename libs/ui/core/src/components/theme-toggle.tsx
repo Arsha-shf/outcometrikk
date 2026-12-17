@@ -2,12 +2,14 @@
 
 import * as React from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { cn } from '../utils/cn';
 import { Button } from './button';
 import { useTheme } from './theme-provider';
 
-export interface ThemeToggleProps
-  extends Omit<React.ComponentProps<typeof Button>, 'onClick'> {
+export interface ThemeToggleProps extends Omit<
+  React.ComponentProps<typeof Button>,
+  'onClick'
+> {
   showLabel?: boolean;
 }
 

@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { CoordinatorDashboard } from '@outcometrik/access';
 import { CoordinatorAcademicOverview } from '@outcometrik/academic';
-import { CoordinatorShell } from './_components/coordinator-shell';
 import { CoordinatorCohortReports } from './coordinator-cohort-reports';
 
 const GOVERNANCE_LINKS = [
@@ -13,27 +12,43 @@ const GOVERNANCE_LINKS = [
   {
     href: '/coordinator/approvals',
     title: 'Syllabus approvals & weights',
-    detail: 'Review A×LO / LO×PO matrices, lock drafts, and edit 1–5 Course→PO weights.',
+    detail:
+      'Review A×LO / LO×PO matrices, lock drafts, and edit 1–5 Course→PO weights.',
   },
   {
     href: '/coordinator/po-sets',
     title: 'PO1–PO11 set manager',
-    detail: 'Inspect archived and active PO sets, author drafts, and activate versions.',
+    detail:
+      'Inspect archived and active PO sets, author drafts, and activate versions.',
   },
   {
     href: '/coordinator/publications',
     title: 'Calculations & publications',
-    detail: 'Verify readiness gates, run calculations, and seal immutable series.',
+    detail:
+      'Verify readiness gates, run calculations, and seal immutable series.',
   },
 ] as const;
 
 export default function CoordinatorPage() {
   return (
-    <CoordinatorShell
-      activePath="/coordinator"
-      title="Coordinator dashboard"
-      description="Program governance workspace for cohort attainment analytics, syllabus approvals, PO1–PO11 sets, and immutable publications."
+    <section
+      aria-labelledby="coordinator-dashboard-title"
+      className="flex w-full flex-col gap-6"
     >
+      <header className="space-y-1">
+        <p className="text-sm text-muted-foreground">Coordinator workspace</p>
+        <h1
+          id="coordinator-dashboard-title"
+          className="text-2xl font-semibold tracking-tight text-balance text-foreground"
+        >
+          Coordinator dashboard
+        </h1>
+        <p className="text-sm text-pretty text-muted-foreground">
+          Program governance workspace for cohort attainment analytics, syllabus
+          approvals, PO1–PO11 sets, and immutable publications.
+        </p>
+      </header>
+
       <nav
         aria-label="Coordinator governance shortcuts"
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
@@ -57,6 +72,6 @@ export default function CoordinatorPage() {
       </CoordinatorAcademicOverview>
 
       <CoordinatorDashboard embedded />
-    </CoordinatorShell>
+    </section>
   );
 }

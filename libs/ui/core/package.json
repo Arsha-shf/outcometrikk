@@ -2,21 +2,39 @@
   "name": "@outcometrik/ui",
   "private": true,
   "version": "0.0.0",
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
-    "./components/*": "./src/components/*.tsx",
-    "./lib/utils": "./src/lib/utils.ts",
-    "./hooks/*": "./src/hooks/*.ts"
+    "./primitives": "./src/primitives/index.ts",
+    "./hooks": "./src/hooks/index.ts",
+    "./hooks/*": "./src/hooks/*.ts",
+    "./utils": "./src/utils/index.ts",
+    "./lib/utils": "./src/utils/cn.ts",
+    "./styles/*": "./src/styles/*"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.68.0",
+    "motion": "^14.14.0",
     "radix-ui": "^1.8.1",
     "recharts": "^3.11.0",
     "tailwind-merge": "^3.7.0"
   },
   "peerDependencies": {
     "react": "^19.1.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.5",
+    "@storybook/react-vite": "^11.0.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "jsdom": "^31.3.0",
+    "storybook": "^11.0.5"
   }
 }

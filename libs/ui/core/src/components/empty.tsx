@@ -1,7 +1,6 @@
 import * as React from 'react';
-import { Inbox } from 'lucide-react';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '../lib/utils';
+import { cn } from '../utils/cn';
 
 function Empty({ className, ...props }: React.ComponentProps<'div'>) {
   return (
@@ -69,7 +68,10 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-function EmptyDescription({ className, ...props }: React.ComponentProps<'p'>) {
+function EmptyDescription({
+  className,
+  ...props
+}: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty-description"
@@ -95,35 +97,6 @@ function EmptyContent({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
-export interface EmptyStateProps extends React.ComponentProps<'div'> {
-  icon?: React.ReactNode;
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-}
-
-function EmptyState({
-  icon,
-  title,
-  description,
-  action,
-  className,
-  ...props
-}: EmptyStateProps) {
-  return (
-    <Empty data-slot="empty-state" className={className} {...props}>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          {icon ?? <Inbox className="size-5" aria-hidden="true" />}
-        </EmptyMedia>
-        <EmptyTitle className="text-base font-semibold">{title}</EmptyTitle>
-        {description && <EmptyDescription>{description}</EmptyDescription>}
-      </EmptyHeader>
-      {action && <EmptyContent>{action}</EmptyContent>}
-    </Empty>
-  );
-}
-
 export {
   Empty,
   EmptyHeader,
@@ -131,5 +104,4 @@ export {
   EmptyDescription,
   EmptyContent,
   EmptyMedia,
-  EmptyState,
 };

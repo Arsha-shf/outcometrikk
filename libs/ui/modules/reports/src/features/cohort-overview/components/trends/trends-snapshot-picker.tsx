@@ -1,7 +1,8 @@
 'use client';
 
 import { memo } from 'react';
-import { Badge, Button, StaleTag } from '@outcometrik/ui';
+import { Badge, Button } from '@outcometrik/ui';
+import { StaleTag } from '../../../status-tags';
 import { useTrendsStore } from './trends-store-context';
 import { useTrendsSelection } from './use-trends-selection';
 

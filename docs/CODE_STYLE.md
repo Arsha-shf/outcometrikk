@@ -50,6 +50,7 @@ Domain-specific endpoint clients, query hooks, components, state, helpers, and t
 Use function components and typed props. Keep components focused on presentation and interaction; put reusable domain workflows and data access behind feature hooks or functions. Keep state local unless multiple consumers need it. Derive values from authoritative state instead of synchronizing duplicate state with effects.
 
 Use clean, efficient conditional rendering in JSX:
+
 - Prefer `{condition && <Component />}` over `{condition ? <Component /> : null}` whenever `condition` is a boolean or non-numeric truthy guard (e.g., `isReady && <Panel />`, `activeItem && <Detail />`).
 - Always guard numeric counts explicitly (`items.length > 0 && <List />`, `Boolean(count) && <Badge />`) so `0` is never leaked into rendered DOM output.
 - Reserve ternary expressions (`condition ? <A /> : <B />`) for genuine two-branch renders (e.g., loading vs loaded, empty vs populated).
@@ -88,7 +89,6 @@ pnpm nx build web
 
 These are contribution rules; documentation alone does not enforce import boundaries automatically. Keep reviews aligned with them and update the guide, module README, and configuration together when changing the architecture.
 
-
 ## Shared shadcn components
 
 Use shadcn/ui for shared controls, forms, dialogs, tables and navigation. The
@@ -102,5 +102,6 @@ Run the shadcn CLI from `apps/web`; its `components.json` aliases install shared
 primitives into `@outcometrik/ui`. Both the application and shared package have a
 matching shadcn configuration. Keep internal UI imports relative and export
 supported components explicitly in the shared package's `src/index.ts`. Declare
-runtime dependencies in their owning package. Theme tokens and Tailwind source
-registration live in `apps/web/app/globals.css`.
+runtime dependencies in their owning package. Canonical semantic design tokens
+live in `libs/ui/core/src/styles/tokens.css`, imported alongside Tailwind `@source`
+registration in `apps/web/app/globals.css`.

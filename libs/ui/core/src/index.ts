@@ -10,23 +10,8 @@ export {
   FieldContent,
   FieldTitle,
 } from './components/field';
-export {
-  Skeleton,
-  SkeletonText,
-  SkeletonTable,
-  SkeletonCard,
-  SkeletonMetric,
-  type SkeletonTextProps,
-  type SkeletonTableProps,
-} from './components/skeleton';
-export {
-  Avatar,
-  AvatarImage,
-  AvatarFallback,
-  AvatarBadge,
-  AvatarGroup,
-  AvatarGroupCount,
-} from './components/avatar';
+export { Skeleton } from './components/skeleton';
+export { Avatar, AvatarImage, AvatarFallback } from './components/avatar';
 export {
   Dialog,
   DialogClose,
@@ -38,15 +23,58 @@ export {
   DialogPortal,
   DialogTitle,
   DialogTrigger,
+  useDialogContext,
+  dialogContentVariants,
+  dialogOverlayVariants,
+  type DialogCloseProps,
+  type DialogContentProps,
+  type DialogContextValue,
+  type DialogDescriptionProps,
+  type DialogFooterProps,
+  type DialogHeaderProps,
+  type DialogOverlayProps,
+  type DialogPortalProps,
+  type DialogProps,
+  type DialogTitleProps,
+  type DialogTriggerProps,
 } from './components/dialog';
 export { Input } from './components/input';
 export {
+  Combobox,
+  ComboboxTrigger,
+  ComboboxContent,
+  ComboboxSearch,
+  ComboboxList,
+  ComboboxOption,
+  ComboboxEmpty,
+  ComboboxFooter,
   MultiSelectCombobox,
+  SearchableDropdown,
+  type ComboboxProps,
+  type ComboboxTriggerProps,
+  type ComboboxContentProps,
+  type ComboboxSearchProps,
+  type ComboboxOptionProps,
+  type ComboboxOptionItem,
   type MultiSelectOption,
-} from './components/multi-select-combobox';
-export { Button, buttonVariants } from './components/button';
-export { Alert, AlertTitle, AlertDescription } from './components/alert';
-export { ErrorBanner, type ErrorBannerProps } from './components/error-banner';
+  type SearchableDropdownOption,
+  type SearchableDropdownProps,
+} from './components/combobox';
+export {
+  Button,
+  ButtonGroup,
+  buttonVariants,
+  buttonGroupVariants,
+  type ButtonProps,
+  type ButtonGroupProps,
+} from './components/button';
+export {
+  Alert,
+  AlertTitle,
+  AlertDescription,
+  AlertAction,
+  alertVariants,
+} from './components/alert';
 export {
   QueryState,
   createQueryState,
@@ -61,46 +89,10 @@ export {
 } from './components/query-state';
 export { Separator } from './components/separator';
 export {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupAction,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarInput,
-  SidebarInset,
-  SidebarMenu,
-  SidebarMenuAction,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSkeleton,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  SidebarProvider,
-  SidebarRail,
-  SidebarSeparator,
-  SidebarTrigger,
-  useSidebar,
-} from './components/sidebar';
-export {
   NativeSelect,
   NativeSelectOptGroup,
   NativeSelectOption,
 } from './components/native-select';
-export {
-  Sheet,
-  SheetTrigger,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetFooter,
-  SheetTitle,
-  SheetDescription,
-} from './components/sheet';
 export {
   Card,
   CardHeader,
@@ -111,11 +103,69 @@ export {
   CardContent,
 } from './components/card';
 export {
+  StatCard,
+  StatCardHeader,
+  StatCardLabel,
+  StatCardValue,
+  StatCardDescription,
+  statCardVariants,
+  type StatCardProps,
+} from './components/stat-card';
+export {
+  LayerCard,
+  LayerCardHeader,
+  LayerCardTitle,
+  LayerCardDescription,
+  LayerCardAction,
+  LayerCardPanel,
+  LayerCardFooter,
+  layerCardVariants,
+  type LayerCardProps,
+} from './components/layer-card';
+export {
+  SwipeableList,
+  swipeableListMessages,
+  type SwipeableListProps,
+  type SwipeableListItem,
+  type SwipeAction,
+  type SwipeActionTone,
+  type SwipeSide,
+  type SwipeableListValue,
+  type SwipeableListClassNames,
+  type SwipeableListMessages,
+} from './components/swipeable-list';
+export {
+  PullToRefresh,
+  type PullToRefreshProps,
+  type PullToRefreshStatus,
+} from './components/pull-to-refresh';
+export { Kbd, KbdGroup } from './components/kbd';
+export {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  tabsListVariants,
+  type TabsListProps,
+} from './components/tabs';
+export {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
   TooltipProvider,
 } from './components/tooltip';
+export {
+  HoverCard,
+  HoverCardTrigger,
+  HoverCardContent,
+} from './components/hover-card';
+export {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+  PopoverAnchor,
+  PopoverClose,
+} from './components/popover';
 export {
   Table,
   TableHeader,
@@ -126,6 +176,51 @@ export {
   TableCell,
   TableCaption,
 } from './components/table';
+export {
+  DataTable,
+  DataTableToolbar,
+  DataTableSearch,
+  DataTableContainer,
+  DataTableContent,
+  DataTableHeader,
+  DataTableBody,
+  DataTableFooter,
+  DataTableRow,
+  DataTableHead,
+  DataTableCell,
+  DataTableCaption,
+  DataTableSelectAll,
+  DataTableSelectRow,
+  DataTableEmpty,
+  DataTablePagination,
+  useDataTable,
+  nextSortState,
+  sortDataRows,
+  paginateDataRows,
+  dataTableVariants,
+  dataTableRowVariants,
+  dataTableHeadVariants,
+  type SortDirection,
+  type DataTableSort,
+  type DataTableDensity,
+  type DataTableContextValue,
+  type DataTableProps,
+  type DataTableToolbarProps,
+  type DataTableSearchProps,
+  type DataTableContainerProps,
+  type DataTableContentProps,
+  type DataTableHeaderProps,
+  type DataTableBodyProps,
+  type DataTableFooterProps,
+  type DataTableRowProps,
+  type DataTableHeadProps,
+  type DataTableCellProps,
+  type DataTableCaptionProps,
+  type DataTableSelectAllProps,
+  type DataTableSelectRowProps,
+  type DataTableEmptyProps,
+  type DataTablePaginationProps,
+} from './components/data-table';
 export {
   ChartContainer,
   ChartTooltip,
@@ -139,16 +234,10 @@ export {
 export { Badge, badgeVariants } from './components/badge';
 export {
   StatusDot,
-  MeasuredZeroTag,
-  AbsentTag,
-  ExemptTag,
-  WithdrawnTag,
-  StaleTag,
-  NotAssessedText,
+  StatusBadge,
+  statusBadgeVariants,
   type StatusDotProps,
-  type MeasuredZeroTagProps,
-  type StateTagProps,
-  type NotAssessedTextProps,
+  type StatusBadgeProps,
 } from './components/status';
 export {
   Empty,
@@ -157,8 +246,6 @@ export {
   EmptyDescription,
   EmptyContent,
   EmptyMedia,
-  EmptyState,
-  type EmptyStateProps,
 } from './components/empty';
 export {
   ThemeProvider,
@@ -176,12 +263,41 @@ export {
 export { ThemeToggle, type ThemeToggleProps } from './components/theme-toggle';
 export { BrandCrest, type BrandCrestProps } from './components/brand-crest';
 export {
+  AppShell,
+  AppShellSidebar,
+  AppShellNavItem,
+  AppShellContent,
+  AppShellMobileDrawer,
   RoleSidebarShell,
   StudentTopNavShell,
+  useAppShell,
+  appShellNavItemVariants,
+  type AppShellContextValue,
+  type AppShellProps,
   type RoleSidebarShellProps,
-  type StudentTopNavShellProps,
+  type ShellLinkComponent,
   type ShellNavItem,
   type ShellUser,
+  type StudentTopNavShellProps,
 } from './components/app-shell';
 export { Label } from './components/label';
-export { cn } from './lib/utils';
+export {
+  Slot,
+  Slottable,
+  RovingFocusGroup,
+  RovingFocusItem,
+  VisuallyHidden,
+  type AsChildProps,
+  type PolymorphicComponentProps,
+  type RovingFocusGroupProps,
+  type RovingFocusItemProps,
+} from './primitives';
+export {
+  useControllableState,
+  useMediaQuery,
+  useIsMobile,
+  useEscapeKey,
+  useDebounce,
+  type UseControllableStateParams,
+} from './hooks';
+export { cn, composeRefs, composeEventHandlers, mergeProps } from './utils';

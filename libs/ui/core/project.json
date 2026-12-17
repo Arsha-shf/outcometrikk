@@ -21,6 +21,20 @@
       "options": {
         "cwd": "libs/ui/core"
       }
+    },
+    "storybook": {
+      "command": "storybook dev -p 6006 --no-open",
+      "continuous": true,
+      "options": {
+        "cwd": "libs/ui/core"
+      }
+    },
+    "build-storybook": {
+      "command": "storybook build -o dist/storybook",
+      "options": {
+        "cwd": "libs/ui/core"
+      },
+      "outputs": ["{projectRoot}/dist/storybook"]
     }
   }
 }

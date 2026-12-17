@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import * as RechartsPrimitive from 'recharts';
-import { cn } from '../lib/utils';
+import { cn } from '../utils/cn';
 
 const THEMES = { light: '', dark: '.dark' } as const;
 
@@ -220,7 +220,9 @@ function ChartTooltipContent({
                 indicator === 'dot' && 'items-center',
               )}
             >
-              {formatter && item?.value !== undefined && item.name !== undefined ? (
+              {formatter &&
+              item?.value !== undefined &&
+              item.name !== undefined ? (
                 formatter(item.value, item.name, item, index, item.payload)
               ) : (
                 <>

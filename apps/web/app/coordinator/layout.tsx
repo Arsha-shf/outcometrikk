@@ -1,29 +1,19 @@
-'use client';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { RoleLayoutShell } from '../_components/role-layout-shell';
 
-import { useEffect, useState, type ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
-import { RoleWorkspaceShell } from '@outcometrik/access';
+export const metadata: Metadata = {
+  title: 'Coordinator Governance | Outcometrik',
+  description:
+    'Cohort attainment analytics, syllabus approvals, PO1–PO11 sets, and immutable publications.',
+};
 
 export default function CoordinatorLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const pathname = usePathname() || '/coordinator';
-  const [hash, setHash] = useState('');
-
-  useEffect(() => {
-    const syncHash = () => setHash(window.location.hash);
-    syncHash();
-    window.addEventListener('hashchange', syncHash);
-    return () => window.removeEventListener('hashchange', syncHash);
-  }, []);
-
   return (
-    <RoleWorkspaceShell
-      role="coordinator"
-      currentPath={pathname}
-      currentHash={hash}
-    >
+    <RoleLayoutShell role="coordinator" trackHash>
       {children}
-    </RoleWorkspaceShell>
+    </RoleLayoutShell>
   );
 }

@@ -1,17 +1,14 @@
-'use client';
-
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { usePathname } from 'next/navigation';
-import { RoleWorkspaceShell } from '@outcometrik/access';
+import { RoleLayoutShell } from '../_components/role-layout-shell';
+
+export const metadata: Metadata = {
+  title: 'Student Portal | Outcometrik',
+  description: 'Program Outcome attainment profile, courses, and snapshots.',
+};
 
 export default function StudentLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const pathname = usePathname() || '/student';
-
-  return (
-    <RoleWorkspaceShell role="student" currentPath={pathname}>
-      {children}
-    </RoleWorkspaceShell>
-  );
+  return <RoleLayoutShell role="student">{children}</RoleLayoutShell>;
 }

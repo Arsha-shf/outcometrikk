@@ -6,14 +6,14 @@ import {
   Field,
   FieldGroup,
   FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
+  SearchableDropdown,
 } from '@outcometrik/ui';
 import { formatPublicationLabel } from './cohort-formatters';
 import { useCohortOverviewContext } from './cohort-overview-context';
 
 /**
- * Filter bar consuming `CohortOverviewContext` directly (zero prop drilling).
+ * Filter bar consuming `CohortOverviewContext` directly with SmoothUI
+ * searchable dropdowns (zero native selects, zero prop drilling).
  */
 export const CohortFilterBar = memo(function CohortFilterBar() {
   const {
@@ -39,9 +39,29 @@ export const CohortFilterBar = memo(function CohortFilterBar() {
   const termSelectId = useId();
   const courseSelectId = useId();
 
+  const programOptions = programs.map((program) => ({
+    value: program.id,
+    label: program.label,
+  }));
+
+  const publicationOptions = publications.map((pub) => ({
+    value: pub.id,
+    label: formatPublicationLabel(pub),
+  }));
+
+  const termOptions = [
+    { value: '', label: 'All terms' },
+    ...terms.map((term) => ({ value: term.id, label: term.label })),
+  ];
+
+  const courseOptions = [
+    { value: '', label: 'All courses' },
+    ...courses.map((course) => ({ value: course.id, label: course.label })),
+  ];
+
   return (
     <div className="space-y-2">
-      <FieldGroup className="grid gap-3 rounded-[var(--radius-card,10px)] border border-border/80 bg-[var(--surface-subtle)]/50 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <FieldGroup className="grid gap-3 rounded-[var(--radius-xl,14px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-tray,var(--surface-subtle))]/55 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field>
           <FieldLabel
             htmlFor={programSelectId}
@@ -49,18 +69,16 @@ export const CohortFilterBar = memo(function CohortFilterBar() {
           >
             Program
           </FieldLabel>
-          <NativeSelect
+          <SearchableDropdown
             id={programSelectId}
+            aria-label="Program"
             value={activeProgramId}
-            className="bg-card"
-            onChange={(event) => onProgramChange(event.target.value)}
-          >
-            {programs.map((program) => (
-              <NativeSelectOption key={program.id} value={program.id}>
-                {program.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={onProgramChange}
+            options={programOptions}
+            placeholder="Select program…"
+            searchPlaceholder="Search programs…"
+            className="w-full"
+          />
         </Field>
 
         <Field>
@@ -70,27 +88,21 @@ export const CohortFilterBar = memo(function CohortFilterBar() {
           >
             Publication snapshot
           </FieldLabel>
-          <NativeSelect
+          <SearchableDropdown
             id={publicationSelectId}
+            aria-label="Publication snapshot"
             value={activePublicationId}
-            className="bg-card"
+            onValueChange={onPublicationChange}
+            options={publicationOptions}
+            placeholder={
+              publicationsPending
+                ? 'Loading snapshots…'
+                : 'No published snapshots'
+            }
+            searchPlaceholder="Search snapshots…"
             disabled={publicationsPending || publications.length === 0}
-            onChange={(event) => onPublicationChange(event.target.value)}
-          >
-            {publications.length === 0 ? (
-              <NativeSelectOption value="">
-                {publicationsPending
-                  ? 'Loading snapshots…'
-                  : 'No published snapshots'}
-              </NativeSelectOption>
-            ) : (
-              publications.map((pub) => (
-                <NativeSelectOption key={pub.id} value={pub.id}>
-                  {formatPublicationLabel(pub)}
-                </NativeSelectOption>
-              ))
-            )}
-          </NativeSelect>
+            className="w-full"
+          />
         </Field>
 
         <Field>
@@ -100,19 +112,16 @@ export const CohortFilterBar = memo(function CohortFilterBar() {
           >
             Term
           </FieldLabel>
-          <NativeSelect
+          <SearchableDropdown
             id={termSelectId}
+            aria-label="Term"
             value={selectedTermId}
-            className="bg-card"
-            onChange={(event) => onTermChange(event.target.value)}
-          >
-            <NativeSelectOption value="">All terms</NativeSelectOption>
-            {terms.map((term) => (
-              <NativeSelectOption key={term.id} value={term.id}>
-                {term.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={onTermChange}
+            options={termOptions}
+            placeholder="All terms"
+            searchPlaceholder="Search terms…"
+            className="w-full"
+          />
         </Field>
 
         <Field>
@@ -122,19 +131,16 @@ export const CohortFilterBar = memo(function CohortFilterBar() {
           >
             Course
           </FieldLabel>
-          <NativeSelect
+          <SearchableDropdown
             id={courseSelectId}
+            aria-label="Course"
             value={selectedCourseId}
-            className="bg-card"
-            onChange={(event) => onCourseChange(event.target.value)}
-          >
-            <NativeSelectOption value="">All courses</NativeSelectOption>
-            {courses.map((course) => (
-              <NativeSelectOption key={course.id} value={course.id}>
-                {course.label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={onCourseChange}
+            options={courseOptions}
+            placeholder="All courses"
+            searchPlaceholder="Search courses…"
+            className="w-full"
+          />
         </Field>
       </FieldGroup>
 

@@ -1,0 +1,367 @@
+'use client';
+
+import { memo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import { CheckIcon, RotateCcwIcon } from 'lucide-react';
+import { ApiError } from '@outcometrik/api';
+import { errorMessage } from '@outcometrik/access';
+import {
+  Badge,
+  Button,
+  DataTableCell,
+  FieldLabel,
+  Input,
+  NativeSelect,
+  NativeSelectOption,
+} from '@outcometrik/ui';
+import type {
+  ApprovedAssessment,
+  GradeBatch,
+  GradeRecord,
+  GradeState,
+} from './api';
+import { GradeHistoryDrawer } from './grade-history-drawer';
+import {
+  GRADE_STATES,
+  computeNextGridCell,
+  isDraftDirty,
+  stateLabel,
+  type GradeDraft,
+} from './gradebook-math';
+
+export interface SaveCellInput {
+  cellKey: string;
+  grade: GradeRecord | undefined;
+  draft: GradeDraft;
+  enrollmentId: string;
+  assessment: ApprovedAssessment;
+  batch: GradeBatch | undefined;
+  studentName: string;
+}
+
+function resolveStatusPill(
+  grade: GradeRecord | undefined,
+  enrollmentStatus: string,
+  dirty: boolean,
+  isInvalid: boolean,
+): {
+  label: string;
+  variant: 'secondary' | 'outline' | 'destructive' | 'warning';
+} | null {
+  if (isInvalid) return { label: 'Invalid', variant: 'destructive' };
+  if (dirty) return { label: 'Unsaved', variant: 'warning' };
+  if (grade?.state === 'scored' && Number(grade.points_earned) === 0) {
+    return { label: 'Recorded zero', variant: 'warning' };
+  }
+  if (grade?.state === 'missing') {
+    return { label: 'Missing', variant: 'secondary' };
+  }
+  if (grade?.state === 'exempt') {
+    return { label: 'Exempt', variant: 'outline' };
+  }
+  if (grade?.state === 'withdrawn' || enrollmentStatus === 'withdrawn') {
+    return { label: 'Withdrawn', variant: 'secondary' };
+  }
+  if (grade?.state === 'incomplete') {
+    return { label: 'Incomplete', variant: 'secondary' };
+  }
+  return null;
+}
+
+/**
+ * Single-line spreadsheet database table cell (~42px row height) with inline
+ * score input, state selector, arrow-key navigation, dirty actions, and drawer history.
+ */
+export const GradeMatrixCell = memo(function GradeMatrixCell({
+  enrollmentId,
+  studentName,
+  enrollmentStatus,
+  assessment,
+  rowIndex,
+  colIndex,
+  rowCount,
+  colCount,
+  batch,
+  grade,
+  draftOverlay,
+  cellError,
+  onDraftChange,
+  onDiscardDraft,
+  onSaveCell,
+  writesPending,
+}: {
+  enrollmentId: string;
+  studentName: string;
+  enrollmentStatus: string;
+  assessment: ApprovedAssessment;
+  rowIndex: number;
+  colIndex: number;
+  rowCount: number;
+  colCount: number;
+  batch: GradeBatch | undefined;
+  grade: GradeRecord | undefined;
+  draftOverlay: GradeDraft | undefined;
+  cellError: string | null;
+  onDraftChange: (cellKey: string, nextDraft: GradeDraft) => void;
+  onDiscardDraft: (cellKey: string) => void;
+  onSaveCell: (params: SaveCellInput) => Promise<unknown>;
+  writesPending: boolean;
+}) {
+  const cellKey = `${enrollmentId}:${assessment.id}`;
+  const defaultDraft: GradeDraft = {
+    state: grade?.state ?? 'scored',
+    points: grade?.points_earned ?? '',
+    reason: '',
+  };
+  const draft = draftOverlay ?? defaultDraft;
+  const { state, points, reason } = draft;
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const save = useMutation({
+    mutationFn: () =>
+      onSaveCell({
+        cellKey,
+        grade,
+        draft,
+        enrollmentId,
+        assessment,
+        batch,
+        studentName,
+      }),
+  });
+
+  const scoreLimit = grade?.points_possible ?? assessment.points_possible;
+  const batchIsReleased = Boolean(batch?.released_at);
+  const correctionIsReleased = grade?.batch === batch?.id && batchIsReleased;
+  const reasonRequired = Boolean(
+    grade ? correctionIsReleased : batchIsReleased,
+  );
+  const canSave =
+    enrollmentStatus === 'enrolled' && (Boolean(grade) || Boolean(batch));
+  const dirty = isDraftDirty(draftOverlay, grade);
+
+  function updateDraft(patch: Partial<GradeDraft>) {
+    save.reset();
+    onDraftChange(cellKey, { ...draft, ...patch });
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    save.mutate();
+  }
+
+  function handleCellKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Escape' && draftOverlay) {
+      event.preventDefault();
+      save.reset();
+      onDiscardDraft(cellKey);
+      return;
+    }
+    if (event.altKey || event.ctrlKey) {
+      const next = computeNextGridCell(
+        rowIndex,
+        colIndex,
+        rowCount,
+        colCount,
+        event.key,
+      );
+      if (next && typeof document !== 'undefined') {
+        event.preventDefault();
+        const target = document.querySelector<HTMLElement>(
+          `[data-grid-focus="${next.rowIndex}-${next.colIndex}"]`,
+        );
+        target?.focus();
+      }
+    }
+  }
+
+  const inputIdSuffix = `${enrollmentId}-${assessment.id}`;
+  const isInvalid = Boolean(cellError);
+  const statusPill = resolveStatusPill(
+    grade,
+    enrollmentStatus,
+    dirty,
+    isInvalid,
+  );
+
+  return (
+    <DataTableCell
+      data-grid-cell={`${rowIndex}-${colIndex}`}
+      className={`w-px border-l border-[var(--hairline,var(--border))] px-2.5 py-1.5 align-middle whitespace-nowrap ${
+        isInvalid
+          ? 'bg-destructive/5 ring-1 ring-inset ring-destructive/40'
+          : dirty
+            ? 'bg-[var(--accent-soft)]/35'
+            : ''
+      }`}
+    >
+      {/* Screen-reader readout preserving exact grade & batch state context */}
+      <span className="sr-only">
+        {grade
+          ? grade.state === 'scored'
+            ? `${grade.points_earned} / ${grade.points_possible}`
+            : stateLabel(grade.state)
+          : 'Not entered'}
+        {batch ? (batchIsReleased ? ' Released' : ' Unreleased (draft)') : ''}
+      </span>
+
+      <form onSubmit={submit} className="inline-flex flex-col gap-1" noValidate>
+        <div className="flex items-center gap-1.5">
+          {state === 'scored' && (
+            <>
+              <FieldLabel
+                htmlFor={`points-${inputIdSuffix}`}
+                className="sr-only"
+              >
+                Points earned for {studentName} (out of {scoreLimit})
+              </FieldLabel>
+              <Input
+                id={`points-${inputIdSuffix}`}
+                type="number"
+                inputMode="decimal"
+                min="0"
+                max={scoreLimit}
+                step="0.01"
+                required
+                placeholder="—"
+                value={points}
+                onKeyDown={handleCellKeyDown}
+                onChange={(event) =>
+                  updateDraft({ points: event.target.value })
+                }
+                disabled={!canSave || save.isPending || writesPending}
+                aria-invalid={isInvalid}
+                aria-describedby={`points-help-${inputIdSuffix}`}
+                className="tabular-mono h-7 w-[68px] px-2 text-right text-xs"
+              />
+              <span id={`points-help-${inputIdSuffix}`} className="sr-only">
+                Enter 0 for a recorded zero (0 / {scoreLimit}). Missing is never
+                converted to zero.
+              </span>
+            </>
+          )}
+
+          <FieldLabel htmlFor={`state-${inputIdSuffix}`} className="sr-only">
+            Grade state for {studentName} ({assessment.title})
+          </FieldLabel>
+          <NativeSelect
+            id={`state-${inputIdSuffix}`}
+            data-grid-focus={`${rowIndex}-${colIndex}`}
+            value={state}
+            onKeyDown={handleCellKeyDown}
+            onChange={(event) =>
+              updateDraft({ state: event.target.value as GradeState })
+            }
+            disabled={!canSave || save.isPending || writesPending}
+            aria-invalid={isInvalid}
+            className="h-7 w-[96px] shrink-0 px-2 text-xs"
+          >
+            {GRADE_STATES.map((item) => (
+              <NativeSelectOption key={item.value} value={item.value}>
+                {item.label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+
+          {reasonRequired && (
+            <>
+              <FieldLabel
+                htmlFor={`reason-${inputIdSuffix}`}
+                className="sr-only"
+              >
+                {grade
+                  ? `Correction reason for ${studentName}`
+                  : `Reason for entering a released grade for ${studentName}`}
+              </FieldLabel>
+              <Input
+                id={`reason-${inputIdSuffix}`}
+                value={reason}
+                placeholder="Reason…"
+                title="Correction reason required because batch is released"
+                onKeyDown={handleCellKeyDown}
+                onChange={(event) =>
+                  updateDraft({ reason: event.target.value })
+                }
+                maxLength={255}
+                required
+                disabled={!canSave || save.isPending || writesPending}
+                aria-invalid={isInvalid}
+                className="h-7 w-28 text-xs"
+              />
+            </>
+          )}
+
+          {statusPill && (
+            <Badge variant={statusPill.variant} className="shrink-0">
+              {statusPill.label}
+            </Badge>
+          )}
+
+          <div className="flex shrink-0 items-center gap-1">
+            {dirty && (
+              <>
+                <Button
+                  type="submit"
+                  size="icon-xs"
+                  variant="default"
+                  disabled={!canSave || save.isPending || writesPending}
+                  aria-label={
+                    grade
+                      ? `Save correction for ${studentName}`
+                      : `Save grade for ${studentName}`
+                  }
+                  title={grade ? 'Save correction' : 'Save grade'}
+                >
+                  <CheckIcon className="size-3" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={() => {
+                    save.reset();
+                    onDiscardDraft(cellKey);
+                  }}
+                  disabled={save.isPending || writesPending}
+                  aria-label={`Reset draft for ${studentName}`}
+                  title="Reset draft"
+                >
+                  <RotateCcwIcon className="size-3" aria-hidden="true" />
+                </Button>
+              </>
+            )}
+            {grade && (
+              <GradeHistoryDrawer
+                gradeId={grade.id}
+                studentName={studentName}
+                assessmentTitle={assessment.title}
+                batchName={grade.batch_name}
+                version={grade.version}
+                open={historyOpen}
+                onOpenChange={setHistoryOpen}
+              />
+            )}
+          </div>
+        </div>
+
+        {cellError && (
+          <p
+            id={`error-${inputIdSuffix}`}
+            role="alert"
+            className="max-w-60 text-[11px] font-medium whitespace-normal text-destructive"
+          >
+            {cellError}
+          </p>
+        )}
+
+        {save.isError && !cellError && (
+          <p role="alert" className="text-[11px] text-destructive">
+            {save.error instanceof ApiError && save.error.kind === 'conflict'
+              ? 'Modified concurrently — refresh grades.'
+              : errorMessage(save.error)}
+          </p>
+        )}
+      </form>
+    </DataTableCell>
+  );
+});
