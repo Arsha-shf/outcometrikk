@@ -12,6 +12,7 @@ JSON_OUT="$(pwd)/performance/results/python-benchmarks.json"
 SAVE_NAME=""
 COMPARE_NAME=""
 FAIL_PCT="20"
+NO_FAIL="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -26,6 +27,10 @@ while [[ $# -gt 0 ]]; do
     --fail-pct)
       FAIL_PCT="${2:?--fail-pct requires a percentage}"
       shift 2
+      ;;
+    --no-fail)
+      NO_FAIL="true"
+      shift
       ;;
     *)
       echo "Unknown option: $1" >&2
@@ -58,7 +63,10 @@ if [ -n "$COMPARE_NAME" ]; then
   else
     COMPARE_PATTERN="*_${COMPARE_NAME}"
   fi
-  ARGS+=(--benchmark-compare="$COMPARE_PATTERN" --benchmark-compare-fail="mean:${FAIL_PCT}%")
+  ARGS+=(--benchmark-compare="$COMPARE_PATTERN")
+  if [ "$NO_FAIL" != "true" ]; then
+    ARGS+=(--benchmark-compare-fail="mean:${FAIL_PCT}%")
+  fi
 fi
 
 PYTHONPATH="$(pwd)/apps/observe-perf:$(pwd)/apps/api${PYTHONPATH:+:$PYTHONPATH}" \

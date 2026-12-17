@@ -123,6 +123,52 @@ Provisional budgets live in `performance/thresholds/targets.json`. Pass `--fail-
 to `perf_measure` to enforce them in local runs or CI; k6 scenarios import the same file
 automatically.
 
+## 5. CI Performance Workflow (`.github/workflows/performance.yml`)
+
+GitHub Actions automates regression detection, budget checks, artifact archiving, and Markdown
+reporting across three focused jobs on `ubuntu-24.04`: `python-benchmarks`, `db-query-plans`,
+and `k6-smoke`, followed by a `summary` job powered by `performance/scripts/render_ci_summary.py`.
+
+### Triggers
+
+- **Pull Requests (`pull_request`)**: runs automatically when either:
+  - The PR title matches `^perf(\([^)]+\))?:` or the PR has the `performance` label, **or**
+  - Changed files touch hot paths: `apps/api/**`, `apps/observe-perf/**`, `libs/generics/perf/**`,
+    `libs/modules/access/**`, `performance/**`, `infra/compose.load.yaml`, or
+    `.github/workflows/performance.yml`.
+- **Weekly Baseline Refresh (`schedule`)**: runs every Monday at `03:00 UTC` on `main` and
+  publishes the `perf-baseline-main` artifact for subsequent PR comparisons.
+- **Manual Run (`workflow_dispatch`)**: supports boolean inputs:
+  - `run_k6_smoke` (default `true`): toggle the isolated Gunicorn + PG 16 k6 smoke job.
+  - `fail_on_regression` (default `true`): fail when Python (>20% mean) or DB (>20% p95 / query
+    count increase) regresses against the latest `perf-baseline-main` artifact. If no `main`
+    baseline exists yet, CI records current measurements without false-failing.
+  - `fail_on_target_miss` (default `false`): fail when any DB workload exceeds its provisional
+    `p95_ms` or `max_queries` budget in `performance/thresholds/targets.json`.
+
+### PR Summary Comments & Job Summaries
+
+- Every run writes a compact Markdown report (suite status badges, Python mean/median deltas,
+  DB p50/p95/query-count budgets, and k6 error rate / dropped iterations / threshold table) to
+  `$GITHUB_STEP_SUMMARY`.
+- On same-repo PRs titled `perf(<module>): ...` (or labeled `performance`), the `summary` job
+  posts or updates a single comment in-place using the hidden marker
+  `<!-- outcometrik-perf-summary -->` (never spamming duplicate comments). Fork PRs skip comment
+  writes gracefully.
+
+### Downloading & Inspecting Artifacts
+
+- Every workflow run uploads `perf-results-<run_id>` (retained for 30 days, even on failure)
+  containing `python-benchmarks.json`, `db-benchmark-results.json`, `db-benchmark-results.md`,
+  `k6-smoke-summary.json`, and `ci-summary.md`.
+- Scheduled/manual `main` runs also publish `perf-baseline-main` (retained for 90 days) when
+  Python and DB suites succeed.
+- Inspect locally via GitHub CLI:
+
+```bash
+gh run download <run_id> -n perf-results-<run_id> -D performance/results/ci-<run_id>
+```
+
 ## Directory Layout
 
 - `apps/observe-perf/` (`observe-perf`): standalone performance observation & benchmarking Nx app depending on `apps/api` and `libs/generics/perf` (`observe_perf.seed`, `observe_perf.measure`, `observe_perf.test_benchmarks`).
@@ -132,5 +178,5 @@ automatically.
 - `infra/compose.load.yaml`: production-equivalent Gunicorn + isolated `db-perf` (`outcometrik_perf` + `pg_stat_statements`) Compose overlay.
 - `infra/observability/`: Stage 1 Prometheus, `postgres_exporter`, and Grafana stack with auto-provisioned datasource and dashboards.
 - `performance/thresholds/targets.json`: provisional latency (`p95_ms`) and query-count (`max_queries`) budgets.
-- `performance/scripts/`: reproducible local & CI runner scripts (`run-k6-load.sh`, `run-db-benchmark.sh`, `run-python-benchmarks.sh`).
+- `performance/scripts/`: reproducible local & CI runner scripts (`run-k6-load.sh`, `run-db-benchmark.sh`, `run-python-benchmarks.sh`, `render_ci_summary.py`).
 - `performance/results/`: gitignored output directory for JSON/Markdown reports and `pytest-benchmark` baselines.

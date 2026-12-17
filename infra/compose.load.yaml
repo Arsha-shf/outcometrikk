@@ -8,6 +8,9 @@
 
 services:
   api:
+    build: !override
+      context: ..
+      dockerfile: apps/api/Dockerfile
     command: >-
       sh -c "python manage.py migrate --noinput &&
       exec gunicorn config.wsgi:application
