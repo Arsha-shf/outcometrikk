@@ -1,11 +1,11 @@
 # ruff: noqa: RUF012
 """Authorization state; mutations belong to access.services."""
 
-import uuid
-
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+
+from .ids import uuid7
 
 
 class Scope(models.Model):
@@ -14,7 +14,7 @@ class Scope(models.Model):
         PROGRAM = "program"
         OFFERING = "offering"
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     kind = models.CharField(max_length=16, choices=Kind.choices)
     label = models.CharField(max_length=160, blank=True)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
@@ -62,7 +62,7 @@ class Role(models.Model):
 
 
 class Assignment(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     scope = models.ForeignKey(Scope, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -111,7 +111,7 @@ class AppendOnlyQuerySet(models.QuerySet):
 
 
 class AuditEvent(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     occurred_at = models.DateTimeField(auto_now_add=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     subject = models.ForeignKey(

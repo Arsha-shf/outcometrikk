@@ -1,6 +1,6 @@
-import uuid
 from decimal import Decimal
 
+from access.ids import uuid7
 from access.models import AppendOnlyQuerySet
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -13,7 +13,7 @@ from . import policy
 class TimestampedModel(models.Model):
     """Abstract base: UUID primary key, timestamps, and no silent hard deletes."""
 
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
