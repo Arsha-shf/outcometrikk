@@ -1,0 +1,20 @@
+{
+  "name": "@outcometrik/k6-load",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@outcometrik/academic": "workspace:*",
+    "@outcometrik/access": "workspace:*",
+    "@outcometrik/api": "workspace:*",
+    "@outcometrik/reports": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/k6": "^0.54.0",
+    "esbuild": "^0.25.0"
+  }
+}

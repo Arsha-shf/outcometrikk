@@ -11,9 +11,7 @@ export {
   RosterCsvImportPanel,
 } from './features/workspace/roster-import';
 export { AcademicCatalogDashboard } from './features/catalog/components';
-export {
-  CoordinatorPublicationsManager,
-} from './features/catalog/publications-manager';
+export { CoordinatorPublicationsManager } from './features/catalog/publications-manager';
 export {
   buildPublishIdempotencyKey,
   getCalculationRuns,
@@ -41,5 +39,31 @@ export {
   resolvePoSetLifecycle,
 } from './features/syllabus/coordinator-po-sets';
 export type { PoSetLifecycleState } from './features/syllabus/coordinator-po-sets';
-export { InstructorGradebook, StudentGradeSummary } from './features/gradebook/components';
-
+export {
+  InstructorGradebook,
+  StudentGradeSummary,
+} from './features/gradebook/components';
+export {
+  getApprovedAssessments,
+  getGradeBatches,
+  getGradeHistory,
+  getGrades,
+  getReleasedStudentGrades,
+} from './features/gradebook/api';
+export type {
+  ApprovedAssessment,
+  GradeBatch,
+  GradeHistoryEntry,
+  GradeRecord,
+  GradeState,
+} from './features/gradebook/api';
+export {
+  getCoordinatorWorkspace,
+  getInstructorWorkspace,
+  getStudentWorkspace,
+} from './features/workspace/api';
+export type {
+  CoordinatorWorkspace,
+  InstructorOffering,
+  StudentCourse,
+} from './features/workspace/api';

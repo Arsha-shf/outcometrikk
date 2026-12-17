@@ -16,6 +16,7 @@ setup_django()
 
 import datetime as dt
 import json
+import os
 import random
 import sys
 import uuid
@@ -79,6 +80,15 @@ class Command(BaseCommand):
         parser.add_argument("--publish", action="store_true", help="Run + publish all calculations")
         parser.add_argument("--allow-remote", action="store_true")
         parser.add_argument(
+            "--user-password-env",
+            default="",
+            help=(
+                "Optional environment variable name holding a password to assign to seeded "
+                "benchmark users (e.g. PERF_USER_PASSWORD for HTTP load tests). "
+                "When omitted, seeded users keep unusable passwords."
+            ),
+        )
+        parser.add_argument(
             "--meta-file",
             default=str(
                 settings.BASE_DIR.parent.parent / "performance" / "results" / "seed-meta.json"
@@ -106,9 +116,18 @@ class Command(BaseCommand):
             )
 
         rng = random.Random(params["rng_seed"])
+        raw_password: str | None = None
+        password_env = opts["user_password_env"]
+        if password_env:
+            raw_password = os.environ.get(password_env)
+            if not raw_password:
+                raise CommandError(
+                    f"Environment variable {password_env!r} must be set and non-empty "
+                    "when --user-password-env is specified."
+                )
         started = timezone.now()
         with transaction.atomic():
-            ctx = self._seed(params, rng)
+            ctx = self._seed(params, rng, raw_password=raw_password)
         self._analyze()
         if opts["publish"]:
             self._publish(ctx)
@@ -137,7 +156,7 @@ class Command(BaseCommand):
             raise CommandError("Need pos >= 2, los >= 1 and assessments >= los.")
 
     # ------------------------------------------------------------------ seeding
-    def _seed(self, p, rng):
+    def _seed(self, p, rng, *, raw_password: str | None = None):
         def uid():
             return uuid.UUID(int=rng.getrandbits(128), version=4)
 
@@ -164,13 +183,14 @@ class Command(BaseCommand):
                 )
             )
 
-        # Users: one coordinator, one instructor, N students (unusable passwords).
-        unusable = make_password(None)
+        # Users: one coordinator, one instructor, N students.
+        # Unusable passwords by default; hashed once when raw_password is supplied for load tests.
+        password_hash = make_password(raw_password)
         names = ["perf.coordinator", "perf.instructor"] + [
             f"perf.student.{i:05d}" for i in range(1, p["students"] + 1)
         ]
         User.objects.bulk_create(
-            [User(username=n, email=f"{n}@example.test", password=unusable) for n in names],
+            [User(username=n, email=f"{n}@example.test", password=password_hash) for n in names],
             batch_size=1000,
         )
         users = list(User.objects.filter(username__in=names).order_by("username"))

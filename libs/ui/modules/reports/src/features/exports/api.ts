@@ -1,5 +1,5 @@
-import { ApiError } from '@outcometrik/api';
-import type { ApiErrorKind } from '@outcometrik/api';
+import { ApiError, getTransport } from '@outcometrik/api';
+import type { ApiErrorKind, TransportResponse } from '@outcometrik/api';
 import type { ExportFile, ExportFormat, ExportRequest } from './types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,19 +85,15 @@ export async function downloadExport(
   signal?: AbortSignal,
 ): Promise<ExportFile> {
   const path = exportPath(input);
-  const combined = AbortSignal.any([
-    AbortSignal.timeout(TIMEOUT_MS),
-    ...(signal ? [signal] : []),
-  ]);
-  let response: Response;
+  let response: TransportResponse;
   try {
-    response = await fetch(path, {
+    response = await getTransport().send({
+      path,
       method: 'GET',
       headers: { Accept: MEDIA_TYPES[input.format] },
-      credentials: 'same-origin',
-      redirect: 'error',
       cache: 'no-store',
-      signal: combined,
+      signal,
+      timeoutMs: TIMEOUT_MS,
     });
   } catch (error) {
     if (signal?.aborted) throw error;

@@ -43,16 +43,94 @@ POSTGRES_DB=outcometrik_perf ./performance/scripts/run-db-benchmark.sh \
   --fail-on-regression
 ```
 
-## 3. Threshold Configuration
+## 3. SDK-Backed Grafana k6 Load Testing & Stage 1 Observability
+
+TypeScript k6 scenarios live in `performance/k6/` and call Outcometrik's real `@outcometrik/access`,
+`@outcometrik/academic`, and `@outcometrik/reports` API SDKs via a `k6/http` transport adapter
+installed on `@outcometrik/api` (`setTransport`). No endpoint URLs are duplicated in scenarios,
+and latency budgets are wired directly from `performance/thresholds/targets.json`.
+
+### Prerequisites
+
+Export non-empty credentials in your shell (or `.env`, gitignored) before booting the isolated
+load stack:
+
+```bash
+export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
+export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+export PERF_USER_PASSWORD="$(openssl rand -hex 16)"
+export GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+```
+
+### Running Scenarios
+
+```bash
+# 1. Smoke test (boots Gunicorn + isolated db-perf + Prometheus/Grafana, seeds outcometrik_perf)
+./performance/scripts/run-k6-load.sh --scenario smoke --seed --with-observability
+
+# 2. Sustained load test (reuses seeded db-perf)
+./performance/scripts/run-k6-load.sh --scenario load --with-observability
+
+# 3. Stress test (stepped VU ramp to find saturation / knee-of-curve)
+./performance/scripts/run-k6-load.sh --scenario stress --with-observability
+
+# 4. Spike test (sudden grade-release / publication rush and recovery)
+./performance/scripts/run-k6-load.sh --scenario spike --with-observability
+
+# 5. Soak test (configurable duration via SOAK_DURATION, default 5m)
+SOAK_DURATION=15m ./performance/scripts/run-k6-load.sh --scenario soak --with-observability
+```
+
+Summary JSON files are written to `performance/results/k6-<scenario>-<timestamp>.json` (gitignored).
+Exit code is non-zero whenever any k6 threshold or check fails.
+
+### Opening Grafana Dashboards & Prometheus
+
+When `--with-observability` is enabled:
+
+- **Grafana**: `http://localhost:3001` (user `admin`, password `$GRAFANA_ADMIN_PASSWORD`)
+  - **Outcometrik — k6 Load Testing Overview** (`outcometrik-k6-overview`): RPS, p50/p95/p99 latency, error rate, VUs, per-endpoint p95 breakdown, and SDK workflow budgets.
+  - **Outcometrik — PostgreSQL Health & pg_stat_statements** (`outcometrik-postgres-health`): active connections, cache hit ratio, transactions/sec, locks/deadlocks, tuple I/O, and top `pg_stat_statements` queries.
+- **Prometheus**: `http://localhost:9090` (remote-write receiver enabled for k6 + scraping `postgres-exporter:9187`).
+
+### Inspecting `pg_stat_statements` Directly
+
+```bash
+docker compose -f infra/compose.yaml -f infra/compose.load.yaml exec db-perf \
+  psql -U "${PERF_POSTGRES_USER:-outcometrik}" -d "${PERF_POSTGRES_DB:-outcometrik_perf}" -c "
+    SELECT calls,
+           round(total_exec_time::numeric, 2) AS total_ms,
+           round(mean_exec_time::numeric, 2)  AS mean_ms,
+           rows,
+           left(regexp_replace(query, '\s+', ' ', 'g'), 100) AS query
+    FROM pg_stat_statements
+    ORDER BY total_exec_time DESC
+    LIMIT 20;
+  "
+```
+
+To reset `pg_stat_statements` between runs:
+
+```bash
+docker compose -f infra/compose.yaml -f infra/compose.load.yaml exec db-perf \
+  psql -U "${PERF_POSTGRES_USER:-outcometrik}" -d "${PERF_POSTGRES_DB:-outcometrik_perf}" \
+  -c "SELECT pg_stat_statements_reset();"
+```
+
+## 4. Threshold Configuration
 
 Provisional budgets live in `performance/thresholds/targets.json`. Pass `--fail-on-target-miss`
-to `perf_measure` to enforce them in local runs or CI.
+to `perf_measure` to enforce them in local runs or CI; k6 scenarios import the same file
+automatically.
 
 ## Directory Layout
 
 - `apps/observe-perf/` (`observe-perf`): standalone performance observation & benchmarking Nx app depending on `apps/api` and `libs/generics/perf` (`observe_perf.seed`, `observe_perf.measure`, `observe_perf.test_benchmarks`).
 - `libs/generics/perf/` (`outcometrik-perf`): shared Python library for stats, Postgres JSON `EXPLAIN`,
   table/index/TOAST storage, `pg_stat_statements`, threshold evaluation, baseline diffing, and Markdown rendering.
+- `performance/k6/` (`@outcometrik/k6-load`): TypeScript k6 adapter for `@outcometrik/api`, esbuild bundler, and 5 SDK-backed load scenarios (`smoke`, `load`, `stress`, `spike`, `soak`).
+- `infra/compose.load.yaml`: production-equivalent Gunicorn + isolated `db-perf` (`outcometrik_perf` + `pg_stat_statements`) Compose overlay.
+- `infra/observability/`: Stage 1 Prometheus, `postgres_exporter`, and Grafana stack with auto-provisioned datasource and dashboards.
 - `performance/thresholds/targets.json`: provisional latency (`p95_ms`) and query-count (`max_queries`) budgets.
-- `performance/scripts/`: reproducible local & CI runner scripts.
+- `performance/scripts/`: reproducible local & CI runner scripts (`run-k6-load.sh`, `run-db-benchmark.sh`, `run-python-benchmarks.sh`).
 - `performance/results/`: gitignored output directory for JSON/Markdown reports and `pytest-benchmark` baselines.

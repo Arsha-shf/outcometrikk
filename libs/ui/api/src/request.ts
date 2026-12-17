@@ -5,6 +5,94 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   csrfToken?: string;
 }
+
+export interface TransportRequest {
+  path: `/api/${string}`;
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+  cache?: RequestCache;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+export interface TransportResponse {
+  status: number;
+  ok: boolean;
+  headers: {
+    get(name: string): string | null;
+  };
+  json(): Promise<unknown>;
+  blob(): Promise<Blob>;
+}
+
+export interface Transport {
+  send(req: TransportRequest): Promise<TransportResponse>;
+  getCsrfToken?(): string | undefined;
+}
+
+function readBrowserCsrfToken(): string | undefined {
+  if (typeof document === 'undefined') return undefined;
+  return document.cookie
+    .split('; ')
+    .find((c) => c.startsWith('csrftoken='))
+    ?.slice(10);
+}
+
+export const browserFetchTransport: Transport = {
+  getCsrfToken: readBrowserCsrfToken,
+  async send(req: TransportRequest): Promise<TransportResponse> {
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(req.timeoutMs ?? 10_000),
+      ...(req.signal ? [req.signal] : []),
+    ]);
+    return fetch(req.path, {
+      method: req.method,
+      headers: new Headers(req.headers),
+      credentials: 'same-origin',
+      redirect: 'error',
+      cache: req.cache,
+      signal,
+      body: req.body,
+    });
+  },
+};
+
+let activeTransport: Transport = browserFetchTransport;
+
+export function setTransport(transport: Transport): void {
+  activeTransport = transport;
+}
+
+export function resetTransport(): void {
+  activeTransport = browserFetchTransport;
+}
+
+export function getTransport(): Transport {
+  return activeTransport;
+}
+
+function normalizeHeaders(input?: HeadersInit): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!input) return result;
+  if (Array.isArray(input)) {
+    for (const [key, value] of input) {
+      result[key] = value;
+    }
+    return result;
+  }
+  if (typeof Headers !== 'undefined' && input instanceof Headers) {
+    input.forEach((value, key) => {
+      result[key] = value;
+    });
+    return result;
+  }
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) result[key] = String(value);
+  }
+  return result;
+}
+
 export async function request<T>(
   path: `/api/${string}`,
   options: RequestOptions = {},
@@ -13,34 +101,22 @@ export async function request<T>(
     throw new Error('Expected a same-origin API path');
   const { body, csrfToken, ...init } = options;
   const method = (init.method ?? 'GET').toUpperCase();
-  const headers = new Headers(init.headers);
-  headers.set('Accept', 'application/json');
-  if (body !== undefined) headers.set('Content-Type', 'application/json');
+  const headers = normalizeHeaders(init.headers);
+  headers['Accept'] = 'application/json';
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const token =
-      csrfToken ??
-      (typeof document === 'undefined'
-        ? undefined
-        : document.cookie
-            .split('; ')
-            .find((c) => c.startsWith('csrftoken='))
-            ?.slice(10));
+    const token = csrfToken ?? activeTransport.getCsrfToken?.();
     if (!token) throw new ApiError('forbidden', 0, 'A CSRF token is required');
-    headers.set('X-CSRFToken', decodeURIComponent(token));
+    headers['X-CSRFToken'] = decodeURIComponent(token);
   }
-  const signal = AbortSignal.any([
-    AbortSignal.timeout(10_000),
-    ...(init.signal ? [init.signal] : []),
-  ]);
-  let response: Response;
+  let response: TransportResponse;
   try {
-    response = await fetch(path, {
-      ...init,
-      signal,
+    response = await activeTransport.send({
+      path,
       method,
       headers,
-      credentials: 'same-origin',
-      redirect: 'error',
+      cache: init.cache,
+      signal: init.signal ?? undefined,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {

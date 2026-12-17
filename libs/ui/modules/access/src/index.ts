@@ -1,5 +1,16 @@
-export { SignIn, SessionMenu, useSession, type SignInProps } from './features/session/components';
-export { defaultDashboard, errorMessage } from './features/session/api';
+export {
+  SignIn,
+  SessionMenu,
+  useSession,
+  type SignInProps,
+} from './features/session/components';
+export {
+  defaultDashboard,
+  errorMessage,
+  getSession,
+  signIn,
+  signOut,
+} from './features/session/api';
 export type { Session, Scope, User } from './features/session/api';
 export {
   DEMO_PERSONAS,

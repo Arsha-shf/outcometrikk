@@ -3,6 +3,7 @@ packages:
   - libs/ui/*
   - libs/ui/modules/*
   - tools/*
+  - performance/k6
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true

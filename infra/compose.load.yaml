@@ -1,0 +1,101 @@
+# Production-equivalent load-test overlay for infra/compose.yaml.
+# Usage:
+#   docker compose -f infra/compose.yaml -f infra/compose.load.yaml up -d --build api db-perf redis
+#
+# Runs Gunicorn with DJANGO_DEBUG=false and CONN_MAX_AGE against an isolated
+# benchmark PostgreSQL instance (db-perf / outcometrik_perf) with pg_stat_statements
+# enabled and a separate volume so the dev postgres-data volume is never touched.
+
+services:
+  api:
+    command: >-
+      sh -c "python manage.py migrate --noinput &&
+      exec gunicorn config.wsgi:application
+      --bind 0.0.0.0:8000
+      --workers $${GUNICORN_WORKERS:-4}
+      --threads $${GUNICORN_THREADS:-2}
+      --timeout $${GUNICORN_TIMEOUT:-60}
+      --access-logfile -
+      --error-logfile -"
+    environment:
+      DJANGO_DEBUG: 'false'
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+      DJANGO_DB_CONN_MAX_AGE: ${DJANGO_DB_CONN_MAX_AGE:-60}
+      DJANGO_SESSION_COOKIE_SECURE: ${DJANGO_SESSION_COOKIE_SECURE:-false}
+      DJANGO_CSRF_COOKIE_SECURE: ${DJANGO_CSRF_COOKIE_SECURE:-false}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
+      GUNICORN_THREADS: ${GUNICORN_THREADS:-2}
+      GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-60}
+      POSTGRES_DB: ${PERF_POSTGRES_DB:-outcometrik_perf}
+      POSTGRES_USER: ${PERF_POSTGRES_USER:-outcometrik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_HOST: db-perf
+      POSTGRES_PORT: '5432'
+    depends_on: !override
+      db-perf:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/status', timeout=2)",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+  worker:
+    environment:
+      DJANGO_DEBUG: 'false'
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY must be set}
+      DJANGO_DB_CONN_MAX_AGE: ${DJANGO_DB_CONN_MAX_AGE:-60}
+      POSTGRES_DB: ${PERF_POSTGRES_DB:-outcometrik_perf}
+      POSTGRES_USER: ${PERF_POSTGRES_USER:-outcometrik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_HOST: db-perf
+      POSTGRES_PORT: '5432'
+    depends_on: !override
+      db-perf:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db-perf:
+    image: postgres:16-alpine
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - pg_stat_statements.max=10000
+      - -c
+      - track_io_timing=on
+    environment:
+      POSTGRES_DB: ${PERF_POSTGRES_DB:-outcometrik_perf}
+      POSTGRES_USER: ${PERF_POSTGRES_USER:-outcometrik}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    volumes:
+      - postgres-perf-data:/var/lib/postgresql/data
+      - ./postgres/init-pg-stat-statements.sql:/docker-entrypoint-initdb.d/01-pg-stat-statements.sql:ro
+    ports:
+      - '${PERF_POSTGRES_HOST_PORT:-5433}:5432'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U $${POSTGRES_USER:-outcometrik} -d $${POSTGRES_DB:-outcometrik_perf}',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-perf-data:

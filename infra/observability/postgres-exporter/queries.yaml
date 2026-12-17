@@ -1,0 +1,40 @@
+pg_stat_statements_top:
+  query: |
+    SELECT
+      LEFT(REGEXP_REPLACE(query, '\s+', ' ', 'g'), 120) AS query_short,
+      queryid::text AS queryid,
+      calls,
+      total_exec_time AS total_exec_time_ms,
+      mean_exec_time AS mean_exec_time_ms,
+      rows,
+      shared_blks_hit,
+      shared_blks_read
+    FROM pg_stat_statements
+    WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+    ORDER BY total_exec_time DESC
+    LIMIT 25
+  metrics:
+    - query_short:
+        usage: LABEL
+        description: 'Normalized SQL statement prefix (first 120 chars)'
+    - queryid:
+        usage: LABEL
+        description: 'PostgreSQL pg_stat_statements queryid'
+    - calls:
+        usage: COUNTER
+        description: 'Total executions recorded in pg_stat_statements'
+    - total_exec_time_ms:
+        usage: COUNTER
+        description: 'Total execution time in milliseconds'
+    - mean_exec_time_ms:
+        usage: GAUGE
+        description: 'Mean execution time in milliseconds'
+    - rows:
+        usage: COUNTER
+        description: 'Total rows retrieved or affected'
+    - shared_blks_hit:
+        usage: COUNTER
+        description: 'Shared buffer cache hits'
+    - shared_blks_read:
+        usage: COUNTER
+        description: 'Shared buffer disk reads'
