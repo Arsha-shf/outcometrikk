@@ -20,7 +20,7 @@ export const StudentPoAttainmentChart = memo(function StudentPoAttainmentChart({
   items: readonly StudentPOProfileItem[];
   measuredCount: number;
   threshold?: number | null;
-  onInspect?: (code: string) => void;
+  onInspect?: (code: string, trigger: HTMLElement) => void;
 }) {
   return (
     <div
@@ -67,7 +67,7 @@ export const StudentPoAttainmentChart = memo(function StudentPoAttainmentChart({
                 aria-label={`${item.code}: ${
                   measured ? `${item.displayValue} out of 100` : 'not assessed'
                 }, ${status}. Open evidence trace.`}
-                onClick={() => onInspect?.(item.code)}
+                onClick={(event) => onInspect?.(item.code, event.currentTarget)}
                 className="grid w-full grid-cols-[4rem_1fr_11rem] items-center gap-3 rounded-md px-1 py-1 text-left text-xs hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span className="font-mono font-semibold">{item.code}</span>

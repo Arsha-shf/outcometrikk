@@ -1,8 +1,7 @@
-
 'use client';
 
 import type { ReactNode } from 'react';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AlertAction,
@@ -56,13 +55,10 @@ type ProfileView = 'chart' | 'table';
 export interface StudentPOProfileProps {
   /** Optional slot receiving the active publication ID (e.g. for wiring ExportPanel). */
   renderActions?: (publicationId: string | null) => ReactNode;
-
   /** Optional callback notified whenever the selected publication changes. */
   onSelectedPublicationChange?: (publicationId: string | null) => void;
-
   /** Optional PO code whose evidence drawer is open on first render (deep links, tests). */
   initialExpandedCode?: string | null;
-
   /** Which view is shown first. Defaults to the chart. */
   initialView?: ProfileView;
 }
@@ -75,9 +71,7 @@ export function StudentPOProfile({
 }: StudentPOProfileProps) {
   const selectId = useId();
   const sectionHeadingId = useId();
-
   const publicationsQuery = useStudentPublications();
-
   const publications = useMemo(
     () => publicationsQuery.data ?? [],
     [publicationsQuery.data],
@@ -86,6 +80,13 @@ export function StudentPOProfile({
   const [selectedId, setSelectedId] = useState<string>('');
   const [view, setView] = useState<ProfileView>(initialView);
   const [openCode, setOpenCode] = useState<string | null>(initialExpandedCode);
+
+  // Radix only restores focus to its own trigger, so remember the opener.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const openEvidence = (code: string, trigger: HTMLElement) => {
+    openerRef.current = trigger;
+    setOpenCode(code);
+  };
 
   const activePublication: StudentPublication | null = useMemo(() => {
     if (publications.length === 0) return null;
@@ -102,7 +103,6 @@ export function StudentPOProfile({
 
   const profileItems = useMemo(() => {
     if (!activePublication || !scoresQuery.data) return [];
-
     return buildStudentPOProfile(
       scoresQuery.data,
       activePublication.program_outcomes,
@@ -128,9 +128,7 @@ export function StudentPOProfile({
         <Card role="status" aria-live="polite">
           <CardHeader>
             <CardTitle>
-              <h2 id={sectionHeadingId}>
-                Program Outcome profile (PO1–PO11)
-              </h2>
+              <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
             </CardTitle>
             <CardDescription>
               Loading published outcome snapshots…
@@ -154,7 +152,6 @@ export function StudentPOProfile({
         <h2 id={sectionHeadingId} className="text-xl font-semibold">
           Program Outcome profile (PO1–PO11)
         </h2>
-
         <Alert variant="destructive" role="alert">
           <AlertTitle>Unable to load published outcome profile</AlertTitle>
           <AlertDescription>
@@ -184,16 +181,13 @@ export function StudentPOProfile({
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2 id={sectionHeadingId}>
-                Program Outcome profile (PO1–PO11)
-              </h2>
+              <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
             </CardTitle>
             <CardDescription>
               Published, traceable attainment across all eleven program
               outcomes.
             </CardDescription>
           </CardHeader>
-
           <CardContent>
             <Empty>
               <EmptyHeader>
@@ -206,17 +200,13 @@ export function StudentPOProfile({
             </Empty>
           </CardContent>
         </Card>
-
         {renderActions?.(null)}
       </section>
     );
   }
 
   return (
-    <section
-      aria-labelledby={sectionHeadingId}
-      className="flex flex-col gap-6"
-    >
+    <section aria-labelledby={sectionHeadingId} className="flex flex-col gap-6">
       <Card>
         <CardHeader className="flex flex-col gap-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -226,14 +216,12 @@ export function StudentPOProfile({
                   Program Outcome profile (PO1–PO11)
                 </h2>
               </CardTitle>
-
               <CardDescription>
                 Immutable published attainment across all 11 program outcomes.
                 Unassessed outcomes appear as &ldquo;— Not assessed&rdquo;,
                 never zero.
               </CardDescription>
             </div>
-
             <Badge
               variant={activePublication.stale ? 'destructive' : 'default'}
             >
@@ -243,7 +231,6 @@ export function StudentPOProfile({
 
           <Field>
             <FieldLabel htmlFor={selectId}>Snapshot / term</FieldLabel>
-
             <NativeSelect
               id={selectId}
               value={activePublication.id}
@@ -258,7 +245,6 @@ export function StudentPOProfile({
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-
             <FieldDescription>
               Switch between your historical published snapshots without
               altering immutable records.
@@ -272,21 +258,18 @@ export function StudentPOProfile({
                 {`v${activePublication.po_set_version}`}
               </dd>
             </div>
-
             <div>
               <dt className="text-muted-foreground">Series version</dt>
               <dd className="mt-0.5 font-medium">
                 {`v${activePublication.series_version}`}
               </dd>
             </div>
-
             <div>
               <dt className="text-muted-foreground">Published at</dt>
               <dd className="mt-0.5 font-medium">
                 {formatPublishedTimestamp(activePublication.published_at)}
               </dd>
             </div>
-
             <div>
               <dt className="text-muted-foreground">Manifest hash</dt>
               <dd
@@ -296,14 +279,12 @@ export function StudentPOProfile({
                 {shortHash(activePublication.input_hash)}
               </dd>
             </div>
-
             <div>
               <dt className="text-muted-foreground">Rounding policy</dt>
               <dd className="mt-0.5 font-mono font-medium">
                 {activePublication.rounding_policy ?? '—'}
               </dd>
             </div>
-
             <div>
               <dt className="text-muted-foreground">Measured POs</dt>
               <dd className="mt-0.5 font-medium">
@@ -346,7 +327,6 @@ export function StudentPOProfile({
               <AlertDescription>
                 <p>{studentProfileErrorMessage(scoresQuery.error)}</p>
               </AlertDescription>
-
               <AlertAction>
                 <Button
                   type="button"
@@ -376,7 +356,6 @@ export function StudentPOProfile({
                 >
                   Chart view
                 </Button>
-
                 <Button
                   type="button"
                   size="sm"
@@ -393,7 +372,7 @@ export function StudentPOProfile({
                   items={profileItems}
                   measuredCount={measuredCount}
                   threshold={activePublication.attainment_threshold}
-                  onInspect={setOpenCode}
+                  onInspect={openEvidence}
                 />
               ) : (
                 <DataTable>
@@ -402,19 +381,15 @@ export function StudentPOProfile({
                       <DataTableCaption>
                         {`Published PO1–PO11 attainment (0–100 scale) for series v${activePublication.series_version}, PO set v${activePublication.po_set_version}. Measured outcomes: ${measuredCount} of ${profileItems.length}.`}
                       </DataTableCaption>
-
                       <DataTableHeader>
                         <DataTableRow interactive={false}>
                           <DataTableHead>Outcome</DataTableHead>
-                          <DataTableHead numeric>
-                            Score (0–100)
-                          </DataTableHead>
+                          <DataTableHead numeric>Score (0–100)</DataTableHead>
                           <DataTableHead numeric>Coverage</DataTableHead>
                           <DataTableHead>Status</DataTableHead>
                           <DataTableHead>Evidence</DataTableHead>
                         </DataTableRow>
                       </DataTableHeader>
-
                       <DataTableBody>
                         {profileItems.map((item) => (
                           <DataTableRow key={item.code}>
@@ -425,30 +400,25 @@ export function StudentPOProfile({
                               <div className="font-mono font-semibold">
                                 {item.code}
                               </div>
-
                               {item.label && (
                                 <div className="text-xs font-normal text-muted-foreground">
                                   {item.label}
                                 </div>
                               )}
                             </th>
-
                             <DataTableCell numeric className="font-medium">
                               {item.value === null
                                 ? `— ${item.statusLabel}`
                                 : item.displayValue}
                             </DataTableCell>
-
                             <DataTableCell numeric>
                               {item.coverageDisplay}
                             </DataTableCell>
-
                             <DataTableCell>
                               <Badge variant={statusBadgeVariant(item.status)}>
                                 {item.statusLabel}
                               </Badge>
                             </DataTableCell>
-
                             <DataTableCell>
                               <Button
                                 type="button"
@@ -456,7 +426,9 @@ export function StudentPOProfile({
                                 size="sm"
                                 aria-haspopup="dialog"
                                 aria-label={`Inspect evidence for ${item.code}`}
-                                onClick={() => setOpenCode(item.code)}
+                                onClick={(event) =>
+                                  openEvidence(item.code, event.currentTarget)
+                                }
                               >
                                 Inspect evidence
                               </Button>
@@ -477,6 +449,7 @@ export function StudentPOProfile({
         item={openItem}
         publication={activePublication}
         onClose={() => setOpenCode(null)}
+        returnFocusRef={openerRef}
       />
 
       {renderActions?.(activePublication.id)}
