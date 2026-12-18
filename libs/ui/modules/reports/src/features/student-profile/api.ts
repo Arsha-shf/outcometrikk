@@ -69,11 +69,9 @@ function parseProgramOutcomes(value: unknown): ProgramOutcomeMetadata[] {
 }
 
 function asThreshold(value: unknown): number | null {
-  const text = asDecimalStringOrNull(value);
-  if (text === null || text === undefined) return null;
-  const parsed = Number(text);
-  return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100
-    ? parsed
+  const threshold = asNumber(value);
+  return threshold !== null && threshold >= 0 && threshold <= 100
+    ? threshold
     : null;
 }
 

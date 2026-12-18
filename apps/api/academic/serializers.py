@@ -731,9 +731,9 @@ class PublicationSerializer(AcademicSerializer):
     def get_rounding_policy(self, obj: Publication) -> str:
         return ROUNDING_POLICY
 
-    def get_attainment_threshold(self, obj: Publication) -> str | None:
+    def get_attainment_threshold(self, obj: Publication) -> float | None:
         value = getattr(settings, "OUTCOME_ATTAINMENT_THRESHOLD", None)
-        return None if value is None else str(value)
+        return None if value is None else float(value)
 
     def get_offering_label(self, obj: Publication) -> str | None:
         if obj.offering_id is None:

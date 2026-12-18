@@ -25,6 +25,7 @@ const VALID_PUB = {
   audience: 'student',
   published_at: '2026-11-15T10:00:00Z',
   stale: false,
+  attainment_threshold: 60.0,
   program_outcomes: [
     {
       code: 'PO1',
@@ -91,6 +92,7 @@ it('fetches paginated student publications with cache: no-store and filters facu
   expect(pubs).toHaveLength(1);
   expect(pubs[0].id).toBe(PUB_ID);
   expect(pubs[0].program_outcomes[0].code).toBe('PO1');
+  expect(pubs[0].attainment_threshold).toBe(60.0);
 
   const [path, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
   expect(path).toBe('/api/v1/publications/');

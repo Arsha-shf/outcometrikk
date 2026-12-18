@@ -55,7 +55,7 @@ async function mockStudent(page: Page) {
             audience: 'student',
             input_hash: HASH,
             rounding_policy: 'ROUND_HALF_UP',
-            attainment_threshold: '60.0',
+            attainment_threshold: 60.0,
             published_at: '2026-12-01T10:00:00Z',
             stale: false,
             program_outcomes: Array.from({ length: 11 }, (_, i) => ({

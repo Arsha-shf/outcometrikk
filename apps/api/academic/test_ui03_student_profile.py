@@ -527,7 +527,7 @@ def test_grade_correction_marks_publication_stale_without_rewriting_history(ui03
 
 
 def test_publication_exposes_manifest_hash_rounding_policy_and_threshold(ui03_world, settings):
-    settings.OUTCOME_ATTAINMENT_THRESHOLD = "60.0"
+    settings.OUTCOME_ATTAINMENT_THRESHOLD = Decimal("60.0")
     prog_run, _ = CalculationService().run_program(
         program=ui03_world["program"], actor=ui03_world["coord"]
     )
@@ -545,7 +545,8 @@ def test_publication_exposes_manifest_hash_rounding_policy_and_threshold(ui03_wo
 
     assert data["input_hash"] == prog_run.input_hash
     assert data["rounding_policy"] == "ROUND_HALF_UP"
-    assert data["attainment_threshold"] == "60.0"
+    assert data["attainment_threshold"] == 60.0
+    assert isinstance(data["attainment_threshold"], float)
 
 
 def test_student_grades_endpoint_returns_only_released_batches(ui03_world):
