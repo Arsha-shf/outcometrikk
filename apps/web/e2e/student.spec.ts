@@ -148,7 +148,7 @@ test('student reviews PO profile, evidence trace, and table view', async ({ page
 
   await page.getByRole('button', { name: 'Data table view' }).click();
   await expect(page.getByRole('table')).toContainText('— Not assessed');
-  await page.getByRole('button', { name: 'Inspect evidence for PO1' }).focus();
+  await page.getByRole('button', { name: 'Inspect evidence for PO1', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'PO1 evidence trace' })).toBeVisible();
   expect(errors).toEqual([]);
