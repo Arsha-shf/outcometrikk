@@ -275,15 +275,10 @@ def build_student_po_profile(scores, expected_outcomes=(), threshold=None) -> li
         coverage_display = "—"
         if score.status not in (OutcomeScore.Status.NOT_ASSESSED, OutcomeScore.Status.UNMAPPED):
             try:
-                coverage = max(
-                    0.0,
-                    min(
-                        100.0,
-                        float(Decimal(str(score.coverage)) * 100).quantize(
-                            Decimal("0.1"), rounding=ROUND_HALF_UP
-                        ),
-                    ),
+                coverage_value = (Decimal(str(score.coverage)) * 100).quantize(
+                    Decimal("0.1"), rounding=ROUND_HALF_UP
                 )
+                coverage = float(max(Decimal(0), min(Decimal(100), coverage_value)))
                 coverage_display = f"{coverage:g}%"
             except (InvalidOperation, ValueError, TypeError, OverflowError):
                 coverage = None

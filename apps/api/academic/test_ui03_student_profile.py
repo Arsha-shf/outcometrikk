@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from access.models import Role, RoleAssignment, Scope
@@ -19,6 +20,7 @@ from academic.models import (
     Department,
     Grade,
     Institution,
+    OutcomeScore,
     Program,
     ProgramCourse,
     ProgramMembership,
@@ -36,6 +38,30 @@ from academic.services import (
     PublicationService,
     SyllabusService,
 )
+from academic.services.student_profile import build_student_po_profile
+
+
+def test_student_profile_coverage_is_quantized_before_float_conversion():
+    score = SimpleNamespace(
+        level=OutcomeScore.Level.CUMULATIVE_PO,
+        status=OutcomeScore.Status.OK,
+        value=Decimal("85.000000"),
+        coverage=Decimal("0.8333"),
+        evidence={},
+        outcome_code="PO1",
+        learning_outcome_id=None,
+        numerator=Decimal("85.000000"),
+        denominator=Decimal("1.000000"),
+    )
+
+    items = build_student_po_profile(
+        [score],
+        expected_outcomes=[{"code": "PO1", "label": "Outcome 1", "description": "", "ordering": 1}],
+    )
+    item = items[0]
+
+    assert item["coverage_percent"] == 83.3
+    assert item["coverage_display"] == "83.3%"
 
 
 def _client(user=None) -> APIClient:
@@ -360,6 +386,16 @@ def test_student_profile_contract_all_11_pos_and_immutable_evidence_chain(ui03_w
     assert midterm_ev["normalized_score"] == "90"
     assert midterm_ev["weight"] == "60"
     assert midterm_ev["grade_version"] == 1
+
+    profile_resp = stu1_client.get(f"/api/v1/publications/{prog_pub.pk}/student-profile/")
+    assert profile_resp.status_code == 200
+    assert profile_resp["Cache-Control"] == "no-store"
+    profile_data = profile_resp.json()
+    assert profile_data["measured_count"] == 2
+    profile_by_code = {item["code"]: item for item in profile_data["items"]}
+    assert profile_by_code["PO1"]["coverage_percent"] == 100.0
+    assert profile_by_code["PO1"]["coverage_display"] == "100%"
+    assert profile_by_code["PO3"]["coverage_display"] == "—"
 
 
 def test_direct_object_and_url_manipulation_blocks_cross_student_and_draft_access(ui03_world):
