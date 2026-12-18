@@ -1,7 +1,6 @@
 from django.conf import settings
 from rest_framework import serializers
 
-ROUNDING_POLICY = "ROUND_HALF_UP"
 from . import policy
 from .models import (
     AcademicTerm,
@@ -32,6 +31,8 @@ from .models import (
     Syllabus,
     SyllabusAssessment,
 )
+
+ROUNDING_POLICY = "ROUND_HALF_UP"
 
 
 class AcademicSerializer(serializers.ModelSerializer):
@@ -703,7 +704,6 @@ class PublicationSerializer(AcademicSerializer):
             "series_version",
             "po_set_version",
             "audience",
-            "input_hash",
             "input_hash",
             "rounding_policy",
             "attainment_threshold",

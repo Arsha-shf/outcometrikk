@@ -24,7 +24,9 @@ export interface AssessmentRow {
   normalized: string | null;
 }
 
-const STATE_LABELS: Record<string, string> = {
+type GradeStateLabel = 'missing' | 'exempt' | 'withdrawn' | 'incomplete';
+
+const STATE_LABELS: Record<GradeStateLabel, string> = {
   missing: 'Missing',
   exempt: 'Exempt',
   withdrawn: 'Withdrawn',
@@ -104,7 +106,13 @@ function releasedRow(
     id,
     title,
     kind: 'state',
-    result: STATE_LABELS[grade.state] ?? grade.state,
+    result: isGradeStateLabel(grade.state)
+      ? STATE_LABELS[grade.state]
+      : grade.state,
     normalized: null,
   };
+}
+
+function isGradeStateLabel(state: string): state is GradeStateLabel {
+  return Object.prototype.hasOwnProperty.call(STATE_LABELS, state);
 }

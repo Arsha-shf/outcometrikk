@@ -17,7 +17,7 @@ export function StudentEvidenceDrawer({
   onClose,
   returnFocusRef,
 }: {
-  item: StudentPOProfileItem | null;
+  item: StudentPOProfileItem;
   publication: StudentPublication;
   onClose: () => void;
   /** Element to refocus on close (Radix only does this for its own trigger). */
@@ -25,7 +25,7 @@ export function StudentEvidenceDrawer({
 }) {
   return (
     <Dialog
-      open={item !== null}
+      open
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -42,18 +42,14 @@ export function StudentEvidenceDrawer({
           }
         }}
       >
-        {item && (
-          <>
-            <DialogHeader className="pr-8 text-left">
-              <DialogTitle>{`${item.code} evidence trace`}</DialogTitle>
-              <DialogDescription>
-                Immutable publication chain: courses → learning outcomes →
-                assessments.
-              </DialogDescription>
-            </DialogHeader>
-            <EvidenceDrillDown item={item} publication={publication} />
-          </>
-        )}
+        <DialogHeader className="pr-8 text-left">
+          <DialogTitle>{`${item.code} evidence trace`}</DialogTitle>
+          <DialogDescription>
+            Immutable publication chain: courses → learning outcomes →
+            assessments.
+          </DialogDescription>
+        </DialogHeader>
+        <EvidenceDrillDown item={item} publication={publication} />
       </DialogContent>
     </Dialog>
   );

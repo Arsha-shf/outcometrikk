@@ -146,7 +146,7 @@ test('student reviews PO profile, evidence trace, and table view', async ({ page
   await expect(drawer).toHaveCount(0);
   await expect(po1).toBeFocused();
 
-  await page.getByRole('button', { name: 'Data table view' }).click();
+  await page.getByRole('tab', { name: 'Data table view' }).click();
   await expect(page.getByRole('table')).toContainText('— Not assessed');
   await page.getByRole('button', { name: 'Inspect evidence for PO1', exact: true }).focus();
   await page.keyboard.press('Enter');
@@ -154,12 +154,18 @@ test('student reviews PO profile, evidence trace, and table view', async ({ page
   expect(errors).toEqual([]);
 });
 
-test('legacy snapshots path redirects and reports list manifest hashes', async ({ page }) => {
+test('student reports list manifest hashes and exports', async ({ page }) => {
   await mockStudent(page);
-  await page.goto('/student/snapshots');
-  await expect(page).toHaveURL(/\/student\/reports$/);
-  await expect(page.getByRole('heading', { name: 'Snapshots & reports' })).toBeVisible();
+  const response = await page.goto('/student/reports');
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Export CSV for/ })).toBeEnabled();
   await expect(page.getByRole('button', { name: /^Export PDF for/ })).toBeEnabled();
   await expect(page.getByText(HASH.slice(0, 12), { exact: false })).toBeVisible();
+});
+
+test('student snapshots legacy route is not available', async ({ page }) => {
+  await mockStudent(page);
+  const response = await page.goto('/student/snapshots');
+  expect(response?.status()).toBe(404);
 });

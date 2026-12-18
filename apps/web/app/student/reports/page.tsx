@@ -3,7 +3,7 @@ import { StudentDashboard } from '@outcometrik/academic';
 import { StudentSnapshotsPanel } from '@outcometrik/reports';
 
 export const metadata: Metadata = {
-  title: 'Snapshots & Reports | Outcometrik',
+  title: 'Reports | Outcometrik',
 };
 
 export default function StudentReportsPage() {
@@ -18,11 +18,10 @@ export default function StudentReportsPage() {
           id="student-reports-title"
           className="text-2xl font-semibold tracking-tight text-balance text-foreground"
         >
-          Snapshots &amp; reports
+          Reports
         </h1>
         <p className="text-sm text-pretty text-muted-foreground">
-          Browse immutable publication snapshots and download official CSV or
-          PDF reports.
+          View your published results and download CSV or PDF reports.
         </p>
       </header>
       <StudentDashboard>
