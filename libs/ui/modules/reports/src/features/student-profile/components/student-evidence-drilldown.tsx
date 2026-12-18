@@ -2,7 +2,6 @@
 
 import { memo } from 'react';
 import { Badge } from '@outcometrik/ui';
-import { roundHalfUpOneDecimal } from '../profile';
 import type {
   AssessmentEvidenceContribution,
   LoEvidenceContribution,
@@ -18,12 +17,6 @@ export function statusBadgeVariant(
   if (status === 'INCOMPLETE') return 'destructive';
   if (status === 'ALL_EXEMPT') return 'secondary';
   return 'outline';
-}
-
-/** Display-only rounding (ROUND_HALF_UP, 1 decimal). Use for headline scores. */
-export function formatNumericOrDash(raw: string | null | undefined): string {
-  if (raw === null || raw === undefined || raw.trim() === '') return '—';
-  return roundHalfUpOneDecimal(raw);
 }
 
 /** Frozen decimal exactly as published. Use for intermediate evidence values. */

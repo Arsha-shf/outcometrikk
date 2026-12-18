@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -32,10 +31,10 @@ import {
   createQueryState,
 } from '@outcometrik/ui';
 import {
-  useStudentPublicationScores,
+  useStudentPublicationProfile,
   useStudentPublications,
 } from '../hooks/use-student-profile';
-import { buildStudentPOProfile, studentProfileErrorMessage } from '../profile';
+import { studentProfileErrorMessage } from '../errors';
 import type { StudentPublication } from '../types';
 import { StudentEvidenceDrawer } from './student-evidence-drawer';
 import { StudentPoAttainmentChart } from './student-po-bar-chart';
@@ -49,6 +48,7 @@ const StudentProfileQuery = createQueryState({
 const StudentScoresQuery = createQueryState({
   formatError: studentProfileErrorMessage,
 });
+const EMPTY_PUBLICATIONS: StudentPublication[] = [];
 
 export interface StudentPOProfileProps {
   /** Optional slot receiving the active publication ID (e.g. for wiring ExportPanel). */
@@ -69,10 +69,7 @@ export function StudentPOProfile({
 }: StudentPOProfileProps) {
   const sectionHeadingId = useId();
   const publicationsQuery = useStudentPublications();
-  const publications = useMemo(
-    () => publicationsQuery.data ?? [],
-    [publicationsQuery.data],
-  );
+  const publications = publicationsQuery.data ?? EMPTY_PUBLICATIONS;
 
   const [selectedId, setSelectedId] = useState<string>('');
   const [view, setView] = useState<ProfileView>(initialView);
@@ -90,10 +87,8 @@ export function StudentPOProfile({
     setOpenCode(null);
   }, []);
 
-  const activePublication: StudentPublication | null = useMemo(() => {
-    if (publications.length === 0) return null;
-    return publications.find((pub) => pub.id === selectedId) ?? publications[0];
-  }, [publications, selectedId]);
+  const activePublication: StudentPublication | null =
+    publications.find((pub) => pub.id === selectedId) ?? publications[0] ?? null;
 
   const activePublicationId = activePublication?.id ?? null;
 
@@ -101,25 +96,12 @@ export function StudentPOProfile({
     onSelectedPublicationChange?.(activePublicationId);
   }, [activePublicationId, onSelectedPublicationChange]);
 
-  const scoresQuery = useStudentPublicationScores(activePublicationId);
+  const scoresQuery = useStudentPublicationProfile(activePublicationId);
 
-  const profileItems = useMemo(() => {
-    if (!activePublication || !scoresQuery.data) return [];
-    return buildStudentPOProfile(
-      scoresQuery.data,
-      activePublication.program_outcomes,
-    );
-  }, [activePublication, scoresQuery.data]);
+  const profileItems = scoresQuery.data?.items ?? [];
+  const measuredCount = scoresQuery.data?.measuredCount ?? null;
 
-  const measuredCount = useMemo(
-    () => profileItems.filter((item) => item.value !== null).length,
-    [profileItems],
-  );
-
-  const openItem = useMemo(
-    () => profileItems.find((item) => item.code === openCode) ?? null,
-    [profileItems, openCode],
-  );
+  const openItem = profileItems.find((item) => item.code === openCode) ?? null;
 
   return (
     <StudentProfileQuery
@@ -217,7 +199,7 @@ export function StudentPOProfile({
                   headingId={sectionHeadingId}
                   publication={activePublication}
                   publications={publications}
-                  measuredCount={scoresQuery.data ? measuredCount : null}
+                  measuredCount={measuredCount}
                   totalCount={profileItems.length}
                   onSelectPublication={selectPublication}
                 />
@@ -275,7 +257,7 @@ export function StudentPOProfile({
                           <TabsContent value="chart">
                             <StudentPoAttainmentChart
                               items={profileItems}
-                              measuredCount={measuredCount}
+                              measuredCount={measuredCount ?? 0}
                               threshold={activePublication.attainment_threshold}
                               onInspect={openEvidence}
                             />
@@ -285,7 +267,7 @@ export function StudentPOProfile({
                               items={profileItems}
                               seriesVersion={activePublication.series_version}
                               poSetVersion={activePublication.po_set_version}
-                              measuredCount={measuredCount}
+                              measuredCount={measuredCount ?? 0}
                               onInspect={openEvidence}
                             />
                           </TabsContent>

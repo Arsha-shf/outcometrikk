@@ -137,7 +137,14 @@ beforeEach(() => {
   mockState.scores = {
     isPending: false,
     isError: false,
-    data: SAMPLE_SCORES,
+    data: {
+      items: buildStudentPOProfile(
+        SAMPLE_SCORES,
+        SAMPLE_PUB.program_outcomes,
+        SAMPLE_PUB.attainment_threshold,
+      ),
+      measuredCount: 2,
+    },
     refetch: vi.fn(),
   };
 });

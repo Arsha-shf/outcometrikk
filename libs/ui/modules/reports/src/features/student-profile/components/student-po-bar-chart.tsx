@@ -5,12 +5,6 @@ import type { StudentPOProfileItem } from '../types';
 
 const SCALE_TICKS = [0, 25, 50, 75, 100] as const;
 
-function rowStatus(item: StudentPOProfileItem, threshold: number | null) {
-  if (item.value === null) return `— ${item.statusLabel}`;
-  if (threshold === null) return item.statusLabel;
-  return item.value >= threshold ? 'At/above target' : 'Below target';
-}
-
 export const StudentPoAttainmentChart = memo(function StudentPoAttainmentChart({
   items,
   measuredCount,
@@ -56,9 +50,9 @@ export const StudentPoAttainmentChart = memo(function StudentPoAttainmentChart({
           const width = measured
             ? Math.max(0, Math.min(100, item.value as number))
             : 0;
-          const belowTarget =
-            measured && threshold !== null && (item.value as number) < threshold;
-          const status = rowStatus(item, threshold);
+          const status = item.value === null
+            ? `— ${item.statusLabel}`
+            : item.targetStatus;
           return (
             <li key={item.code}>
               <button
@@ -75,7 +69,7 @@ export const StudentPoAttainmentChart = memo(function StudentPoAttainmentChart({
                   <span className="relative block h-5 w-full rounded bg-muted">
                     <span
                       className={`block h-full rounded-l transition-[width] duration-200 ease-out motion-reduce:transition-none ${
-                        belowTarget ? 'bg-destructive/70' : 'bg-primary'
+                        item.belowTarget ? 'bg-destructive/70' : 'bg-primary'
                       }`}
                       style={{ width: `${width}%` }}
                     />

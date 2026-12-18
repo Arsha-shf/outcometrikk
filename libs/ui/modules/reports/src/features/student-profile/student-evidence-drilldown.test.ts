@@ -24,6 +24,8 @@ const item: StudentPOProfileItem = {
   displayValue: '86.9',
   coveragePercent: 100,
   coverageDisplay: '100%',
+  belowTarget: false,
+  targetStatus: 'At/above target',
   numerator: '869',
   denominator: '10',
   formula: 'Σ (weight × source_score) / Σ (weight)',

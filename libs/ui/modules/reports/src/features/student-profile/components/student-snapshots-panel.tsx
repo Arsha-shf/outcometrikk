@@ -33,7 +33,7 @@ import {
   shortHash,
 } from '../format';
 import { useStudentPublications } from '../hooks/use-student-profile';
-import { studentProfileErrorMessage } from '../profile';
+import { studentProfileErrorMessage } from '../errors';
 import type { StudentPublication } from '../types';
 
 const StudentPublicationsQuery = createQueryState({
