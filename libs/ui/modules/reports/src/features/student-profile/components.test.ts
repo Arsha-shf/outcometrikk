@@ -198,7 +198,7 @@ it('renders the chart view with all 11 POs, freshness, manifest hash, and Not as
   // Explicit 0–100 axis, threshold marker, and accessible toggle
   expect(html).toContain('Program Outcome attainment chart (0 to 100 scale)');
   expect(html).toContain('Target marker at 60');
-  expect(html).toContain('aria-pressed="true"');
+  expect(html).toContain('aria-selected="true"');
   expect(html).toContain('Data table view');
 
   // All 11 PO codes; PO1 measured, PO2 a real 0.0, PO3..PO11 Not assessed (never 0)
