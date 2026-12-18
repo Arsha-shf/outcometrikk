@@ -180,7 +180,7 @@ def test_direct_grants_exact_action_scope_and_immediate_revocation(access_world)
     assert not allowed(user, "grades.edit", programs[1])
     revoke(actor=users["admin"], assignment=grant)
     assert not allowed(user, "grades.edit", programs[0])
-    assert list(AuditEvent.objects.values_list("action", flat=True)) == [
+    assert list(AuditEvent.objects.order_by("pk").values_list("action", flat=True)) == [
         "capability.granted",
         "capability.revoked",
     ]
