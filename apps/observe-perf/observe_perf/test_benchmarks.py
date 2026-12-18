@@ -9,10 +9,12 @@ Or save / compare baselines:
 
 from __future__ import annotations
 
+import uuid
 from decimal import Decimal
 
 import pytest
 from academic.services.grade_import import compute_csv_checksum, escape_csv_formula
+from access.ids import _uuid7_fallback, uuid7
 from calc.kernel import EntryState, ScoreEntry, exempt_entry, grade_entry, weighted_mean
 from outcometrik_perf import parse_explain_json, summarize
 
@@ -126,3 +128,38 @@ def test_bench_perf_summarize_and_explain_parse(benchmark):
     p95, seq_count = benchmark(run_helpers)
     assert p95 > 0
     assert seq_count == 1
+
+
+@pytest.mark.benchmark(group="uuid-pk-generation")
+def test_bench_uuid4_generation_10k(benchmark):
+    """Benchmark stdlib uuid.uuid4() generation for 10,000 primary keys."""
+
+    def run_uuid4():
+        return [uuid.uuid4() for _ in range(10_000)]
+
+    ids = benchmark(run_uuid4)
+    assert len(ids) == 10_000
+
+
+@pytest.mark.benchmark(group="uuid-pk-generation")
+def test_bench_uuid7_generation_10k(benchmark):
+    """Benchmark monotonic RFC 9562 access.ids.uuid7() generation for 10,000 primary keys."""
+
+    def run_uuid7():
+        return [uuid7() for _ in range(10_000)]
+
+    ids = benchmark(run_uuid7)
+    assert len(ids) == 10_000
+    assert ids[0] < ids[-1]
+
+
+@pytest.mark.benchmark(group="uuid-pk-generation")
+def test_bench_uuid7_fallback_generation_10k(benchmark):
+    """Benchmark Python 3.13 fallback _uuid7_fallback() generation for 10,000 primary keys."""
+
+    def run_uuid7_fallback():
+        return [_uuid7_fallback() for _ in range(10_000)]
+
+    ids = benchmark(run_uuid7_fallback)
+    assert len(ids) == 10_000
+    assert ids[0] < ids[-1]

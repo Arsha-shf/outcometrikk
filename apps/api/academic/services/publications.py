@@ -10,6 +10,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from wireup import injectable
 
+from config.telemetry import traced_span
+
 from .. import scoping
 from ..models import (
     AcademicTerm,
@@ -63,8 +65,12 @@ class PublicationService:
         if queryset is None:
             queryset = Publication.objects.all()
         effective_actor = actor if actor is not None else self.actor
-        return scoping.scope_publications(effective_actor, queryset).select_related(
-            "program", "offering", "offering__course", "term", "run", "published_by"
+        return (
+            scoping.scope_publications(effective_actor, queryset)
+            .select_related(
+                "program", "offering", "offering__course", "term", "run", "published_by"
+            )
+            .defer("run__manifest")
         )
 
     def is_stale(self, *, publication: Publication) -> bool:
@@ -90,6 +96,23 @@ class PublicationService:
             or current_po_set_version != publication.po_set_version
         )
 
+    def batch_is_stale(self, *, publications: list[Publication]) -> dict[Any, bool]:
+        """Batch-check staleness across many publications in O(1) queries."""
+        if not publications:
+            return {}
+        hashes = self.calculation_service.build_hashes_for_publications(publications=publications)
+        result: dict[Any, bool] = {}
+        for pub in publications:
+            computed = hashes.get(pub.pk)
+            if computed is None:
+                result[pub.pk] = True
+            else:
+                current_hash, current_po_set_version = computed
+                result[pub.pk] = (
+                    current_hash != pub.input_hash or current_po_set_version != pub.po_set_version
+                )
+        return result
+
     def list_scores(self, *, publication: Publication, actor: Any = None, **filters):
         """Return immutable OutcomeScore rows for a publication, strictly scoped for students."""
         effective_actor = actor if actor is not None else self.actor
@@ -104,7 +127,7 @@ class PublicationService:
             effective_filters.pop("student_id", None)
             effective_filters["student"] = effective_actor
 
-        return self.calculation_service.list_scores(run=publication.run, **effective_filters)
+        return self.calculation_service.list_scores(run_id=publication.run_id, **effective_filters)
 
     @transaction.atomic
     def publish(
@@ -119,6 +142,40 @@ class PublicationService:
         term: AcademicTerm | None = None,
     ) -> tuple[Publication, bool]:
         """Publish a completed CalculationRun. Returns (publication, replayed)."""
+        with traced_span(
+            "academic.publish",
+            {
+                "academic.run_id": str(run.pk),
+                "academic.audience": audience,
+                "academic.expected_series_version": expected_series_version,
+            },
+        ) as span:
+            publication, replayed = self._publish_impl(
+                actor=actor,
+                run=run,
+                expected_series_version=expected_series_version,
+                expected_input_hash=expected_input_hash,
+                audience=audience,
+                idempotency_key=idempotency_key,
+                term=term,
+            )
+            if span is not None:
+                span.set_attribute("academic.replayed", replayed)
+                span.set_attribute("academic.series_version", publication.series_version)
+                span.set_attribute("academic.publication_id", str(publication.pk))
+            return publication, replayed
+
+    def _publish_impl(
+        self,
+        *,
+        actor: Any,
+        run: CalculationRun,
+        expected_series_version: int,
+        expected_input_hash: str,
+        audience: str,
+        idempotency_key: str,
+        term: AcademicTerm | None = None,
+    ) -> tuple[Publication, bool]:
         effective_actor = actor if actor is not None else self.actor
         if effective_actor is None or not getattr(effective_actor, "is_authenticated", False):
             raise ValidationError("An authenticated actor is required to publish outcomes.")

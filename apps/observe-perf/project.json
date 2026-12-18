@@ -6,12 +6,12 @@
   "implicitDependencies": ["api", "generics-perf"],
   "targets": {
     "lint": {
-      "command": "uv run --project ../../apps/api ruff check . ../../libs/generics/perf && uv run --project ../../apps/api ruff format --check . ../../libs/generics/perf",
+      "command": "uv run --project ../../apps/api ruff check . ../../libs/generics/perf ../../performance/scripts/render_ci_summary.py ../../performance/scripts/test_render_ci_summary.py && uv run --project ../../apps/api ruff format --check . ../../libs/generics/perf ../../performance/scripts/render_ci_summary.py ../../performance/scripts/test_render_ci_summary.py",
       "options": { "cwd": "apps/observe-perf" },
       "dependsOn": ["^sync"]
     },
     "test": {
-      "command": "PYTHONPATH=.:../../apps/api uv run --project ../../apps/api pytest -c ../../apps/api/pyproject.toml --rootdir=../../apps/api -o addopts='' observe_perf/test_runner.py ../../libs/generics/perf/outcometrik_perf/test_perf.py",
+      "command": "PYTHONPATH=.:../../apps/api:../../performance/scripts uv run --project ../../apps/api pytest -c ../../apps/api/pyproject.toml --rootdir=../../apps/api -o addopts='' observe_perf/test_runner.py ../../libs/generics/perf/outcometrik_perf/test_perf.py ../../performance/scripts/test_render_ci_summary.py",
       "options": { "cwd": "apps/observe-perf" },
       "dependsOn": ["^sync"]
     },

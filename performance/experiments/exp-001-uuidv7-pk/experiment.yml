@@ -1,0 +1,109 @@
+id: exp-001-uuidv7-pk
+title: RFC 9562 UUIDv7 primary keys vs random UUIDv4 on PostgreSQL 16 bulk writes
+hypothesis: >-
+  Switching Outcometrik UUID primary keys from random uuid.uuid4 to monotonic
+  RFC 9562 UUIDv7 reduces PostgreSQL B-tree primary-key index size by at least
+  15% and lowers server-side INSERT execution time and WAL volume during bulk
+  writes without regressing end-to-end write latency.
+date: "2026-12-17"
+git_sha: "91f0113"
+
+machine:
+  os: Linux x86_64
+  cpu: "8-core AMD Ryzen 7 4700U"
+  ram_gb: 14
+  postgres_version: "16.15 (postgres:16-alpine)"
+  python_version: "3.14.3"
+  notes: "Isolated db-perf PostgreSQL 16 container (port 5433) with pg_stat_statements and track_io_timing=on"
+
+dataset_seed:
+  seed_version: "perf-cse321-v1"
+  profile: "observe_perf.seed --publish"
+  random_seed: 42
+  notes: "Seeded CSE321-scale academic dataset followed by controlled TRUNCATE + CHECKPOINT bulk-insert arms (150k AuditEvent rows and 60k OutcomeScore rows per arm)"
+
+independent_variables:
+  - name: uuid_pk_generator
+    control: "uuid.uuid4"
+    treatment: "access.ids.uuid7"
+
+control_baseline:
+  description: "Random UUIDv4 primary keys on access_auditevent (30x5,000 rows) and academic_outcomescore (30x2,000 rows)"
+  result_file: "performance/results/exp-001-uuidv7-pk.json"
+  git_sha: "91f0113"
+  sample_count: 30
+
+treatment:
+  description: "Monotonic RFC 9562 UUIDv7 primary keys on access_auditevent (30x5,000 rows) and academic_outcomescore (30x2,000 rows)"
+  result_file: "performance/results/exp-001-uuidv7-pk.json"
+  git_sha: "91f0113"
+  sample_count: 30
+
+metrics:
+  - name: audit_event_pkey_index_size
+    unit: MiB
+    direction: lower_is_better
+    target: 4.66
+    control_value: 5.4844
+    treatment_value: 4.5312
+  - name: outcome_score_pkey_index_size
+    unit: MiB
+    direction: lower_is_better
+    target: 1.98
+    control_value: 2.3281
+    treatment_value: 1.8125
+  - name: audit_event_pg_stat_insert_mean_ms
+    unit: ms
+    direction: lower_is_better
+    target: 31.0
+    control_value: 34.6016
+    treatment_value: 29.3160
+  - name: audit_event_bulk_insert_mean_ms
+    unit: ms
+    direction: lower_is_better
+    target: 295.0
+    control_value: 291.22
+    treatment_value: 290.91
+  - name: audit_event_wal_volume
+    unit: MiB
+    direction: lower_is_better
+    target: 69.0
+    control_value: 69.3478
+    treatment_value: 68.4989
+  - name: uuid_generation_10k_mean_ms
+    unit: ms
+    direction: lower_is_better
+    target: 40.0
+    control_value: 12.8516
+    treatment_value: 31.7344
+
+statistical_test:
+  methods:
+    - welch_t
+    - mann_whitney_u
+    - bootstrap_ci
+  alpha: 0.05
+  bootstrap_resamples: 5000
+  effect_size_metric: cliffs_delta
+  p_value: 0.91896
+  effect_size: -0.0911
+  ci_95:
+    - -6.2251
+    - 5.7419
+
+decision:
+  outcome: adopt
+  rationale: >-
+    Adopt RFC 9562 UUIDv7 primary keys. Primary-key B-tree index size dropped
+    by 17.38% on access_auditevent_pkey (5.4844 -> 4.5312 MiB for 150k rows)
+    and 22.15% on academic_outcomescore_pkey (2.3281 -> 1.8125 MiB for 60k
+    rows), PostgreSQL server-side INSERT mean execution time in
+    pg_stat_statements dropped by 15.28% (34.60 -> 29.32 ms/batch), and WAL
+    volume decreased (-1.22% / -0.81%). End-to-end Django bulk_create wall time
+    was statistically indistinguishable at this in-RAM scale (Welch p=0.919,
+    Mann-Whitney p=0.549, Cliff's delta=-0.0911, 95% CI [-6.23, +5.74] ms)
+    because ~88% of batch wall time is Python ORM/psycopg serialization, while
+    UUIDv7 generation overhead is negligible (+1.88 us/ID). Because the change
+    is wire-compatible with existing UUIDv4 rows and uses zero-DDL migrations,
+    the storage and PostgreSQL write-path gains clearly justify adoption.
+  follow_up_issue: "#15"

@@ -1,0 +1,68 @@
+id: exp-000-template
+title: Template performance experiment (copy and customize)
+hypothesis: >-
+  Replacing per-row ORM updates with bulk_update in the scoring persistence path
+  reduces p95 scoring latency by at least 25% without increasing peak RSS memory.
+date: "2026-01-01"
+git_sha: "0000000"
+
+machine:
+  os: Linux x86_64
+  cpu: 8-core x86_64
+  ram_gb: 16
+  postgres_version: "16-alpine"
+  python_version: "3.13"
+  notes: "Docker Compose load stack (4 Gunicorn workers, 2 threads, isolated db-perf)"
+
+dataset_seed:
+  seed_version: "cse321-v1"
+  profile: "observe_perf.seed --publish"
+  random_seed: 42
+  notes: "Deterministic CSE321-scale academic dataset"
+
+independent_variables:
+  - name: persistence_strategy
+    control: individual_save
+    treatment: bulk_create_batch_500
+
+control_baseline:
+  description: "Current main branch without optimization"
+  result_file: "performance/results/control-run.json"
+  git_sha: "0000000"
+  sample_count: 30
+
+treatment:
+  description: "Candidate branch with batched persistence"
+  result_file: "performance/results/treatment-run.json"
+  git_sha: "0000000"
+  sample_count: 30
+
+metrics:
+  - name: scoring_p95_ms
+    unit: ms
+    direction: lower_is_better
+    target: 250.0
+    control_value: null
+    treatment_value: null
+  - name: db_query_count
+    unit: queries
+    direction: lower_is_better
+    target: 25
+    control_value: null
+    treatment_value: null
+
+statistical_test:
+  methods:
+    - welch_t
+    - mann_whitney_u
+    - bootstrap_ci
+  alpha: 0.05
+  bootstrap_resamples: 5000
+  effect_size_metric: cliffs_delta
+  p_value: null
+  effect_size: null
+  ci_95: null
+
+decision:
+  outcome: pending
+  rationale: "Template experiment record; replace with measured findings after running compare_runs.ipynb."

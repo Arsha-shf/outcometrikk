@@ -1,0 +1,655 @@
+#!/usr/bin/env python3
+"""Aggregate Python, DB query-plan, and k6 smoke results into a CI Markdown summary.
+
+Reads JSON outputs from ``performance/results/``, evaluates threshold and regression
+status across all three suites, and renders a compact GitHub-flavored Markdown report
+with an idempotent HTML marker for PR comment updates and ``$GITHUB_STEP_SUMMARY``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+DEFAULT_MARKER = "<!-- outcometrik-perf-summary -->"
+DEFAULT_MAX_REGRESSION_PCT = 20.0
+
+
+@dataclass(frozen=True)
+class SuiteSummary:
+    """High-level status of one performance suite."""
+
+    name: str
+    status: str  # "PASS" | "FAIL" | "WARN" | "SKIPPED" | "MISSING"
+    details: str
+
+
+@dataclass(frozen=True)
+class AggregatedReport:
+    """Rendered CI summary along with structured pass/fail metadata."""
+
+    overall_status: str  # "PASS" | "FAIL" | "WARN" | "PARTIAL"
+    has_failures: bool
+    has_baseline: bool
+    suites: list[SuiteSummary] = field(default_factory=list)
+    markdown: str = ""
+
+
+def _load_json(path: Path | None) -> dict[str, Any] | None:
+    if path is None or not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _badge(status: str) -> str:
+    return {
+        "PASS": "✅ PASS",
+        "OK": "✅ OK",
+        "FAIL": "❌ FAIL",
+        "REGRESSION": "❌ REGRESSION",
+        "MISS": "⚠️ MISS",
+        "WARN": "⚠️ WARN",
+        "ERROR": "❌ ERROR",
+        "PARTIAL": "⚠️ PARTIAL",
+        "SKIPPED": "⏭️ SKIPPED",
+        "MISSING": "➖ MISSING",
+        "NO_BASELINE": "ℹ️ NO BASELINE",
+        "NO_TARGET": "➖ NO TARGET",
+    }.get(status, status)
+
+
+def _fmt_ms(value: float | None) -> str:
+    if value is None:
+        return "-"
+    val = float(value)
+    if val < 1.0:
+        return f"{val:.3f}"
+    if val < 10.0:
+        return f"{val:.2f}"
+    return f"{val:.1f}"
+
+
+def _fmt_delta(delta_pct: float | None) -> str:
+    if delta_pct is None:
+        return "-"
+    return f"{delta_pct:+.1f}%"
+
+
+def _fmt_pct(rate: float | None) -> str:
+    if rate is None:
+        return "-"
+    return f"{rate * 100.0:.2f}%"
+
+
+def _evaluate_python_suite(
+    current: dict[str, Any] | None,
+    baseline: dict[str, Any] | None,
+    *,
+    max_regression_pct: float,
+    job_status: str | None = None,
+) -> tuple[SuiteSummary, list[str], bool]:
+    """Build Markdown lines and summary for pytest-benchmark JSON."""
+    if current is None:
+        if job_status == "skipped":
+            return (
+                SuiteSummary("Python Micro-Benchmarks", "SKIPPED", "Job skipped"),
+                ["_Python micro-benchmarks were skipped._"],
+                False,
+            )
+        if job_status == "failure":
+            return (
+                SuiteSummary("Python Micro-Benchmarks", "FAIL", "Job failed before writing JSON"),
+                ["_Python micro-benchmarks job failed before producing JSON output._"],
+                False,
+            )
+        return (
+            SuiteSummary("Python Micro-Benchmarks", "MISSING", "No benchmark JSON found"),
+            ["_No Python micro-benchmark results found._"],
+            False,
+        )
+
+    benchmarks = current.get("benchmarks") or []
+    if not isinstance(benchmarks, list) or not benchmarks:
+        return (
+            SuiteSummary("Python Micro-Benchmarks", "WARN", "0 benchmarks recorded"),
+            ["_Benchmark JSON contained no benchmark entries._"],
+            False,
+        )
+
+    baseline_by_name: dict[str, float] = {}
+    if baseline and isinstance(baseline.get("benchmarks"), list):
+        for entry in baseline["benchmarks"]:
+            name = str(entry.get("name") or entry.get("fullname") or "")
+            mean_s = (entry.get("stats") or {}).get("mean")
+            if name and isinstance(mean_s, (int, float)) and mean_s > 0:
+                baseline_by_name[name] = float(mean_s) * 1000.0
+
+    has_baseline = bool(baseline_by_name)
+    regressions = 0
+    lines: list[str] = [
+        "| Benchmark | Mean (ms) | Median (ms) | Baseline Mean (ms) | Delta | Status |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+
+    for entry in benchmarks:
+        name = str(entry.get("name") or entry.get("fullname") or "unknown")
+        stats = entry.get("stats") or {}
+        mean_ms = (
+            float(stats["mean"]) * 1000.0 if isinstance(stats.get("mean"), (int, float)) else None
+        )
+        median_ms = (
+            float(stats["median"]) * 1000.0
+            if isinstance(stats.get("median"), (int, float))
+            else None
+        )
+        base_ms = baseline_by_name.get(name)
+        delta_pct: float | None = None
+        row_status = "NO_BASELINE"
+
+        if base_ms is not None and mean_ms is not None and base_ms > 0:
+            delta_pct = round(((mean_ms - base_ms) / base_ms) * 100.0, 1)
+            if delta_pct > max_regression_pct:
+                row_status = "REGRESSION"
+                regressions += 1
+            else:
+                row_status = "OK"
+
+        lines.append(
+            f"| `{name}` | {_fmt_ms(mean_ms)} | {_fmt_ms(median_ms)} | "
+            f"{_fmt_ms(base_ms)} | {_fmt_delta(delta_pct)} | {_badge(row_status)} |"
+        )
+
+    if regressions > 0 or job_status == "failure":
+        detail = (
+            f"{regressions}/{len(benchmarks)} regressed (>{max_regression_pct:g}%)"
+            if regressions > 0
+            else f"{len(benchmarks)} benchmarks (job failed)"
+        )
+        suite = SuiteSummary("Python Micro-Benchmarks", "FAIL", detail)
+    elif not has_baseline:
+        suite = SuiteSummary(
+            "Python Micro-Benchmarks",
+            "PASS",
+            f"{len(benchmarks)} benchmarks recorded (no baseline)",
+        )
+    else:
+        suite = SuiteSummary(
+            "Python Micro-Benchmarks",
+            "PASS",
+            f"{len(benchmarks)} benchmarks within {max_regression_pct:g}% of baseline",
+        )
+
+    return suite, lines, has_baseline
+
+
+def _evaluate_db_suite(
+    db_data: dict[str, Any] | None,
+    targets: dict[str, dict[str, Any]],
+    *,
+    fail_on_target_miss: bool,
+    job_status: str | None = None,
+) -> tuple[SuiteSummary, list[str], bool]:
+    """Build Markdown lines and summary for DB query-plan & budget JSON."""
+    if db_data is None:
+        if job_status == "skipped":
+            return (
+                SuiteSummary("DB Query Plans & Budgets", "SKIPPED", "Job skipped"),
+                ["_DB query-plan benchmarks were skipped._"],
+                False,
+            )
+        if job_status == "failure":
+            return (
+                SuiteSummary("DB Query Plans & Budgets", "FAIL", "Job failed before writing JSON"),
+                ["_DB query-plan benchmark job failed before producing JSON output._"],
+                False,
+            )
+        return (
+            SuiteSummary("DB Query Plans & Budgets", "MISSING", "No DB benchmark JSON found"),
+            ["_No DB query-plan results found._"],
+            False,
+        )
+
+    latency_rows = db_data.get("latency") or []
+    verdicts_raw = db_data.get("verdicts") or []
+    verdicts_by_name = {
+        str(v["name"]): v for v in verdicts_raw if isinstance(v, dict) and "name" in v
+    }
+
+    comparison = db_data.get("comparison") if isinstance(db_data.get("comparison"), dict) else None
+    comp_entries = (comparison or {}).get("comparisons") or []
+    comp_by_name = {str(c["name"]): c for c in comp_entries if isinstance(c, dict) and "name" in c}
+    has_baseline = bool(comp_by_name)
+
+    if not latency_rows:
+        return (
+            SuiteSummary("DB Query Plans & Budgets", "WARN", "0 workloads recorded"),
+            ["_DB benchmark JSON contained no latency entries._"],
+            has_baseline,
+        )
+
+    regressions = 0
+    misses = 0
+    errors = 0
+
+    lines: list[str] = [
+        "| Workload | p50 (ms) | p95 (ms) | Target p95 | Delta vs Baseline | Queries | Status |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
+
+    for idx, row in enumerate(latency_rows):
+        name = str(row.get("name", "unknown"))
+        conc = int(row.get("concurrency", 1) or 1)
+        display_name = f"{name} (c={conc})" if conc > 1 else name
+        budget = targets.get(name) or {}
+        v = (
+            verdicts_raw[idx]
+            if len(verdicts_raw) == len(latency_rows) and isinstance(verdicts_raw[idx], dict)
+            else verdicts_by_name.get(name)
+        )
+        c = comp_by_name.get(name) if conc <= 1 else None
+
+        if "error" in row:
+            errors += 1
+            lines.append(
+                f"| `{display_name}` | - | - | {_fmt_ms(budget.get('p95_ms'))} | - | - | {_badge('ERROR')} |"
+            )
+            continue
+
+        p50 = row.get("p50")
+        p95 = row.get("p95")
+        queries = row.get("queries")
+        target_p95 = (v or {}).get("target_p95_ms", budget.get("p95_ms"))
+        max_queries = (v or {}).get("max_queries", budget.get("max_queries"))
+
+        if queries is not None and max_queries is not None:
+            queries_str = f"{queries} / {max_queries}"
+        elif queries is not None:
+            queries_str = str(queries)
+        else:
+            queries_str = "-"
+
+        delta_pct = c.get("delta_pct") if c else None
+        regressed = bool(c.get("regressed")) if c else False
+
+        verdict_status = (v or {}).get("status")
+        if verdict_status is None:
+            p95_exceeded = (
+                target_p95 is not None and p95 is not None and float(p95) > float(target_p95)
+            )
+            queries_exceeded = (
+                max_queries is not None and queries is not None and int(queries) > int(max_queries)
+            )
+            if p95_exceeded or queries_exceeded:
+                verdict_status = "MISS"
+            elif target_p95 is not None or max_queries is not None:
+                verdict_status = "PASS"
+            else:
+                verdict_status = "NO_TARGET"
+
+        if regressed:
+            regressions += 1
+            row_status = "REGRESSION"
+        elif verdict_status == "ERROR":
+            errors += 1
+            row_status = "ERROR"
+        elif verdict_status == "MISS":
+            misses += 1
+            row_status = "MISS"
+        else:
+            row_status = verdict_status
+
+        lines.append(
+            f"| `{display_name}` | {_fmt_ms(p50)} | {_fmt_ms(p95)} | {_fmt_ms(target_p95)} | "
+            f"{_fmt_delta(delta_pct)} | {queries_str} | {_badge(row_status)} |"
+        )
+
+    if (
+        errors > 0
+        or regressions > 0
+        or (fail_on_target_miss and misses > 0)
+        or job_status == "failure"
+    ):
+        parts = []
+        if regressions:
+            parts.append(f"{regressions} regressed")
+        if errors:
+            parts.append(f"{errors} errors")
+        if misses:
+            parts.append(f"{misses} target miss(es)")
+        if not parts:
+            parts.append("job failed")
+        suite = SuiteSummary("DB Query Plans & Budgets", "FAIL", ", ".join(parts))
+    elif misses > 0:
+        suite = SuiteSummary(
+            "DB Query Plans & Budgets",
+            "WARN",
+            f"{misses}/{len(latency_rows)} target miss(es) (advisory)",
+        )
+    else:
+        baseline_note = "compared to main" if has_baseline else "no baseline"
+        suite = SuiteSummary(
+            "DB Query Plans & Budgets",
+            "PASS",
+            f"{len(latency_rows)} workloads within budget ({baseline_note})",
+        )
+
+    return suite, lines, has_baseline
+
+
+def _evaluate_k6_suite(
+    k6_data: dict[str, Any] | None,
+    targets: dict[str, dict[str, Any]],
+    *,
+    fail_on_target_miss: bool = False,
+    job_status: str | None = None,
+) -> tuple[SuiteSummary, list[str]]:
+    """Build Markdown lines and summary for k6 handleSummary JSON."""
+    if k6_data is None:
+        if job_status == "skipped":
+            return (
+                SuiteSummary("k6 Smoke Load Test", "SKIPPED", "Disabled or skipped"),
+                ["_k6 smoke load test was skipped._"],
+            )
+        if job_status == "failure":
+            return (
+                SuiteSummary(
+                    "k6 Smoke Load Test",
+                    "FAIL",
+                    "Job failed before writing summary JSON",
+                ),
+                ["_k6 smoke load test failed before producing summary JSON._"],
+            )
+        return (
+            SuiteSummary("k6 Smoke Load Test", "MISSING", "No k6 summary JSON found"),
+            ["_No k6 smoke summary results found._"],
+        )
+
+    metrics = k6_data.get("metrics") or {}
+    if not isinstance(metrics, dict) or not metrics:
+        return (
+            SuiteSummary("k6 Smoke Load Test", "WARN", "No metrics in k6 JSON"),
+            ["_k6 summary JSON contained no metrics._"],
+        )
+
+    http_failed = (metrics.get("http_req_failed") or {}).get("values") or {}
+    checks = (metrics.get("checks") or {}).get("values") or {}
+    dropped = (metrics.get("dropped_iterations") or {}).get("values") or {}
+    http_dur = (metrics.get("http_req_duration") or {}).get("values") or {}
+    iterations = (metrics.get("iterations") or {}).get("values") or {}
+
+    error_rate = http_failed.get("rate")
+    check_rate = checks.get("rate")
+    dropped_count = int(dropped.get("count", 0) or 0)
+    iter_count = int(iterations.get("count", 0) or 0)
+
+    lines: list[str] = [
+        (
+            f"- **Iterations**: `{iter_count}` | **Dropped Iterations**: `{dropped_count}` | "
+            f"**HTTP Error Rate**: `{_fmt_pct(error_rate)}` | "
+            f"**Checks Pass Rate**: `{_fmt_pct(check_rate)}`"
+        ),
+        (
+            f"- **HTTP Duration**: p50 `{_fmt_ms(http_dur.get('med'))} ms`, "
+            f"p95 `{_fmt_ms(http_dur.get('p(95)'))} ms`, max `{_fmt_ms(http_dur.get('max'))} ms`"
+        ),
+        "",
+        "| Metric | p50 / Rate | p95 | Threshold | Status |",
+        "|---|---:|---:|---|---|",
+    ]
+
+    total_thresholds = 0
+    failed_thresholds = 0
+    advisory_misses = 0
+
+    for metric_name in sorted(metrics.keys()):
+        metric = metrics[metric_name]
+        if not isinstance(metric, dict):
+            continue
+        thresholds = metric.get("thresholds")
+        values = metric.get("values") or {}
+        metric_type = metric.get("type", "")
+        if metric_type == "rate":
+            col1 = _fmt_pct(values.get("rate"))
+            col2 = "-"
+        elif metric_type == "counter":
+            col1 = str(values.get("count", "-"))
+            col2 = "-"
+        else:
+            col1 = (
+                f"{_fmt_ms(values.get('med'))} ms"
+                if "med" in values
+                else _fmt_ms(values.get("avg"))
+            )
+            col2 = f"{_fmt_ms(values.get('p(95)'))} ms" if "p(95)" in values else "-"
+
+        if isinstance(thresholds, dict) and thresholds:
+            for expr, result in thresholds.items():
+                total_thresholds += 1
+                ok = bool(result.get("ok")) if isinstance(result, dict) else bool(result)
+                if not ok:
+                    failed_thresholds += 1
+                lines.append(
+                    f"| `{metric_name}` | {col1} | {col2} | `{expr}` | {_badge('PASS' if ok else 'FAIL')} |"
+                )
+        elif metric_name.startswith("sdk_") and metric_name.endswith("_ms"):
+            target_key = metric_name.removeprefix("sdk_").removesuffix("_ms")
+            target_p95 = (targets.get(target_key) or {}).get("p95_ms")
+            p95_val = values.get("p(95)")
+            if target_p95 is not None and p95_val is not None:
+                expr = f"p(95)<{target_p95:g} (advisory)"
+                within = float(p95_val) <= float(target_p95)
+                if not within:
+                    advisory_misses += 1
+                    row_status = "FAIL" if fail_on_target_miss else "MISS"
+                else:
+                    row_status = "PASS"
+                lines.append(
+                    f"| `{metric_name}` | {col1} | {col2} | `{expr}` | {_badge(row_status)} |"
+                )
+
+    if total_thresholds == 0 and advisory_misses == 0:
+        lines.append("| _No thresholds configured_ | - | - | - | ➖ |")
+
+    if (
+        failed_thresholds > 0
+        or dropped_count > 0
+        or (fail_on_target_miss and advisory_misses > 0)
+        or job_status == "failure"
+    ):
+        reasons = []
+        if failed_thresholds > 0:
+            reasons.append(f"{failed_thresholds}/{total_thresholds} thresholds failed")
+        if fail_on_target_miss and advisory_misses > 0:
+            reasons.append(f"{advisory_misses} latency target miss(es)")
+        if dropped_count > 0:
+            reasons.append(f"{dropped_count} dropped iterations")
+        if not reasons:
+            reasons.append("job failed")
+        suite = SuiteSummary("k6 Smoke Load Test", "FAIL", ", ".join(reasons))
+    elif advisory_misses > 0:
+        suite = SuiteSummary(
+            "k6 Smoke Load Test",
+            "WARN",
+            f"{total_thresholds}/{total_thresholds} thresholds passed, {advisory_misses} latency target miss(es) (advisory)",
+        )
+    else:
+        suite = SuiteSummary(
+            "k6 Smoke Load Test",
+            "PASS",
+            f"{total_thresholds}/{total_thresholds} thresholds passed, {_fmt_pct(error_rate)} errors",
+        )
+
+    return suite, lines
+
+
+def aggregate_performance_summary(
+    *,
+    python_json: Path | None = None,
+    python_baseline_json: Path | None = None,
+    db_json: Path | None = None,
+    k6_json: Path | None = None,
+    targets_file: Path | None = None,
+    max_regression_pct: float = DEFAULT_MAX_REGRESSION_PCT,
+    fail_on_target_miss: bool = False,
+    commit_sha: str = "",
+    trigger: str = "",
+    marker: str = DEFAULT_MARKER,
+    python_status: str | None = None,
+    db_status: str | None = None,
+    k6_status: str | None = None,
+) -> AggregatedReport:
+    """Load available JSON outputs and render a unified Markdown report."""
+    targets = _load_json(targets_file) or {}
+    targets_clean = {k: v for k, v in targets.items() if isinstance(v, dict)}
+
+    py_data = _load_json(python_json)
+    py_base = _load_json(python_baseline_json)
+    db_data = _load_json(db_json)
+    k6_data = _load_json(k6_json)
+
+    py_suite, py_lines, py_has_baseline = _evaluate_python_suite(
+        py_data,
+        py_base,
+        max_regression_pct=max_regression_pct,
+        job_status=python_status,
+    )
+    db_suite, db_lines, db_has_baseline = _evaluate_db_suite(
+        db_data,
+        targets_clean,
+        fail_on_target_miss=fail_on_target_miss,
+        job_status=db_status,
+    )
+    k6_suite, k6_lines = _evaluate_k6_suite(
+        k6_data,
+        targets_clean,
+        fail_on_target_miss=fail_on_target_miss,
+        job_status=k6_status,
+    )
+
+    suites = [py_suite, db_suite, k6_suite]
+    has_baseline = py_has_baseline or db_has_baseline
+    has_failures = any(s.status == "FAIL" for s in suites)
+    has_warnings = any(s.status == "WARN" for s in suites)
+    has_missing = any(s.status in {"MISSING", "SKIPPED"} for s in suites)
+
+    if has_failures:
+        overall_status = "FAIL"
+    elif has_warnings:
+        overall_status = "WARN"
+    elif has_missing:
+        overall_status = "PARTIAL"
+    else:
+        overall_status = "PASS"
+
+    short_sha = commit_sha[:7] if commit_sha else "local"
+    baseline_label = "compared against `main`" if has_baseline else "no `main` baseline available"
+
+    out: list[str] = [
+        marker,
+        f"## Performance CI Summary — {_badge(overall_status)}",
+        "",
+        f"- **Commit**: `{short_sha}` | **Trigger**: `{trigger or 'local'}` | **Baseline**: {baseline_label}",
+        "",
+        "| Suite | Status | Details |",
+        "|---|---|---|",
+    ]
+    for suite in suites:
+        out.append(f"| {suite.name} | {_badge(suite.status)} | {suite.details} |")
+
+    out.extend(["", "### 1. Python Micro-Benchmarks", "", *py_lines])
+    out.extend(["", "### 2. DB Query Plans & Budgets", "", *db_lines])
+    out.extend(["", "### 3. k6 Smoke Load Test", "", *k6_lines])
+    out.append("")
+
+    return AggregatedReport(
+        overall_status=overall_status,
+        has_failures=has_failures,
+        has_baseline=has_baseline,
+        suites=suites,
+        markdown="\n".join(out),
+    )
+
+
+def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Render a unified CI Markdown summary from performance JSON artifacts."
+    )
+    parser.add_argument("--python-json", type=Path, default=None)
+    parser.add_argument("--python-baseline-json", type=Path, default=None)
+    parser.add_argument("--db-json", type=Path, default=None)
+    parser.add_argument("--k6-json", type=Path, default=None)
+    parser.add_argument(
+        "--targets-file",
+        type=Path,
+        default=Path("performance/thresholds/targets.json"),
+    )
+    parser.add_argument("--max-regression-pct", type=float, default=DEFAULT_MAX_REGRESSION_PCT)
+    parser.add_argument("--fail-on-target-miss", action="store_true")
+    parser.add_argument("--commit-sha", default=os.environ.get("GITHUB_SHA", ""))
+    parser.add_argument("--trigger", default=os.environ.get("GITHUB_EVENT_NAME", ""))
+    parser.add_argument("--marker", default=DEFAULT_MARKER)
+    parser.add_argument("--python-status", default=None)
+    parser.add_argument("--db-status", default=None)
+    parser.add_argument("--k6-status", default=None)
+    parser.add_argument("--output-markdown", type=Path, default=None)
+    parser.add_argument(
+        "--github-step-summary",
+        type=Path,
+        default=Path(os.environ["GITHUB_STEP_SUMMARY"])
+        if os.environ.get("GITHUB_STEP_SUMMARY")
+        else None,
+    )
+    parser.add_argument(
+        "--fail-on-error",
+        action="store_true",
+        help="Exit non-zero if any suite failed.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parse_args(argv)
+    report = aggregate_performance_summary(
+        python_json=args.python_json,
+        python_baseline_json=args.python_baseline_json,
+        db_json=args.db_json,
+        k6_json=args.k6_json,
+        targets_file=args.targets_file,
+        max_regression_pct=args.max_regression_pct,
+        fail_on_target_miss=args.fail_on_target_miss,
+        commit_sha=args.commit_sha,
+        trigger=args.trigger,
+        marker=args.marker,
+        python_status=args.python_status,
+        db_status=args.db_status,
+        k6_status=args.k6_status,
+    )
+
+    if args.output_markdown is not None:
+        args.output_markdown.parent.mkdir(parents=True, exist_ok=True)
+        args.output_markdown.write_text(report.markdown, encoding="utf-8")
+
+    if args.github_step_summary is not None:
+        args.github_step_summary.parent.mkdir(parents=True, exist_ok=True)
+        with args.github_step_summary.open("a", encoding="utf-8") as fh:
+            fh.write(report.markdown)
+            if not report.markdown.endswith("\n"):
+                fh.write("\n")
+
+    sys.stdout.write(report.markdown)
+    if args.fail_on_error and report.has_failures:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

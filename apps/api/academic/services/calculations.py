@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
 from typing import Any
@@ -35,20 +37,30 @@ from calc.kernel import (
 )
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import F
 from django.utils import timezone
 from wireup import injectable
+
+from config.telemetry import traced_span
 
 from .. import policy, scoping
 from ..models import (
     Assessment,
+    AssessmentLOMapping,
     CalculationRun,
     CourseOffering,
+    CoursePOContribution,
+    Enrollment,
     Grade,
     GradeHistory,
+    LearningOutcome,
+    LOPOMapping,
     OutcomeScore,
     Program,
+    ProgramOutcome,
     ProgramOutcomeSet,
     Syllabus,
+    SyllabusAssessment,
 )
 
 ENGINE_VERSION = KERNEL_VERSION
@@ -57,6 +69,29 @@ CALC_POLICY_VERSION = "calc-policy-v1"
 _ZERO = Decimal(0)
 _SCORE_QUANTUM = Decimal("0.000001")
 _COVERAGE_QUANTUM = Decimal("0.0001")
+
+# Input revisions are bumped transactionally by RevisionTracker for supported
+# grade, roster, syllabus, and offering writes. The cache is only a process-local
+# optimization; revision values remain the source of truth across workers.
+_PUBLICATION_HASH_CACHE_MAX = 512
+_PUBLICATION_HASH_CACHE: OrderedDict[tuple[Any, ...], tuple[str, int] | None] = OrderedDict()
+_PUBLICATION_HASH_CACHE_LOCK = threading.Lock()
+
+
+def _publication_hash_cache_get(key):
+    with _PUBLICATION_HASH_CACHE_LOCK:
+        if key not in _PUBLICATION_HASH_CACHE:
+            return False, None
+        _PUBLICATION_HASH_CACHE.move_to_end(key)
+        return True, _PUBLICATION_HASH_CACHE[key]
+
+
+def _publication_hash_cache_set(key, value):
+    with _PUBLICATION_HASH_CACHE_LOCK:
+        _PUBLICATION_HASH_CACHE[key] = value
+        _PUBLICATION_HASH_CACHE.move_to_end(key)
+        while len(_PUBLICATION_HASH_CACHE) > _PUBLICATION_HASH_CACHE_MAX:
+            _PUBLICATION_HASH_CACHE.popitem(last=False)
 
 
 def _quantize_score(value: Decimal | None) -> Decimal | None:
@@ -81,32 +116,44 @@ def _numerator_denominator(result: ScoreResult) -> tuple[Decimal | None, Decimal
     return _quantize_score(numerator), _quantize_score(result.total_weight)
 
 
+def _match_gradebook_assessments_rows(
+    syllabus_assessments: list[tuple[Any, str]],
+    approved_assessments: list[tuple[Any, str]],
+) -> dict[str, str | None]:
+    """Deterministically link SyllabusAssessment (id, code) rows to approved Assessment (id, title) rows."""
+    by_exact: dict[str, list[str]] = {}
+    normalized_approved: list[tuple[str, str]] = []
+    for asmt_id, title in approved_assessments:
+        key = title.strip().casefold()
+        asmt_id_str = str(asmt_id)
+        by_exact.setdefault(key, []).append(asmt_id_str)
+        normalized_approved.append((asmt_id_str, key))
+
+    linked: dict[str, str | None] = {}
+    for sa_id, code in syllabus_assessments:
+        code_key = code.strip().casefold()
+        exact_matches = by_exact.get(code_key, [])
+        if exact_matches:
+            linked[str(sa_id)] = exact_matches[0]
+            continue
+
+        prefix_matches = [aid for aid, tkey in normalized_approved if tkey.startswith(code_key)]
+        if len(prefix_matches) == 1:
+            linked[str(sa_id)] = prefix_matches[0]
+        else:
+            linked[str(sa_id)] = None
+    return linked
+
+
 def _match_gradebook_assessments(
     syllabus_assessments: list[Any],
     approved_assessments: list[Assessment],
 ) -> dict[str, str | None]:
     """Deterministically link SyllabusAssessment rows to approved gradebook Assessment rows."""
-    by_exact: dict[str, list[Assessment]] = {}
-    for asmt in approved_assessments:
-        key = asmt.title.strip().casefold()
-        by_exact.setdefault(key, []).append(asmt)
-
-    linked: dict[str, str | None] = {}
-    for sa in syllabus_assessments:
-        code_key = sa.code.strip().casefold()
-        exact_matches = by_exact.get(code_key, [])
-        if exact_matches:
-            linked[str(sa.pk)] = str(exact_matches[0].pk)
-            continue
-
-        prefix_matches = [
-            a for a in approved_assessments if a.title.strip().casefold().startswith(code_key)
-        ]
-        if len(prefix_matches) == 1:
-            linked[str(sa.pk)] = str(prefix_matches[0].pk)
-        else:
-            linked[str(sa.pk)] = None
-    return linked
+    return _match_gradebook_assessments_rows(
+        [(sa.pk, sa.code) for sa in syllabus_assessments],
+        [(asmt.pk, asmt.title) for asmt in approved_assessments],
+    )
 
 
 def _canonical_hash(manifest: dict[str, Any]) -> str:
@@ -635,8 +682,19 @@ class CalculationService:
             "program", "offering", "created_by"
         )
 
-    def list_scores(self, *, run: CalculationRun, **filters):
-        qs = run.scores.select_related("student", "offering", "learning_outcome", "program_outcome")
+    def list_scores(
+        self,
+        *,
+        run: CalculationRun | None = None,
+        run_id: Any = None,
+        **filters,
+    ):
+        effective_run_id = run_id if run_id is not None else (run.pk if run is not None else None)
+        if effective_run_id is None:
+            return OutcomeScore.objects.none()
+        qs = OutcomeScore.objects.filter(run_id=effective_run_id).select_related(
+            "student", "offering", "learning_outcome", "program_outcome"
+        )
         allowed = {
             "level",
             "student",
@@ -698,7 +756,9 @@ class CalculationService:
         if active_set is None:
             raise ValidationError("No active PO-set exists for this program.")
 
-        po_outcomes = list(active_set.outcomes.order_by("ordering", "id"))
+        po_outcomes = list(
+            active_set.outcomes.order_by("ordering", "id").values_list("id", "code", "ordering")
+        )
 
         if scope_kind == CalculationRun.ScopeKind.OFFERING:
             assert offering is not None
@@ -713,33 +773,39 @@ class CalculationService:
                 for off in locked_offerings
             ]
         else:
-            eligible_offering_ids = list(
+            approved_syllabi = list(
                 Syllabus.objects.filter(
                     offering__program_id=program.pk,
                     status=Syllabus.Status.APPROVED,
                     po_set_version=active_set.version,
+                ).only(
+                    "id",
+                    "offering_id",
+                    "version",
+                    "status",
+                    "po_set_version",
+                    "mapping_revision",
+                    "approved_at",
                 )
-                .values_list("offering_id", flat=True)
-                .distinct()
             )
-            offering_qs = CourseOffering.objects.select_related("course", "term").filter(
-                pk__in=eligible_offering_ids
-            )
-            if lock:
-                offering_qs = offering_qs.select_for_update(of=("self",))
-            locked_offerings = list(offering_qs.order_by("pk"))
-            offering_syllabus_pairs = []
-            for off in locked_offerings:
-                syl = off.syllabi.filter(
-                    status=Syllabus.Status.APPROVED,
-                    po_set_version=active_set.version,
-                ).first()
-                if syl is not None:
-                    offering_syllabus_pairs.append((off, syl))
+            syllabus_by_offering_id = {syl.offering_id: syl for syl in approved_syllabi}
+            eligible_offering_ids = list(syllabus_by_offering_id.keys())
+            if eligible_offering_ids:
+                offering_qs = CourseOffering.objects.select_related("course", "term").filter(
+                    pk__in=eligible_offering_ids
+                )
+                if lock:
+                    offering_qs = offering_qs.select_for_update(of=("self",))
+                locked_offerings = list(offering_qs.order_by("pk"))
+            else:
+                locked_offerings = []
+            offering_syllabus_pairs = [
+                (off, syllabus_by_offering_id[off.pk])
+                for off in locked_offerings
+                if off.pk in syllabus_by_offering_id
+            ]
 
-        offerings_manifest = [
-            self._capture_offering_manifest(off, syl) for off, syl in offering_syllabus_pairs
-        ]
+        offerings_manifest = self._capture_offering_manifests_batch(offering_syllabus_pairs)
 
         manifest: dict[str, Any] = {
             "scope_kind": scope_kind,
@@ -756,11 +822,11 @@ class CalculationService:
                 "version": active_set.version,
                 "outcomes": [
                     {
-                        "id": str(po.pk),
-                        "code": po.code,
-                        "ordering": po.ordering,
+                        "id": str(po_id),
+                        "code": po_code,
+                        "ordering": po_ordering,
                     }
-                    for po in po_outcomes
+                    for po_id, po_code, po_ordering in po_outcomes
                 ],
             },
             "offerings": offerings_manifest,
@@ -790,134 +856,478 @@ class CalculationService:
         raise ValidationError("No syllabus exists for this offering.")
 
     @staticmethod
-    def _capture_offering_manifest(offering: CourseOffering, syllabus: Syllabus) -> dict[str, Any]:
-        learning_outcomes = list(syllabus.learning_outcomes.order_by("order", "id"))
-        syllabus_assessments = list(syllabus.assessments.order_by("order", "id"))
-        approved_assessments = list(
-            Assessment.objects.filter(
-                offering_id=offering.pk, status=Assessment.Status.APPROVED
-            ).order_by("created_at", "id")
-        )
-        linked_map = _match_gradebook_assessments(syllabus_assessments, approved_assessments)
+    def _capture_offering_manifests_batch(
+        offering_syllabus_pairs: list[tuple[CourseOffering, Syllabus]],
+    ) -> list[dict[str, Any]]:
+        """Batch-capture offering manifests in O(1) SQL queries using projection tuples."""
+        if not offering_syllabus_pairs:
+            return []
 
-        a_lo_mappings = list(
-            syllabus.assessment_lo_mappings.order_by("assessment_id", "learning_outcome_id", "id")
-        )
-        lo_po_mappings = list(
-            syllabus.lo_po_mappings.order_by("learning_outcome_id", "program_outcome_id", "id")
-        )
-        po_contributions = list(syllabus.po_contributions.order_by("program_outcome_id", "id"))
+        offering_ids = [off.pk for off, _ in offering_syllabus_pairs]
+        syllabus_ids = [syl.pk for _, syl in offering_syllabus_pairs]
 
-        enrollments = list(offering.enrollments.order_by("student_id", "id"))
-        grades = list(
-            Grade.objects.filter(offering_id=offering.pk)
-            .select_related("batch")
-            .order_by("enrollment_id", "assessment_id", "id")
-        )
+        los_by_syl: dict[Any, list[dict[str, Any]]] = {sid: [] for sid in syllabus_ids}
+        for syl_id, lo_id, code, order in (
+            LearningOutcome.objects.filter(syllabus_id__in=syllabus_ids)
+            .order_by("order", "id")
+            .values_list("syllabus_id", "id", "code", "order")
+        ):
+            los_by_syl[syl_id].append({"id": str(lo_id), "code": code, "order": order})
 
-        # Capture latest history reason for each grade version (needed for EXEMPT reasons).
-        grade_ids = [g.pk for g in grades]
-        reason_by_grade_version: dict[tuple[Any, int], str] = {}
-        if grade_ids:
-            for hist in GradeHistory.objects.filter(grade_id__in=grade_ids).values(
-                "grade_id", "version", "reason"
-            ):
-                reason_by_grade_version[(hist["grade_id"], hist["version"])] = hist["reason"]
-
-        return {
-            "id": str(offering.pk),
-            "course_id": str(offering.course_id),
-            "course_code": offering.course.code,
-            "term_id": str(offering.term_id),
-            "term_year": offering.term.year,
-            "term_season": offering.term.season,
-            "term_starts_at": offering.term.starts_at.isoformat(),
-            "section": offering.section,
-            "status": offering.status,
-            "input_revision": offering.input_revision,
-            "syllabus": {
-                "id": str(syllabus.pk),
-                "version": syllabus.version,
-                "status": syllabus.status,
-                "po_set_version": syllabus.po_set_version,
-                "mapping_revision": syllabus.mapping_revision,
-                "approved_at": syllabus.approved_at.isoformat() if syllabus.approved_at else None,
-            },
-            "learning_outcomes": [
-                {"id": str(lo.pk), "code": lo.code, "order": lo.order} for lo in learning_outcomes
-            ],
-            "syllabus_assessments": [
-                {
-                    "id": str(sa.pk),
-                    "code": sa.code,
-                    "kind": sa.kind,
-                    "order": sa.order,
-                    "is_required": sa.is_required,
-                    "is_active": sa.is_active,
-                    "max_points": canonical_decimal(sa.max_points),
-                    "linked_assessment_id": linked_map[str(sa.pk)],
-                }
-                for sa in syllabus_assessments
-            ],
-            "assessment_lo_mappings": [
-                {
-                    "id": str(m.pk),
-                    "assessment_id": str(m.assessment_id),
-                    "learning_outcome_id": str(m.learning_outcome_id),
-                    "weight": canonical_decimal(m.weight),
-                    "is_active": m.is_active,
-                }
-                for m in a_lo_mappings
-            ],
-            "lo_po_mappings": [
-                {
-                    "id": str(m.pk),
-                    "learning_outcome_id": str(m.learning_outcome_id),
-                    "program_outcome_id": str(m.program_outcome_id),
-                    "weight": m.weight,
-                    "is_active": m.is_active,
-                }
-                for m in lo_po_mappings
-            ],
-            "course_po_contributions": [
-                {
-                    "id": str(c.pk),
-                    "program_outcome_id": str(c.program_outcome_id),
-                    "weight": c.weight,
-                }
-                for c in po_contributions
-            ],
-            "enrollments": [
-                {
-                    "id": str(enr.pk),
-                    "student_id": enr.student_id,
-                    "status": enr.status,
-                    "attempt_number": enr.attempt_number,
-                    "eligible_for_outcomes": enr.eligible_for_outcomes,
-                    "eligibility_policy_version": enr.eligibility_policy_version,
-                }
-                for enr in enrollments
-            ],
-            "grades": [
-                {
-                    "id": str(g.pk),
-                    "enrollment_id": str(g.enrollment_id),
-                    "assessment_id": str(g.assessment_id),
-                    "batch_id": str(g.batch_id),
-                    "batch_released_at": (
-                        g.batch.released_at.isoformat() if g.batch.released_at else None
-                    ),
-                    "state": g.state,
-                    "points_earned": (
-                        None if g.points_earned is None else canonical_decimal(g.points_earned)
-                    ),
-                    "points_possible": canonical_decimal(g.points_possible),
-                    "version": g.version,
-                    "reason": reason_by_grade_version.get((g.pk, g.version), ""),
-                }
-                for g in grades
-            ],
+        sas_by_syl: dict[Any, list[tuple[Any, str, str, int, bool, bool, Decimal]]] = {
+            sid: [] for sid in syllabus_ids
         }
+        for row in (
+            SyllabusAssessment.objects.filter(syllabus_id__in=syllabus_ids)
+            .order_by("order", "id")
+            .values_list(
+                "syllabus_id",
+                "id",
+                "code",
+                "kind",
+                "order",
+                "is_required",
+                "is_active",
+                "max_points",
+            )
+        ):
+            sas_by_syl[row[0]].append(row[1:])
+
+        asmts_by_off: dict[Any, list[tuple[Any, str]]] = {oid: [] for oid in offering_ids}
+        for off_id, asmt_id, title in (
+            Assessment.objects.filter(
+                offering_id__in=offering_ids, status=Assessment.Status.APPROVED
+            )
+            .order_by("created_at", "id")
+            .values_list("offering_id", "id", "title")
+        ):
+            asmts_by_off[off_id].append((asmt_id, title))
+
+        a_lo_by_syl: dict[Any, list[dict[str, Any]]] = {sid: [] for sid in syllabus_ids}
+        for syl_id, m_id, asmt_id, lo_id, weight, is_active in (
+            AssessmentLOMapping.objects.filter(syllabus_id__in=syllabus_ids)
+            .order_by("assessment_id", "learning_outcome_id", "id")
+            .values_list(
+                "syllabus_id", "id", "assessment_id", "learning_outcome_id", "weight", "is_active"
+            )
+        ):
+            a_lo_by_syl[syl_id].append(
+                {
+                    "id": str(m_id),
+                    "assessment_id": str(asmt_id),
+                    "learning_outcome_id": str(lo_id),
+                    "weight": canonical_decimal(weight),
+                    "is_active": is_active,
+                }
+            )
+
+        lo_po_by_syl: dict[Any, list[dict[str, Any]]] = {sid: [] for sid in syllabus_ids}
+        for syl_id, m_id, lo_id, po_id, weight, is_active in (
+            LOPOMapping.objects.filter(syllabus_id__in=syllabus_ids)
+            .order_by("learning_outcome_id", "program_outcome_id", "id")
+            .values_list(
+                "syllabus_id",
+                "id",
+                "learning_outcome_id",
+                "program_outcome_id",
+                "weight",
+                "is_active",
+            )
+        ):
+            lo_po_by_syl[syl_id].append(
+                {
+                    "id": str(m_id),
+                    "learning_outcome_id": str(lo_id),
+                    "program_outcome_id": str(po_id),
+                    "weight": weight,
+                    "is_active": is_active,
+                }
+            )
+
+        po_contrib_by_syl: dict[Any, list[dict[str, Any]]] = {sid: [] for sid in syllabus_ids}
+        for syl_id, c_id, po_id, weight in (
+            CoursePOContribution.objects.filter(syllabus_id__in=syllabus_ids)
+            .order_by("program_outcome_id", "id")
+            .values_list("syllabus_id", "id", "program_outcome_id", "weight")
+        ):
+            po_contrib_by_syl[syl_id].append(
+                {
+                    "id": str(c_id),
+                    "program_outcome_id": str(po_id),
+                    "weight": weight,
+                }
+            )
+
+        enr_by_off: dict[Any, list[dict[str, Any]]] = {oid: [] for oid in offering_ids}
+        for off_id, enr_id, stu_id, status, attempt, eligible, pol_ver in (
+            Enrollment.objects.filter(offering_id__in=offering_ids)
+            .order_by("student_id", "id")
+            .values_list(
+                "offering_id",
+                "id",
+                "student_id",
+                "status",
+                "attempt_number",
+                "eligible_for_outcomes",
+                "eligibility_policy_version",
+            )
+        ):
+            enr_by_off[off_id].append(
+                {
+                    "id": str(enr_id),
+                    "student_id": stu_id,
+                    "status": status,
+                    "attempt_number": attempt,
+                    "eligible_for_outcomes": eligible,
+                    "eligibility_policy_version": pol_ver,
+                }
+            )
+
+        reason_by_grade_version: dict[tuple[Any, int], str] = {}
+        for grade_id, version, reason in (
+            GradeHistory.objects.filter(
+                grade__offering_id__in=offering_ids,
+                version=F("grade__version"),
+            )
+            .exclude(reason="")
+            .values_list("grade_id", "version", "reason")
+        ):
+            reason_by_grade_version[(grade_id, version)] = reason
+
+        grades_by_off: dict[Any, list[dict[str, Any]]] = {oid: [] for oid in offering_ids}
+        for (
+            off_id,
+            g_id,
+            enr_id,
+            asmt_id,
+            batch_id,
+            released_at,
+            state,
+            pts_earned,
+            pts_possible,
+            version,
+        ) in (
+            Grade.objects.filter(offering_id__in=offering_ids)
+            .order_by("enrollment_id", "assessment_id", "id")
+            .values_list(
+                "offering_id",
+                "id",
+                "enrollment_id",
+                "assessment_id",
+                "batch_id",
+                "batch__released_at",
+                "state",
+                "points_earned",
+                "points_possible",
+                "version",
+            )
+        ):
+            grades_by_off[off_id].append(
+                {
+                    "id": str(g_id),
+                    "enrollment_id": str(enr_id),
+                    "assessment_id": str(asmt_id),
+                    "batch_id": str(batch_id),
+                    "batch_released_at": released_at.isoformat() if released_at else None,
+                    "state": state,
+                    "points_earned": (
+                        None if pts_earned is None else canonical_decimal(pts_earned)
+                    ),
+                    "points_possible": canonical_decimal(pts_possible),
+                    "version": version,
+                    "reason": reason_by_grade_version.get((g_id, version), ""),
+                }
+            )
+
+        results: list[dict[str, Any]] = []
+        for offering, syllabus in offering_syllabus_pairs:
+            sa_rows = sas_by_syl[syllabus.pk]
+            linked_map = _match_gradebook_assessments_rows(
+                [(r[0], r[1]) for r in sa_rows],
+                asmts_by_off[offering.pk],
+            )
+            results.append(
+                {
+                    "id": str(offering.pk),
+                    "course_id": str(offering.course_id),
+                    "course_code": offering.course.code,
+                    "term_id": str(offering.term_id),
+                    "term_year": offering.term.year,
+                    "term_season": offering.term.season,
+                    "term_starts_at": offering.term.starts_at.isoformat(),
+                    "section": offering.section,
+                    "status": offering.status,
+                    "input_revision": offering.input_revision,
+                    "syllabus": {
+                        "id": str(syllabus.pk),
+                        "version": syllabus.version,
+                        "status": syllabus.status,
+                        "po_set_version": syllabus.po_set_version,
+                        "mapping_revision": syllabus.mapping_revision,
+                        "approved_at": (
+                            syllabus.approved_at.isoformat() if syllabus.approved_at else None
+                        ),
+                    },
+                    "learning_outcomes": los_by_syl[syllabus.pk],
+                    "syllabus_assessments": [
+                        {
+                            "id": str(sa_id),
+                            "code": code,
+                            "kind": kind,
+                            "order": order,
+                            "is_required": is_required,
+                            "is_active": is_active,
+                            "max_points": canonical_decimal(max_points),
+                            "linked_assessment_id": linked_map[str(sa_id)],
+                        }
+                        for sa_id, code, kind, order, is_required, is_active, max_points in sa_rows
+                    ],
+                    "assessment_lo_mappings": a_lo_by_syl[syllabus.pk],
+                    "lo_po_mappings": lo_po_by_syl[syllabus.pk],
+                    "course_po_contributions": po_contrib_by_syl[syllabus.pk],
+                    "enrollments": enr_by_off[offering.pk],
+                    "grades": grades_by_off[offering.pk],
+                }
+            )
+        return results
+
+    def build_hashes_for_publications(
+        self,
+        *,
+        publications: list[Any],
+    ) -> dict[Any, tuple[str, int] | None]:
+        """Batch-compute (current_hash, current_po_set_version) for many publications in O(1) queries.
+
+        Returns {publication.pk: (hash, po_set_version)} or None when inputs are no longer valid.
+        """
+        if not publications:
+            return {}
+
+        # Revisions are read from the database on every call. This lets each
+        # worker safely reuse hashes while observing writes made by other workers.
+        revision_by_offering = dict(
+            CourseOffering.objects.filter(
+                pk__in={pub.offering_id for pub in publications if pub.offering_id is not None}
+            ).values_list("pk", "input_revision")
+        )
+        revision_by_program = dict(
+            Program.objects.filter(pk__in={pub.program_id for pub in publications}).values_list(
+                "pk", "input_revision"
+            )
+        )
+        cache_keys = {}
+        cached_results = {}
+        for pub in publications:
+            key = (
+                pub.program_id,
+                revision_by_program.get(pub.program_id),
+                pub.offering_id,
+                revision_by_offering.get(pub.offering_id) if pub.offering_id else None,
+                timezone.localdate(),
+                ENGINE_VERSION,
+                CALC_POLICY_VERSION,
+                policy.POLICY_VERSION,
+            )
+            cache_keys[pub.pk] = key
+            hit, cached = _publication_hash_cache_get(key)
+            if hit:
+                cached_results[pub.pk] = cached
+
+        if len(cached_results) == len(publications):
+            return cached_results
+        publications = [pub for pub in publications if pub.pk not in cached_results]
+
+        today = timezone.localdate()
+        program_ids = {pub.program_id for pub in publications}
+        programs_by_id = {
+            p.pk: p
+            for p in Program.objects.filter(pk__in=program_ids).only("id", "code", "input_revision")
+        }
+
+        active_set_by_program: dict[Any, ProgramOutcomeSet] = {}
+        for po_set in (
+            ProgramOutcomeSet.objects.filter(
+                program_id__in=program_ids,
+                status=ProgramOutcomeSet.Status.ACTIVE,
+                effective_date__lte=today,
+            )
+            .order_by("program_id", "-effective_date")
+            .only("id", "program_id", "version", "effective_date")
+        ):
+            active_set_by_program.setdefault(po_set.program_id, po_set)
+
+        active_set_ids = [s.pk for s in active_set_by_program.values()]
+        po_outcomes_by_set: dict[Any, list[dict[str, Any]]] = {sid: [] for sid in active_set_ids}
+        if active_set_ids:
+            for set_id, po_id, code, ordering in (
+                ProgramOutcome.objects.filter(outcome_set_id__in=active_set_ids)
+                .order_by("ordering", "id")
+                .values_list("outcome_set_id", "id", "code", "ordering")
+            ):
+                po_outcomes_by_set[set_id].append(
+                    {"id": str(po_id), "code": code, "ordering": ordering}
+                )
+
+        # Determine which programs need program-level eligible offerings and which offerings are requested directly.
+        program_scope_program_ids = {
+            pub.program_id
+            for pub in publications
+            if pub.offering_id is None and pub.program_id in active_set_by_program
+        }
+        direct_offering_ids = {
+            pub.offering_id
+            for pub in publications
+            if pub.offering_id is not None and pub.program_id in active_set_by_program
+        }
+
+        # Fetch all relevant syllabi in 1 query.
+        approved_syl_by_offering: dict[Any, Syllabus] = {}
+        draft_syls_by_offering: dict[Any, list[Syllabus]] = {}
+        eligible_offerings_by_program: dict[Any, set[Any]] = {
+            pid: set() for pid in program_scope_program_ids
+        }
+
+        if program_scope_program_ids or direct_offering_ids:
+            from django.db.models import Q
+
+            syl_q = Q()
+            if program_scope_program_ids:
+                syl_q |= Q(
+                    offering__program_id__in=program_scope_program_ids,
+                    status=Syllabus.Status.APPROVED,
+                )
+            if direct_offering_ids:
+                syl_q |= Q(
+                    offering_id__in=direct_offering_ids,
+                    status__in=[Syllabus.Status.APPROVED, Syllabus.Status.DRAFT],
+                )
+            for syl in (
+                Syllabus.objects.filter(syl_q)
+                .select_related("offering")
+                .only(
+                    "id",
+                    "offering_id",
+                    "offering__program_id",
+                    "version",
+                    "status",
+                    "po_set_version",
+                    "mapping_revision",
+                    "approved_at",
+                )
+            ):
+                active_set = active_set_by_program.get(syl.offering.program_id)
+                if active_set is None:
+                    continue
+                if (
+                    syl.status == Syllabus.Status.APPROVED
+                    and syl.po_set_version == active_set.version
+                ):
+                    approved_syl_by_offering[syl.offering_id] = syl
+                    if syl.offering.program_id in eligible_offerings_by_program:
+                        eligible_offerings_by_program[syl.offering.program_id].add(syl.offering_id)
+                elif syl.status == Syllabus.Status.DRAFT:
+                    draft_syls_by_offering.setdefault(syl.offering_id, []).append(syl)
+
+        needed_offering_ids = set(direct_offering_ids)
+        for oids in eligible_offerings_by_program.values():
+            needed_offering_ids.update(oids)
+
+        offerings_by_id: dict[Any, CourseOffering] = {}
+        if needed_offering_ids:
+            offerings_by_id = {
+                off.pk: off
+                for off in CourseOffering.objects.select_related("course", "term")
+                .filter(pk__in=needed_offering_ids)
+                .order_by("pk")
+            }
+
+        # Select the effective syllabus per needed offering.
+        selected_pairs: list[tuple[CourseOffering, Syllabus]] = []
+        selected_syl_by_offering: dict[Any, Syllabus] = {}
+        for oid in sorted(offerings_by_id.keys()):
+            off = offerings_by_id[oid]
+            active_set = active_set_by_program.get(off.program_id)
+            if active_set is None:
+                continue
+            syl = approved_syl_by_offering.get(oid)
+            if syl is None:
+                drafts = draft_syls_by_offering.get(oid, [])
+                bound = [d for d in drafts if d.po_set_version == active_set.version]
+                if bound:
+                    syl = bound[0]
+                elif drafts:
+                    syl = max(drafts, key=lambda d: d.version)
+            if syl is not None:
+                selected_pairs.append((off, syl))
+                selected_syl_by_offering[oid] = syl
+
+        captured = self._capture_offering_manifests_batch(selected_pairs)
+        manifest_by_offering_id = {
+            selected_pairs[idx][0].pk: captured[idx] for idx in range(len(selected_pairs))
+        }
+
+        hash_cache: dict[tuple[str, Any, Any], tuple[str, int] | None] = {}
+        result: dict[Any, tuple[str, int] | None] = {}
+
+        for pub in publications:
+            scope_kind = (
+                CalculationRun.ScopeKind.OFFERING
+                if pub.offering_id is not None
+                else CalculationRun.ScopeKind.PROGRAM
+            )
+            cache_key = (scope_kind, pub.program_id, pub.offering_id)
+            if cache_key in hash_cache:
+                result[pub.pk] = hash_cache[cache_key]
+                continue
+
+            program = programs_by_id.get(pub.program_id)
+            active_set = active_set_by_program.get(pub.program_id)
+            if program is None or active_set is None:
+                hash_cache[cache_key] = None
+                result[pub.pk] = None
+                continue
+
+            if scope_kind == CalculationRun.ScopeKind.OFFERING:
+                off = offerings_by_id.get(pub.offering_id)
+                off_manifest = manifest_by_offering_id.get(pub.offering_id)
+                if off is None or off.program_id != program.pk or off_manifest is None:
+                    hash_cache[cache_key] = None
+                    result[pub.pk] = None
+                    continue
+                offerings_manifest = [off_manifest]
+            else:
+                eligible_ids = sorted(eligible_offerings_by_program.get(pub.program_id, set()))
+                offerings_manifest = [
+                    manifest_by_offering_id[oid]
+                    for oid in eligible_ids
+                    if oid in manifest_by_offering_id
+                ]
+
+            manifest: dict[str, Any] = {
+                "scope_kind": scope_kind,
+                "engine_version": ENGINE_VERSION,
+                "policy_version": CALC_POLICY_VERSION,
+                "eligibility_policy_version": policy.POLICY_VERSION,
+                "program": {
+                    "id": str(program.pk),
+                    "code": program.code,
+                    "input_revision": program.input_revision,
+                },
+                "po_set": {
+                    "id": str(active_set.pk),
+                    "version": active_set.version,
+                    "outcomes": po_outcomes_by_set.get(active_set.pk, []),
+                },
+                "offerings": offerings_manifest,
+            }
+            computed = (_canonical_hash(manifest), active_set.version)
+            hash_cache[cache_key] = computed
+            result[pub.pk] = computed
+
+        result.update(cached_results)
+        for pub in publications:
+            _publication_hash_cache_set(cache_keys[pub.pk], result[pub.pk])
+        return result
 
     # -- Two-phase capture -> compute -> persist -----------------------------
 
@@ -951,30 +1361,45 @@ class CalculationService:
         offering: CourseOffering | None,
         actor: Any,
     ) -> tuple[CalculationRun, bool]:
-        # Phase 1: short atomic capture under deterministic row locks.
-        run, existing = self._capture_pending_run(
-            scope_kind=scope_kind,
-            program=program,
-            offering=offering,
-            actor=actor,
-        )
-        if existing is not None:
-            return existing, False
-        assert run is not None
+        with traced_span(
+            "calc.run",
+            {
+                "calc.scope_kind": scope_kind,
+                "calc.program_id": str(program.pk),
+                "calc.offering_id": str(offering.pk) if offering is not None else None,
+            },
+        ) as span:
+            # Phase 1: short atomic capture under deterministic row locks.
+            run, existing = self._capture_pending_run(
+                scope_kind=scope_kind,
+                program=program,
+                offering=offering,
+                actor=actor,
+            )
+            if existing is not None:
+                if span is not None:
+                    span.set_attribute("calc.replayed", True)
+                return existing, False
+            assert run is not None
 
-        # Phase 2: pure Decimal calculation outside any DB lock/transaction.
-        try:
-            score_dicts, is_complete = _compute_from_manifest(run.manifest)
-        except Exception as exc:
-            self._mark_failed(run=run, error_detail=str(exc))
-            raise
+            # Phase 2: pure Decimal calculation outside any DB lock/transaction.
+            try:
+                score_dicts, is_complete = _compute_from_manifest(run.manifest)
+            except Exception as exc:
+                self._mark_failed(run=run, error_detail=str(exc))
+                raise
 
-        # Phase 3: short atomic persist of OutcomeScore rows + completed transition.
-        return self._persist_completed_run(
-            run=run,
-            score_dicts=score_dicts,
-            is_complete=is_complete,
-        )
+            # Phase 3: short atomic persist of OutcomeScore rows + completed transition.
+            completed_run, created = self._persist_completed_run(
+                run=run,
+                score_dicts=score_dicts,
+                is_complete=is_complete,
+            )
+            if span is not None:
+                span.set_attribute("calc.replayed", not created)
+                span.set_attribute("calc.score_rows", len(score_dicts))
+                span.set_attribute("calc.complete_for_publication", is_complete)
+            return completed_run, created
 
     @transaction.atomic
     def _capture_pending_run(

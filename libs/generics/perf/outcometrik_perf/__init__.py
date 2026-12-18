@@ -1,5 +1,13 @@
 """Reusable performance measurement and regression tooling for Outcometrik."""
 
+from outcometrik_perf.experiments import (
+    ExperimentValidationResult,
+    find_default_schema_path,
+    load_experiment_file,
+    load_experiment_schema,
+    validate_experiment_data,
+    validate_experiment_file,
+)
 from outcometrik_perf.postgres import (
     PlanSummary,
     StatementStat,
@@ -34,6 +42,7 @@ __all__ = [
     "MIN_SAMPLES_FOR_P95",
     "SEED_VERSION",
     "ComparisonEntry",
+    "ExperimentValidationResult",
     "PlanSummary",
     "RegressionReport",
     "StatementStat",
@@ -45,7 +54,10 @@ __all__ = [
     "compare_runs",
     "evaluate_targets",
     "explain_json",
+    "find_default_schema_path",
     "fmt_bytes",
+    "load_experiment_file",
+    "load_experiment_schema",
     "load_targets",
     "parse_explain_json",
     "percentile",
@@ -53,5 +65,7 @@ __all__ = [
     "render_markdown",
     "reset_pg_stat_statements",
     "summarize",
+    "validate_experiment_data",
+    "validate_experiment_file",
     "verdict",
 ]

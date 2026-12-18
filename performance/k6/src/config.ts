@@ -40,22 +40,37 @@ export function studentUsernameForVu(config: LoadConfig, vuId: number): string {
 export interface ThresholdOptions {
   maxErrorRate?: number;
   latencyMultiplier?: number;
+  enforceLatencyTargets?: boolean;
 }
 
 /**
  * Builds k6 thresholds directly from performance/thresholds/targets.json so
  * endpoint latency budgets stay single-sourced across pytest and k6 suites.
+ * Reliability thresholds (http_req_failed, checks) are always enforced;
+ * provisional latency budgets can be switched to advisory mode via
+ * PERF_ENFORCE_LATENCY_TARGETS=false (matching CI fail_on_target_miss=false).
  */
 export function buildTargetThresholds(
   opts: ThresholdOptions = {},
 ): Record<string, string[]> {
   const maxErrorRate = opts.maxErrorRate ?? 0.01;
   const mult = opts.latencyMultiplier ?? 1;
+  const enforceLatency =
+    opts.enforceLatencyTargets ??
+    (__ENV.PERF_ENFORCE_LATENCY_TARGETS ?? 'true').toLowerCase() !== 'false';
   const budget = (ms: number) => Math.round(ms * mult);
 
-  return {
+  const thresholds: Record<string, string[]> = {
     http_req_failed: [`rate<${maxErrorRate}`],
     checks: ['rate>0.99'],
+  };
+
+  if (!enforceLatency) {
+    return thresholds;
+  }
+
+  return {
+    ...thresholds,
     sdk_gradebook_full_ms: [`p(95)<${budget(targets.gradebook_full.p95_ms)}`],
     sdk_evidence_student_drilldown_ms: [
       `p(95)<${budget(targets.evidence_student_drilldown.p95_ms)}`,

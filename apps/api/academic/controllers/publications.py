@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.db.models import Q
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -41,9 +42,59 @@ class PublicationController(
         context["publication_service"] = self.service
         return context
 
+    def _build_list_serializer_context(self, publications):
+        context = self.get_serializer_context()
+        if not publications:
+            context["stale_map"] = {}
+            context["program_outcomes_map"] = {}
+            return context
+
+        context["stale_map"] = self.service.batch_is_stale(publications=publications)
+
+        keys = {(pub.program_id, pub.po_set_version) for pub in publications}
+        outcomes_map: dict[tuple, list[dict[str, object]]] = {k: [] for k in keys}
+        po_filter = Q()
+        for program_id, version in keys:
+            po_filter |= Q(outcome_set__program_id=program_id, outcome_set__version=version)
+        for prog_id, ver, code, label, description, ordering in (
+            ProgramOutcome.objects.filter(po_filter)
+            .order_by("ordering", "id")
+            .values_list(
+                "outcome_set__program_id",
+                "outcome_set__version",
+                "code",
+                "label",
+                "description",
+                "ordering",
+            )
+        ):
+            key = (prog_id, ver)
+            if key in outcomes_map:
+                outcomes_map[key].append(
+                    {
+                        "code": code,
+                        "label": label,
+                        "description": description,
+                        "ordering": ordering,
+                    }
+                )
+        context["program_outcomes_map"] = outcomes_map
+        return context
+
     @get()
     def list(self, request, *args, **kwargs):
-        return super().list(request, *args, **kwargs)
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(
+                page, many=True, context=self._build_list_serializer_context(page)
+            )
+            return self.get_paginated_response(serializer.data)
+        items = list(queryset)
+        serializer = self.get_serializer(
+            items, many=True, context=self._build_list_serializer_context(items)
+        )
+        return Response(serializer.data)
 
     @get("{id}")
     def retrieve(self, request, *args, **kwargs):

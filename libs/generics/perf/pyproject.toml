@@ -3,7 +3,10 @@ name = "outcometrik-perf"
 version = "0.1.0"
 description = "Reusable performance measurement, PostgreSQL EXPLAIN/pg_stat_statements, and regression helpers for Outcometrik"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+  "jsonschema>=4.23,<5",
+  "PyYAML>=6.0,<7",
+]
 
 [build-system]
 requires = ["hatchling>=1.27"]
