@@ -121,12 +121,14 @@ def build_instructor_dashboard(
         .annotate(n=Count("id"))
     )
     unreleased_batches = dict(
-        GradeBatch.objects.filter(offering_id__in=ids, released_at__isnull=True)
-        .annotate(n=Count("grades"))
-        .filter(n__gt=0)
+        GradeBatch.objects.filter(
+            offering_id__in=ids,
+            released_at__isnull=True,
+            grades__isnull=False,
+        )
         .order_by()
         .values_list("offering_id")
-        .annotate(batches=Count("id"))
+        .annotate(batches=Count("id", distinct=True))
     )
     syllabus_states: dict[Any, set] = defaultdict(set)
     for off_id, status in Syllabus.objects.filter(
@@ -134,13 +136,15 @@ def build_instructor_dashboard(
     ).values_list("offering_id", "status"):
         syllabus_states[off_id].add(status)
 
-    latest_pub: dict[Any, Publication] = {}
-    for pub in (
-        Publication.objects.filter(offering_id__in=ids, audience=Publication.Audience.FACULTY)
+    latest_pub: dict[Any, Publication] = {
+        pub.offering_id: pub
+        for pub in Publication.objects.filter(
+            offering_id__in=ids, audience=Publication.Audience.FACULTY
+        )
         .select_related("program", "offering")
         .order_by("offering_id", "-series_version")
-    ):
-        latest_pub.setdefault(pub.offering_id, pub)
+        .distinct("offering_id")
+    }
     stale = PublicationService().batch_is_stale(publications=list(latest_pub.values()))
 
     # Many-to-many: every approved program link of the course, not just the offering's program.

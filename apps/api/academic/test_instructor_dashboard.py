@@ -112,6 +112,7 @@ def test_grade_progress_and_actions(world):
         (released, Grade.State.SCORED, 80),
         (released, Grade.State.MISSING, None),
         (draft, Grade.State.SCORED, 70),
+        (draft, Grade.State.SCORED, 60),
     ]
     for i, (batch, state, pts) in enumerate(specs):
         s = User.objects.create_user(f"ui11_s{i}")
@@ -134,11 +135,12 @@ def test_grade_progress_and_actions(world):
     row = build_instructor_dashboard(world["me"], today=TODAY)
     g = row["offerings"][0]["grades"]
     assert (g["total"], g["released"], g["unreleased"], g["absent"], g["graded_pct"]) == (
-        3,
+        4,
         1,
+        2,
         1,
-        1,
-        66,
+        75,
     )
+    assert row["offerings"][0]["unreleased_batches"] == 1
     kinds = [a["kind"] for a in row["actions"]]
     assert "absent" in kinds and "unreleased" in kinds
