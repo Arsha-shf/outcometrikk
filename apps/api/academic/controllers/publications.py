@@ -1,16 +1,18 @@
+from django.conf import settings
 from django.db.models import Q
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from ..decorators import controller, get, post, scoped_permission, validate_payload
-from ..models import ProgramOutcome
+from ..models import ProgramOutcome, Publication
 from ..serializers import (
     OutcomeScoreSerializer,
     PublicationCreateSerializer,
     PublicationSerializer,
 )
 from ..services import PublicationConflict, PublicationService, academic_service_provider
+from ..services.student_profile import build_student_po_profile
 from .base import AcademicPagination
 
 
@@ -125,6 +127,33 @@ class PublicationController(
         filters = dict(request.query_params.items())
         rows = self.service.list_scores(publication=publication, actor=request.user, **filters)
         return Response(OutcomeScoreSerializer(rows, many=True).data)
+
+    @get("{id}/student-profile", url_name="student_profile")
+    def student_profile(self, request, *args, **kwargs):
+        """Return the authenticated student's profile projection for a publication."""
+        publication = self.get_object()
+        if publication.audience != Publication.Audience.STUDENT:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        rows = self.service.list_scores(
+            publication=publication,
+            actor=request.user,
+            student=request.user,
+        )
+        outcomes = ProgramOutcome.objects.filter(
+            outcome_set__program_id=publication.program_id,
+            outcome_set__version=publication.po_set_version,
+        ).order_by("ordering", "id")
+        profile = build_student_po_profile(
+            rows,
+            outcomes,
+            threshold=getattr(settings, "OUTCOME_ATTAINMENT_THRESHOLD", None),
+        )
+        return Response(
+            {
+                "items": profile,
+                "measured_count": sum(item["value"] is not None for item in profile),
+            }
+        )
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -174,3 +175,5 @@ CSRF_TRUSTED_ORIGINS = env_list(
 )
 
 REPORT_EXPORT_MAX_ROWS = int(os.getenv("REPORT_EXPORT_MAX_ROWS", "5000"))
+
+OUTCOME_ATTAINMENT_THRESHOLD = Decimal(os.getenv("OUTCOME_ATTAINMENT_THRESHOLD", "60.0"))

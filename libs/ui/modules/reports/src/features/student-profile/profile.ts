@@ -1,4 +1,3 @@
-import { ApiError } from '@outcometrik/api';
 import type {
   AssessmentEvidenceContribution,
   CourseEvidenceContribution,
@@ -223,6 +222,7 @@ function buildSourceRevisions(score: StudentOutcomeScore): string[] {
 export function buildStudentPOProfile(
   scores: readonly StudentOutcomeScore[],
   expectedOutcomes?: readonly (string | ProgramOutcomeMetadata)[],
+  threshold: number | null = null,
 ): StudentPOProfileItem[] {
   const metadataByKey = new Map<string, ProgramOutcomeMetadata>();
   const orderedKeys: string[] = [];
@@ -295,6 +295,8 @@ export function buildStudentPOProfile(
         displayValue: '—',
         coveragePercent: null,
         coverageDisplay: '—',
+        belowTarget: false,
+        targetStatus: STATUS_LABELS.NOT_ASSESSED,
         numerator: null,
         denominator: null,
         formula: WEIGHTED_AVERAGE_FORMULA,
@@ -314,6 +316,7 @@ export function buildStudentPOProfile(
         : roundHalfUpOneDecimal(score.value as string)
       : '—';
     const numericValue = isMeasured ? Number(displayValue) : null;
+    const belowTarget = isMeasured && threshold !== null && numericValue! < threshold;
     const coverage = formatCoverage(score.coverage, score.status);
 
     const rawContributions = score.evidence.contributions ?? [];
@@ -340,6 +343,10 @@ export function buildStudentPOProfile(
       displayValue,
       coveragePercent: coverage.percent,
       coverageDisplay: coverage.display,
+      belowTarget,
+      targetStatus: isMeasured && threshold !== null
+        ? belowTarget ? 'Below target' : 'At/above target'
+        : STATUS_LABELS[score.status],
       numerator: score.numerator,
       denominator: score.denominator,
       formula: WEIGHTED_AVERAGE_FORMULA,
@@ -353,17 +360,3 @@ export function buildStudentPOProfile(
   });
 }
 
-export function studentProfileErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.kind === 'unauthorized') {
-      return 'Your session expired. Sign in again to view your published outcomes.';
-    }
-    if (error.kind === 'forbidden' || error.status === 404) {
-      return 'This published outcome snapshot is not available for your account.';
-    }
-    if (error.kind === 'unavailable') {
-      return 'Unable to reach the server. Try again in a moment.';
-    }
-  }
-  return 'Unable to load your published outcome profile right now.';
-}

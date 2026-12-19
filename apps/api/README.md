@@ -365,6 +365,14 @@ offering; assessment authoring remains part of the curriculum workflow. Grade an
 support entry, versioned corrections, history, and release. Student grade queries return only that
 student's released grades. Published PO profiles are still provided by a downstream workflow.
 
+## Student PO profiles
+
+`GET /api/v1/publications/{id}/student-profile/` returns `{items, measured_count}` for the
+authenticated student's ordered PO1–PO11 profile on a student-audience publication. The server owns
+score rounding, coverage display, status labels, measured counts, target comparisons, and evidence
+grouping. This student-only view does not change the shared `/scores/` response used by staff and
+other integrations.
+
 ## Report exports (EXP-01)
 
 `GET /api/v1/reports/exports/` downloads a CSV or PDF report of a published publication. The

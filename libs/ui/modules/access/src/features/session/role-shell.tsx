@@ -1,7 +1,9 @@
+
 'use client';
 
 import * as React from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+
 import {
   AwardIcon,
   BarChart3Icon,
@@ -13,6 +15,7 @@ import {
   HistoryIcon,
   UsersIcon,
 } from 'lucide-react';
+
 import {
   Alert,
   AlertAction,
@@ -25,8 +28,10 @@ import {
   type ShellLinkComponent,
   type ShellNavItem,
 } from '@outcometrik/ui';
+
 import { errorMessage, signOut } from './api';
 import { useSession } from './components';
+
 import {
   formatShellUser,
   getUnauthorizedRedirect,
@@ -58,6 +63,7 @@ export function buildDefaultRoleNav(
   _currentHash = '',
 ): ShellNavItem[] {
   void _currentHash;
+
   if (role === 'admin') {
     return [
       {
@@ -185,11 +191,11 @@ export function buildDefaultRoleNav(
       active: currentPath.startsWith('/student/courses'),
     },
     {
-      id: 'snapshots',
+      id: 'reports',
       label: 'Snapshots & reports',
-      href: '/student/snapshots',
+      href: '/student/reports',
       icon: <FileTextIcon />,
-      active: currentPath.startsWith('/student/snapshots'),
+      active: currentPath.startsWith('/student/reports'),
     },
   ];
 }
@@ -213,6 +219,7 @@ export function RoleWorkspaceShell({
     onSuccess: async () => {
       await client.cancelQueries();
       client.clear();
+
       if (onRedirect) {
         onRedirect('/login');
       } else {
@@ -227,6 +234,7 @@ export function RoleWorkspaceShell({
 
   React.useEffect(() => {
     if (!redirectTarget) return;
+
     if (onRedirect) {
       onRedirect(redirectTarget);
     } else if (typeof window !== 'undefined') {
@@ -241,7 +249,9 @@ export function RoleWorkspaceShell({
     ? formatShellUser(session.data.user, role)
     : undefined;
 
-  const signOutError = logout.isError ? errorMessage(logout.error) : null;
+  const signOutError = logout.isError
+    ? errorMessage(logout.error)
+    : null;
 
   const content = session.isPending ? (
     <div
@@ -257,7 +267,9 @@ export function RoleWorkspaceShell({
     <div className="mx-auto max-w-2xl p-6 sm:p-8">
       <Alert variant="destructive">
         <AlertTitle>Unable to verify session</AlertTitle>
-        <AlertDescription>{errorMessage(session.error)}</AlertDescription>
+        <AlertDescription>
+          {errorMessage(session.error)}
+        </AlertDescription>
         <AlertAction>
           <Button
             type="button"

@@ -46,17 +46,15 @@ export type {
 } from './features/cohort-overview';
 
 export {
-  CANONICAL_PO_CODES,
   StudentPOProfile,
   StudentSnapshotsPanel,
-  buildStudentPOProfile,
+  getStudentPublicationProfile,
   getStudentPublicationScores,
   getStudentPublications,
-  normalizePoCode,
-  roundHalfUpOneDecimal,
   studentProfileErrorMessage,
   studentProfileKeys,
   useStudentPublicationScores,
+  useStudentPublicationProfile,
   useStudentPublications,
 } from './features/student-profile';
 export type {
@@ -71,6 +69,7 @@ export type {
   PublicationScopeKind,
   StudentOutcomeScore,
   StudentPOProfileItem,
+  StudentPOProfileResponse,
   StudentPOProfileProps,
   StudentPublication,
 } from './features/student-profile';

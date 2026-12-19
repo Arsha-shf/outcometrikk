@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from access.models import Role, RoleAssignment, Scope
@@ -19,6 +20,7 @@ from academic.models import (
     Department,
     Grade,
     Institution,
+    OutcomeScore,
     Program,
     ProgramCourse,
     ProgramMembership,
@@ -36,6 +38,30 @@ from academic.services import (
     PublicationService,
     SyllabusService,
 )
+from academic.services.student_profile import build_student_po_profile
+
+
+def test_student_profile_coverage_is_quantized_before_float_conversion():
+    score = SimpleNamespace(
+        level=OutcomeScore.Level.CUMULATIVE_PO,
+        status=OutcomeScore.Status.OK,
+        value=Decimal("85.000000"),
+        coverage=Decimal("0.8333"),
+        evidence={},
+        outcome_code="PO1",
+        learning_outcome_id=None,
+        numerator=Decimal("85.000000"),
+        denominator=Decimal("1.000000"),
+    )
+
+    items = build_student_po_profile(
+        [score],
+        expected_outcomes=[{"code": "PO1", "label": "Outcome 1", "description": "", "ordering": 1}],
+    )
+    item = items[0]
+
+    assert item["coverage_percent"] == 83.3
+    assert item["coverage_display"] == "83.3%"
 
 
 def _client(user=None) -> APIClient:
@@ -361,6 +387,16 @@ def test_student_profile_contract_all_11_pos_and_immutable_evidence_chain(ui03_w
     assert midterm_ev["weight"] == "60"
     assert midterm_ev["grade_version"] == 1
 
+    profile_resp = stu1_client.get(f"/api/v1/publications/{prog_pub.pk}/student-profile/")
+    assert profile_resp.status_code == 200
+    assert profile_resp["Cache-Control"] == "no-store"
+    profile_data = profile_resp.json()
+    assert profile_data["measured_count"] == 2
+    profile_by_code = {item["code"]: item for item in profile_data["items"]}
+    assert profile_by_code["PO1"]["coverage_percent"] == 100.0
+    assert profile_by_code["PO1"]["coverage_display"] == "100%"
+    assert profile_by_code["PO3"]["coverage_display"] == "—"
+
 
 def test_direct_object_and_url_manipulation_blocks_cross_student_and_draft_access(ui03_world):
     calc_svc = CalculationService()
@@ -488,3 +524,41 @@ def test_grade_correction_marks_publication_stale_without_rewriting_history(ui03
     midterm_ev = next(a for a in lo1_assessments if a["assessment_code"] == "Midterm")
     assert midterm_ev["points_earned"] == "90"
     assert midterm_ev["grade_version"] == 1
+
+
+def test_publication_exposes_manifest_hash_rounding_policy_and_threshold(ui03_world, settings):
+    settings.OUTCOME_ATTAINMENT_THRESHOLD = Decimal("60.0")
+    prog_run, _ = CalculationService().run_program(
+        program=ui03_world["program"], actor=ui03_world["coord"]
+    )
+    prog_pub, _ = PublicationService().publish(
+        actor=ui03_world["coord"],
+        run=prog_run,
+        expected_series_version=0,
+        expected_input_hash=prog_run.input_hash,
+        audience=Publication.Audience.STUDENT,
+        idempotency_key="ui16-manifest-v1",
+        term=ui03_world["term"],
+    )
+
+    data = _client(ui03_world["student1"]).get(f"/api/v1/publications/{prog_pub.pk}/").json()
+
+    assert data["input_hash"] == prog_run.input_hash
+    assert data["rounding_policy"] == "ROUND_HALF_UP"
+    assert data["attainment_threshold"] == 60.0
+    assert isinstance(data["attainment_threshold"], float)
+
+
+def test_student_grades_endpoint_returns_only_released_batches(ui03_world):
+    from academic.models import GradeBatch
+
+    released = {
+        str(pk)
+        for pk in GradeBatch.objects.filter(released_at__isnull=False).values_list("pk", flat=True)
+    }
+    resp = _client(ui03_world["student1"]).get("/api/v1/grades/?page_size=200")
+
+    assert resp.status_code == 200
+    rows = resp.json()["results"]
+    assert rows
+    assert all(str(row["batch"]) in released for row in rows)

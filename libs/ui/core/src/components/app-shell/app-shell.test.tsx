@@ -24,9 +24,9 @@ const studentNav: ShellNavItem[] = [
   { id: 'profile', label: 'PO profile', href: '/student', active: true },
   { id: 'courses', label: 'My courses', href: '/student/courses' },
   {
-    id: 'snapshots',
+    id: 'reports',
     label: 'Snapshots & reports',
-    href: '/student/snapshots',
+    href: '/student/reports',
   },
 ];
 
