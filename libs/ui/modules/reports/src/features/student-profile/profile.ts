@@ -35,7 +35,7 @@ const WEIGHTED_AVERAGE_FORMULA = 'Σ (weight × source_score) / Σ (weight)';
 /**
  * Normalizes PO codes such as "PO-1", "po 01", or "PO1" into canonical key "PO1".
  */
-export function normalizePoCode(code: string): string {
+function normalizePoCode(code: string): string {
   const match = /^po[\s_-]*0*(\d+)$/i.exec(code.trim());
   if (!match) return code.trim().toUpperCase();
   return `PO${Number.parseInt(match[1], 10)}`;

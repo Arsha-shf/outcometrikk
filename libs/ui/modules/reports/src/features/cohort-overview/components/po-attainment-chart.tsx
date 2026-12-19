@@ -23,9 +23,8 @@ import {
   type PoChartDatum,
 } from './po-attainment-chart-shapes';
 
-export { DISTRIBUTION_BANDS };
 
-export interface PoAttainmentBarChartProps {
+interface PoAttainmentBarChartProps {
   outcomes: CohortOutcomeMetric[];
 }
 

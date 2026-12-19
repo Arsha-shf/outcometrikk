@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Lock, Plus, ShieldCheck } from 'lucide-react';
 import {
   Badge,
@@ -15,14 +15,14 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Field,
-  FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
   Skeleton,
   StatusDot,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
+import {
+  CoordinatorProgramScopeToolbar,
+  CoordinatorProgramsEmptyState,
+} from '../workspace/coordinator-program-scope-presentation';
 import { useCoordinatorProgramScope } from '../workspace/use-coordinator-program-scope';
 import {
   getProgramOutcomes,
@@ -58,7 +58,6 @@ function PoSetStatusBadge({ poSet }: { poSet: ProgramOutcomeSet }) {
 }
 
 export function CoordinatorPOSetManager() {
-  const programSelectId = useId();
   const {
     workspaceQuery,
     programs,
@@ -123,42 +122,26 @@ export function CoordinatorPOSetManager() {
       <AcademicQuery.Error title="Unable to load PO sets" />
 
       <AcademicQuery.Empty>
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No authorized programs</EmptyTitle>
-            <EmptyDescription>
-              No active programs are assigned to your coordinator scope.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <CoordinatorProgramsEmptyState
+          description="No active programs are assigned to your coordinator scope."
+        />
       </AcademicQuery.Empty>
 
       <AcademicQuery.Ready>
         <div className="space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--radius-card,10px)] border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
-            <Field className="min-w-[260px] max-w-md flex-1">
-              <FieldLabel htmlFor={programSelectId}>Program scope</FieldLabel>
-              <NativeSelect
-                id={programSelectId}
-                value={activeProgramId}
-                onChange={(e) => {
-                  setSelectedProgramId(e.target.value);
-                  setSelectedSetId('');
-                }}
-              >
-                {programs.map((program) => (
-                  <NativeSelectOption key={program.id} value={program.id}>
-                    {program.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-
+          <CoordinatorProgramScopeToolbar
+            programs={programs}
+            activeProgramId={activeProgramId}
+            onProgramChange={(programId) => {
+              setSelectedProgramId(programId);
+              setSelectedSetId('');
+            }}
+          >
             <Button type="button" onClick={() => setCreateDraftOpen(true)}>
               <Plus className="size-4" aria-hidden="true" />
               New draft PO set
             </Button>
-          </div>
+          </CoordinatorProgramScopeToolbar>
 
           <AcademicQuery
             query={poSetsQuery}

@@ -25,7 +25,7 @@ import {
   isVersionConflictError,
 } from './syllabus-validation';
 
-export interface UseSyllabusMappingStudioParams {
+interface UseSyllabusMappingStudioParams {
   version: Syllabus;
   canDraft: boolean;
   programId?: string;

@@ -19,7 +19,7 @@ import {
   isMeasuredZero,
 } from './cohort-formatters';
 
-export interface CohortSummaryTableProps {
+interface CohortSummaryTableProps {
   publicationId: string;
   poSetVersion: number;
   outcomes: CohortOutcomeMetric[];

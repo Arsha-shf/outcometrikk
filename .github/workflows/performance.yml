@@ -37,110 +37,39 @@ jobs:
     name: Evaluate Triggers & Baseline
     runs-on: ubuntu-24.04
     outputs:
-      should_run: ${{ steps.eval.outputs.should_run }}
-      should_comment: ${{ steps.eval.outputs.should_comment }}
-      run_k6_smoke: ${{ steps.eval.outputs.run_k6_smoke }}
-      fail_on_regression: ${{ steps.eval.outputs.fail_on_regression }}
-      fail_on_target_miss: ${{ steps.eval.outputs.fail_on_target_miss }}
-      is_main_baseline_run: ${{ steps.eval.outputs.is_main_baseline_run }}
-      baseline_run_id: ${{ steps.baseline.outputs.baseline_run_id }}
+      should_run: ${{ steps.performance-gate.outputs.should_run }}
+      should_comment: ${{ steps.performance-gate.outputs.should_comment }}
+      run_k6_smoke: ${{ steps.performance-gate.outputs.run_k6_smoke }}
+      fail_on_regression: ${{ steps.performance-gate.outputs.fail_on_regression }}
+      fail_on_target_miss: ${{ steps.performance-gate.outputs.fail_on_target_miss }}
+      is_main_baseline_run: ${{ steps.performance-gate.outputs.is_main_baseline_run }}
+      baseline_run_id: ${{ steps.performance-gate.outputs.baseline_run_id }}
+      nextjs_baseline_run_id: ${{ steps.performance-gate.outputs.nextjs_baseline_run_id }}
     steps:
-      - name: Evaluate trigger conditions and flags
-        id: eval
-        uses: actions/github-script@v7
+      - uses: actions/checkout@v5
         with:
-          script: |
-            const eventName = context.eventName;
-            const inputs = context.payload.inputs || {};
-            const runK6 = eventName === 'workflow_dispatch'
-              ? String(inputs.run_k6_smoke ?? 'true')
-              : 'true';
-            const failOnRegression = eventName === 'workflow_dispatch'
-              ? String(inputs.fail_on_regression ?? 'true')
-              : 'true';
-            const failOnTargetMiss = eventName === 'workflow_dispatch'
-              ? String(inputs.fail_on_target_miss ?? 'false')
-              : 'false';
-            const isMainBaselineRun =
-              eventName === 'schedule' ||
-              (eventName === 'workflow_dispatch' && context.ref === 'refs/heads/main');
+          fetch-depth: 1
 
-            core.setOutput('run_k6_smoke', runK6);
-            core.setOutput('fail_on_regression', failOnRegression);
-            core.setOutput('fail_on_target_miss', failOnTargetMiss);
-            core.setOutput('is_main_baseline_run', String(isMainBaselineRun));
+      - name: Evaluate performance triggers and baselines
+        id: performance-gate
+        uses: ./.github/actions/performance-gate
 
-            if (eventName !== 'pull_request') {
-              core.info(`Running performance suite for event '${eventName}'.`);
-              core.setOutput('should_run', 'true');
-              core.setOutput('should_comment', 'false');
-              return;
-            }
-
-            const pr = context.payload.pull_request;
-            const title = pr.title || '';
-            const labels = (pr.labels || []).map((l) => l.name);
-            const isPerfPr = /^perf(\([^)]+\))?:/.test(title) || labels.includes('performance');
-            const isSameRepo = pr.head && pr.head.repo && pr.head.repo.full_name === `${context.repo.owner}/${context.repo.repo}`;
-
-            let touchesHotPath = false;
-            if (!isPerfPr) {
-              const files = await github.paginate(github.rest.pulls.listFiles, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                pull_number: pr.number,
-                per_page: 100,
-              });
-              const hotPrefixes = [
-                'apps/api/',
-                'apps/observe-perf/',
-                'libs/generics/perf/',
-                'libs/modules/access/',
-                'performance/',
-              ];
-              const hotExact = new Set([
-                'infra/compose.load.yaml',
-                '.github/workflows/performance.yml',
-              ]);
-              touchesHotPath = files.some((f) =>
-                hotExact.has(f.filename) ||
-                hotPrefixes.some((prefix) => f.filename.startsWith(prefix))
-              );
-            }
-
-            const shouldRun = isPerfPr || touchesHotPath;
-            const shouldComment = isPerfPr && Boolean(isSameRepo);
-            core.info(`PR #${pr.number}: isPerfPr=${isPerfPr}, touchesHotPath=${touchesHotPath}, shouldRun=${shouldRun}, shouldComment=${shouldComment}`);
-            core.setOutput('should_run', String(shouldRun));
-            core.setOutput('should_comment', String(shouldComment));
-
-      - name: Locate latest main baseline artifact
-        id: baseline
-        if: steps.eval.outputs.should_run == 'true'
-        uses: actions/github-script@v7
+  nextjs-bundle:
+    name: Next.js Bundle
+    needs: [gate]
+    if: needs.gate.outputs.should_run == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
         with:
-          script: |
-            try {
-              const res = await github.rest.actions.listArtifactsForRepo({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                name: 'perf-baseline-main',
-                per_page: 20,
-              });
-              const latest = (res.data.artifacts || [])
-                .filter((a) => !a.expired && a.workflow_run && a.workflow_run.head_branch === 'main')
-                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-              if (latest) {
-                core.info(`Found main baseline artifact from run ${latest.workflow_run.id} (${latest.created_at}).`);
-                core.setOutput('baseline_run_id', String(latest.workflow_run.id));
-              } else {
-                core.info('No active perf-baseline-main artifact found; running without baseline.');
-                core.setOutput('baseline_run_id', '');
-              }
-            } catch (err) {
-              core.warning(`Could not query baseline artifacts: ${err.message}`);
-              core.setOutput('baseline_run_id', '');
-            }
+          fetch-depth: 1
+
+      - name: Run Next.js bundle benchmark
+        uses: ./.github/actions/nextjs-bundle-benchmark
+        with:
+          baseline_run_id: ${{ needs.gate.outputs.nextjs_baseline_run_id }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          is_main_baseline_run: ${{ needs.gate.outputs.is_main_baseline_run }}
 
   python-benchmarks:
     name: Python Micro-Benchmarks
@@ -148,58 +77,17 @@ jobs:
     if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
-      - uses: ./.github/actions/setup-workspace
+      - name: Run Python benchmark suite
+        uses: ./.github/actions/python-benchmark
         with:
-          install-dependencies: 'false'
-
-      - name: Download main baseline artifact
-        if: needs.gate.outputs.baseline_run_id != ''
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: perf-baseline-main
-          run-id: ${{ needs.gate.outputs.baseline_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: performance/results/baseline
-
-      - name: Run Python micro-benchmarks
-        env:
-          FAIL_ON_REGRESSION: ${{ needs.gate.outputs.fail_on_regression }}
-          IS_MAIN_BASELINE_RUN: ${{ needs.gate.outputs.is_main_baseline_run }}
-        run: |
-          mkdir -p performance/results
-          ARGS=()
-
-          if [ "$IS_MAIN_BASELINE_RUN" = "true" ]; then
-            ARGS+=(--save baseline)
-          fi
-
-          if [ -d performance/results/baseline/.benchmarks ] && [ -n "$(find performance/results/baseline/.benchmarks -name '*_baseline.json' -print -quit)" ]; then
-            cp -R performance/results/baseline/.benchmarks performance/results/.benchmarks
-            ARGS+=(--compare baseline --fail-pct 20)
-            if [ "$FAIL_ON_REGRESSION" != "true" ]; then
-              ARGS+=(--no-fail)
-            fi
-          else
-            echo "No Python benchmark baseline available; recording current run without regression gating."
-          fi
-
-          ./performance/scripts/run-python-benchmarks.sh "${ARGS[@]}"
-
-      - name: Upload Python benchmark results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-python-${{ github.run_id }}
-          path: |
-            performance/results/python-benchmarks.json
-            performance/results/.benchmarks/**
-          if-no-files-found: ignore
-          retention-days: 1
+          baseline_run_id: ${{ needs.gate.outputs.baseline_run_id }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          fail_on_regression: ${{ needs.gate.outputs.fail_on_regression }}
+          is_main_baseline_run: ${{ needs.gate.outputs.is_main_baseline_run }}
 
   db-query-plans:
     name: DB Query Plans & Budgets
@@ -207,67 +95,17 @@ jobs:
     if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
-      - uses: ./.github/actions/setup-workspace
+      - name: Run database query-plan suite
+        uses: ./.github/actions/db-query-benchmark
         with:
-          install-dependencies: 'false'
-
-      - uses: ./.github/actions/setup-db
-        with:
-          database: outcometrik_perf
-          django-debug: 'false'
-
-      - name: Download main baseline artifact
-        if: needs.gate.outputs.baseline_run_id != ''
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: perf-baseline-main
-          run-id: ${{ needs.gate.outputs.baseline_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: performance/results/baseline
-
-      - name: Run PostgreSQL query-plan benchmarks
-        env:
-          POSTGRES_DB: outcometrik_perf
-          FAIL_ON_REGRESSION: ${{ needs.gate.outputs.fail_on_regression }}
-          FAIL_ON_TARGET_MISS: ${{ needs.gate.outputs.fail_on_target_miss }}
-        run: |
-          ARGS=(
-            --machine-note "GitHub Actions ubuntu-24.04 / PG 16"
-            --iterations 10
-            --warmup 2
-            --scoring-iterations 3
-          )
-
-          if [ -f performance/results/baseline/db-benchmark-results.json ]; then
-            ARGS+=(--baseline performance/results/baseline/db-benchmark-results.json)
-            if [ "$FAIL_ON_REGRESSION" = "true" ]; then
-              ARGS+=(--fail-on-regression)
-            fi
-          else
-            echo "No DB benchmark baseline available; recording current run without regression gating."
-          fi
-
-          if [ "$FAIL_ON_TARGET_MISS" = "true" ]; then
-            ARGS+=(--fail-on-target-miss)
-          fi
-
-          ./performance/scripts/run-db-benchmark.sh "${ARGS[@]}"
-
-      - name: Upload DB benchmark results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-db-${{ github.run_id }}
-          path: |
-            performance/results/db-benchmark-results.json
-            performance/results/db-benchmark-results.md
-          if-no-files-found: ignore
-          retention-days: 1
+          baseline_run_id: ${{ needs.gate.outputs.baseline_run_id }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          fail_on_regression: ${{ needs.gate.outputs.fail_on_regression }}
+          fail_on_target_miss: ${{ needs.gate.outputs.fail_on_target_miss }}
 
   k6-smoke:
     name: k6 Smoke Load Test
@@ -275,49 +113,18 @@ jobs:
     if: needs.gate.outputs.should_run == 'true' && needs.gate.outputs.run_k6_smoke == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
-      - uses: ./.github/actions/setup-workspace
-
-      - name: Generate ephemeral load-stack credentials
-        run: |
-          DJANGO_SECRET="$(openssl rand -hex 32)"
-          PG_PASS="$(openssl rand -hex 16)"
-          USER_PASS="$(openssl rand -hex 16)"
-          echo "::add-mask::$DJANGO_SECRET"
-          echo "::add-mask::$PG_PASS"
-          echo "::add-mask::$USER_PASS"
-          {
-            echo "DJANGO_SECRET_KEY=$DJANGO_SECRET"
-            echo "POSTGRES_PASSWORD=$PG_PASS"
-            echo "PERF_USER_PASSWORD=$USER_PASS"
-          } >> "$GITHUB_ENV"
-
-      - name: Run k6 smoke scenario against isolated Gunicorn + PG 16 stack
-        env:
-          K6_SUMMARY_PATH: performance/results/k6-smoke-summary.json
-          PERF_ENFORCE_LATENCY_TARGETS: ${{ needs.gate.outputs.fail_on_target_miss }}
-        run: ./performance/scripts/run-k6-load.sh --scenario smoke --seed
-
-      - name: Tear down load-test containers
-        if: always()
-        run: |
-          docker compose -f infra/compose.yaml -f infra/compose.load.yaml down -v --remove-orphans || true
-
-      - name: Upload k6 smoke summary
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Run k6 smoke suite
+        uses: ./.github/actions/k6-smoke-benchmark
         with:
-          name: perf-k6-${{ github.run_id }}
-          path: performance/results/k6-smoke-summary.json
-          if-no-files-found: ignore
-          retention-days: 1
+          fail_on_target_miss: ${{ needs.gate.outputs.fail_on_target_miss }}
 
   summary:
     name: Performance Summary & Artifacts
-    needs: [gate, python-benchmarks, db-query-plans, k6-smoke]
+    needs: [gate, nextjs-bundle, python-benchmarks, db-query-plans, k6-smoke]
     if: always() && needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -325,146 +132,19 @@ jobs:
       actions: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
-      - name: Download Python benchmark artifact
-        uses: actions/download-artifact@v4
-        continue-on-error: true
+      - name: Publish performance summary and artifacts
+        uses: ./.github/actions/performance-summary
         with:
-          name: perf-python-${{ github.run_id }}
-          path: performance/results
-
-      - name: Download DB benchmark artifact
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: perf-db-${{ github.run_id }}
-          path: performance/results
-
-      - name: Download k6 smoke artifact
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: perf-k6-${{ github.run_id }}
-          path: performance/results
-
-      - name: Download main baseline artifact for delta table
-        if: needs.gate.outputs.baseline_run_id != ''
-        uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: perf-baseline-main
-          run-id: ${{ needs.gate.outputs.baseline_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: performance/results/baseline
-
-      - name: Render unified Markdown summary
-        env:
-          FAIL_ON_TARGET_MISS: ${{ needs.gate.outputs.fail_on_target_miss }}
-          PY_STATUS: ${{ needs.python-benchmarks.result }}
-          DB_STATUS: ${{ needs.db-query-plans.result }}
-          K6_STATUS: ${{ needs.k6-smoke.result }}
-        run: |
-          ARGS=(
-            --python-json performance/results/python-benchmarks.json
-            --python-baseline-json performance/results/baseline/python-benchmarks.json
-            --db-json performance/results/db-benchmark-results.json
-            --k6-json performance/results/k6-smoke-summary.json
-            --targets-file performance/thresholds/targets.json
-            --python-status "$PY_STATUS"
-            --db-status "$DB_STATUS"
-            --k6-status "$K6_STATUS"
-            --output-markdown performance/results/ci-summary.md
-          )
-          if [ "$FAIL_ON_TARGET_MISS" = "true" ]; then
-            ARGS+=(--fail-on-target-miss)
-          fi
-          python3 performance/scripts/render_ci_summary.py "${ARGS[@]}"
-
-      - name: Upload consolidated performance results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-results-${{ github.run_id }}
-          path: |
-            performance/results/**
-            !performance/results/baseline/**
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Publish main baseline artifact
-        if: >-
-          needs.gate.outputs.is_main_baseline_run == 'true' &&
-          needs.python-benchmarks.result == 'success' &&
-          needs.db-query-plans.result == 'success'
-        uses: actions/upload-artifact@v4
-        with:
-          name: perf-baseline-main
-          path: |
-            performance/results/python-benchmarks.json
-            performance/results/.benchmarks/**
-            performance/results/db-benchmark-results.json
-            performance/results/k6-smoke-summary.json
-          if-no-files-found: warn
-          retention-days: 90
-
-      - name: Post or update PR performance summary comment
-        if: >-
-          needs.gate.outputs.should_comment == 'true' &&
-          github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('node:fs');
-            const summaryPath = 'performance/results/ci-summary.md';
-            if (!fs.existsSync(summaryPath)) {
-              core.warning('Summary Markdown not found; skipping PR comment.');
-              return;
-            }
-            const body = fs.readFileSync(summaryPath, 'utf8');
-            const marker = '<!-- outcometrik-perf-summary -->';
-            const prNumber = context.payload.pull_request.number;
-
-            try {
-              const comments = await github.paginate(github.rest.issues.listComments, {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: prNumber,
-                per_page: 100,
-              });
-              const existing = comments.find(
-                (c) => c.user && c.user.type === 'Bot' && c.body && c.body.includes(marker)
-              );
-              if (existing) {
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: existing.id,
-                  body,
-                });
-                core.info(`Updated existing performance summary comment ${existing.id}.`);
-              } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: prNumber,
-                  body,
-                });
-                core.info(`Created performance summary comment on PR #${prNumber}.`);
-              }
-            } catch (err) {
-              core.warning(`Unable to post PR summary comment (likely read-only token): ${err.message}`);
-            }
-
-      - name: Enforce benchmark job status
-        env:
-          PY_STATUS: ${{ needs.python-benchmarks.result }}
-          DB_STATUS: ${{ needs.db-query-plans.result }}
-          K6_STATUS: ${{ needs.k6-smoke.result }}
-        run: |
-          if [ "$PY_STATUS" = "failure" ] || [ "$DB_STATUS" = "failure" ] || [ "$K6_STATUS" = "failure" ]; then
-            echo "One or more performance jobs failed (python=$PY_STATUS, db=$DB_STATUS, k6=$K6_STATUS)." >&2
-            exit 1
-          fi
+          baseline_run_id: ${{ needs.gate.outputs.baseline_run_id }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          fail_on_target_miss: ${{ needs.gate.outputs.fail_on_target_miss }}
+          python_status: ${{ needs.python-benchmarks.result }}
+          db_status: ${{ needs.db-query-plans.result }}
+          k6_status: ${{ needs.k6-smoke.result }}
+          nextjs_status: ${{ needs.nextjs-bundle.result }}
+          is_main_baseline_run: ${{ needs.gate.outputs.is_main_baseline_run }}
+          should_comment: ${{ needs.gate.outputs.should_comment }}

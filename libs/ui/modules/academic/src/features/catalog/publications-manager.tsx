@@ -1,21 +1,14 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useId, useMemo } from 'react';
-import {
-  Badge,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Field,
-  FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
-  Skeleton,
-} from '@outcometrik/ui';
+import { useMemo } from 'react';
+import { Badge, Skeleton } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import { getAllSyllabi } from '../syllabus/api';
+import {
+  CoordinatorProgramScopeToolbar,
+  CoordinatorProgramsEmptyState,
+} from '../workspace/coordinator-program-scope-presentation';
 import { useCoordinatorProgramScope } from '../workspace/use-coordinator-program-scope';
 import { getCatalogRows } from './api';
 import {
@@ -28,7 +21,6 @@ import { ReadinessGatesCard } from './publications/readiness-gates-card';
 import { RunPublishCard } from './publications/run-publish-card';
 
 export function CoordinatorPublicationsManager() {
-  const programSelectId = useId();
   const {
     workspaceQuery,
     programs,
@@ -137,34 +129,18 @@ export function CoordinatorPublicationsManager() {
       <AcademicQuery.Error title="Unable to load publications workspace" />
 
       <AcademicQuery.Empty>
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No authorized programs</EmptyTitle>
-            <EmptyDescription>
-              No active programs are assigned to your coordinator scope.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <CoordinatorProgramsEmptyState
+          description="No active programs are assigned to your coordinator scope."
+        />
       </AcademicQuery.Empty>
 
       <AcademicQuery.Ready>
         <div className="space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--radius-card,10px)] border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
-            <Field className="min-w-[260px] max-w-md flex-1">
-              <FieldLabel htmlFor={programSelectId}>Program scope</FieldLabel>
-              <NativeSelect
-                id={programSelectId}
-                value={activeProgramId}
-                onChange={(e) => setSelectedProgramId(e.target.value)}
-              >
-                {programs.map((program) => (
-                  <NativeSelectOption key={program.id} value={program.id}>
-                    {program.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-
+          <CoordinatorProgramScopeToolbar
+            programs={programs}
+            activeProgramId={activeProgramId}
+            onProgramChange={setSelectedProgramId}
+          >
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {activePoSet && (
                 <Badge variant="secondary" className="tabular-mono">
@@ -172,7 +148,7 @@ export function CoordinatorPublicationsManager() {
                 </Badge>
               )}
             </div>
-          </div>
+          </CoordinatorProgramScopeToolbar>
 
           <div className="grid gap-6 lg:grid-cols-2">
             <ReadinessGatesCard

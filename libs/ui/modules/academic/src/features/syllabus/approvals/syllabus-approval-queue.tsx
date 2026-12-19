@@ -45,14 +45,14 @@ import { SyllabusStatusDot } from './validation';
 
 type QueueFilter = 'draft' | 'approved' | 'all';
 
-export interface QueueOfferingSummary {
+interface QueueOfferingSummary {
   id: string;
   label: string;
   course: string;
   term: string;
 }
 
-export interface SyllabusApprovalQueueProps {
+interface SyllabusApprovalQueueProps {
   syllabiQuery: QueryLike<Syllabus[]>;
   syllabi: Syllabus[];
   offeringById: Map<string, QueueOfferingSummary>;

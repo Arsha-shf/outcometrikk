@@ -1,10 +1,10 @@
-export interface AssessmentLike {
+interface AssessmentLike {
   id: string;
   title: string;
   points_possible: string;
 }
 
-export interface ReleasedGradeLike {
+interface ReleasedGradeLike {
   assessment: string;
   assessment_title: string;
   state: string;
@@ -12,9 +12,9 @@ export interface ReleasedGradeLike {
   points_possible?: string | null;
 }
 
-export type AssessmentRowKind = 'scored' | 'pending' | 'state';
+type AssessmentRowKind = 'scored' | 'pending' | 'state';
 
-export interface AssessmentRow {
+interface AssessmentRow {
   id: string;
   title: string;
   kind: AssessmentRowKind;

@@ -37,7 +37,7 @@ export function isSafeInternalPath(path: string | null | undefined): path is str
   return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\');
 }
 
-export function workspaceRoleForPath(path: string): WorkspaceRole | null {
+function workspaceRoleForPath(path: string): WorkspaceRole | null {
   for (const [role, prefix] of Object.entries(ROLE_ROUTE_PREFIX) as [
     WorkspaceRole,
     string,

@@ -5,7 +5,6 @@ export {
   buildALoBaseline,
   buildLoPoBaseline,
   computeLiveMappingDiagnostics,
-  formatWeightNumber,
   getNextMatrixCellCoord,
   isALoCellDirty,
   isLoPoCellDirty,

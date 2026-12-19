@@ -122,13 +122,13 @@ docker compose -f infra/compose.yaml -f infra/compose.load.yaml exec db-perf \
 The default Stage 1 observability stack (`Prometheus` + `postgres_exporter` + `Grafana`) stays lightweight.
 Enable Stages 2–4 selectively via Docker Compose profiles on `infra/observability/compose.observability.yaml`:
 
-| Profile | Services | Purpose |
-| --- | --- | --- |
-| *(default)* | `prometheus`, `postgres-exporter`, `grafana` | Stage 1 load & PostgreSQL metrics |
-| `infra` | `node-exporter`, `cadvisor` | Stage 2 host & per-container CPU/memory/throttling/I/O |
-| `tracing` | `otel-collector`, `tempo`, `loki` | Stage 3 OTLP traces, correlated JSON logs, span metrics |
-| `profiling` | `pyroscope` | Stage 4 continuous CPU/memory profiling backend |
-| `observability-full` | All of the above | Full Stages 1–4 stack |
+| Profile              | Services                                     | Purpose                                                 |
+| -------------------- | -------------------------------------------- | ------------------------------------------------------- |
+| _(default)_          | `prometheus`, `postgres-exporter`, `grafana` | Stage 1 load & PostgreSQL metrics                       |
+| `infra`              | `node-exporter`, `cadvisor`                  | Stage 2 host & per-container CPU/memory/throttling/I/O  |
+| `tracing`            | `otel-collector`, `tempo`, `loki`            | Stage 3 OTLP traces, correlated JSON logs, span metrics |
+| `profiling`          | `pyroscope`                                  | Stage 4 continuous CPU/memory profiling backend         |
+| `observability-full` | All of the above                             | Full Stages 1–4 stack                                   |
 
 ### Enabling OpenTelemetry & Pyroscope (Opt-In)
 
@@ -221,18 +221,53 @@ Provisional budgets live in `performance/thresholds/targets.json`. Pass `--fail-
 to `perf_measure` to enforce them in local runs or CI; k6 scenarios import the same file
 automatically.
 
-## 7. CI Performance Workflow (`.github/workflows/performance.yml`)
+## 7. Next.js Bundle Benchmark
+
+The whole-app Next.js analyzer job captures route-attributed compressed JavaScript and compares
+matching routes with the most recent scheduled or manually refreshed `main` snapshot. It runs as
+an independent job in `.github/workflows/performance.yml` when a PR changes `apps/web/`, `libs/ui/`,
+or `performance/` (and during scheduled/manual performance runs).
+
+Run locally from the repository root:
+
+```bash
+# Capture and report the current whole-app snapshot
+./performance/scripts/run-next-bundle-benchmark.sh
+
+# Compare against an earlier analyzer export and fail on a >5% aggregate increase
+NEXT_BUNDLE_BASELINE=performance/results/nextjs-bundle-baseline.jsonl.gz \
+NEXT_BUNDLE_MAX_INCREASE_PERCENT=5 \
+  ./performance/scripts/run-next-bundle-benchmark.sh
+```
+
+The runner saves the Next analyzer export, JSON comparison, and Markdown report under
+`performance/results/`. The CI job retains run-specific reports for 30 days and the refreshed main
+baseline for 90 days. The 5% CI gate applies to the route-attributed aggregate across routes present
+in both snapshots; added and removed routes are reported separately.
+
+The metric includes only exact `[client-fs]` JavaScript chunk attribution. It is build evidence, not
+observed network transfer, request timing, Cloudflare Worker startup, or Core Web Vitals. CSS, fonts,
+runtime files, and unsupported outputs are excluded and their coverage is listed in the report.
+
+## 8. CI Performance Workflow (`.github/workflows/performance.yml`)
 
 GitHub Actions automates regression detection, budget checks, artifact archiving, and Markdown
-reporting across three focused jobs on `ubuntu-24.04`: `python-benchmarks`, `db-query-plans`,
-and `k6-smoke`, followed by a `summary` job powered by `performance/scripts/render_ci_summary.py`.
+reporting across four focused jobs on `ubuntu-24.04`: `python-benchmarks`, `db-query-plans`,
+`k6-smoke`, and `nextjs-bundle`, followed by a `summary` job powered by
+`performance/scripts/render_ci_summary.py` and the Next.js bundle report.
+
+The workflow keeps orchestration in this file and runs the trigger gate, benchmark suites, summary,
+and PR comment publishing through local composite actions under `.github/actions/`.
+The consolidated report includes a dedicated improvement section for faster Python benchmarks,
+lower database and k6 p95 latency, and reduced Next.js route-attributed JavaScript when matching
+baselines are available, alongside threshold and regression status.
 
 ### Triggers
 
 - **Pull Requests (`pull_request`)**: runs automatically when either:
   - The PR title matches `^perf(\([^)]+\))?:` or the PR has the `performance` label, **or**
-  - Changed files touch hot paths: `apps/api/**`, `apps/observe-perf/**`, `libs/generics/perf/**`,
-    `libs/modules/access/**`, `performance/**`, `infra/compose.load.yaml`, or
+  - Changed files touch hot paths: `apps/api/**`, `apps/web/**`, `apps/observe-perf/**`, `libs/generics/perf/**`,
+    `libs/modules/access/**`, `libs/ui/**`, `performance/**`, `infra/compose.load.yaml`, or
     `.github/workflows/performance.yml`.
 - **Weekly Baseline Refresh (`schedule`)**: runs every Monday at `03:00 UTC` on `main` and
   publishes the `perf-baseline-main` artifact for subsequent PR comparisons.
@@ -244,10 +279,15 @@ and `k6-smoke`, followed by a `summary` job powered by `performance/scripts/rend
   - `fail_on_target_miss` (default `false`): fail when any DB workload exceeds its provisional
     `p95_ms` or `max_queries` budget in `performance/thresholds/targets.json`.
 
+The Next.js bundle job runs on those same PR triggers and compares with its own main artifact. It
+fails when matched-route aggregate compressed JavaScript attribution grows by more than 5%; if no
+main snapshot exists, the current run establishes one without a regression check.
+
 ### PR Summary Comments & Job Summaries
 
 - Every run writes a compact Markdown report (suite status badges, Python mean/median deltas,
-  DB p50/p95/query-count budgets, and k6 error rate / dropped iterations / threshold table) to
+  DB p50/p95/query-count budgets, k6 error rate / dropped iterations / threshold table, and the
+  whole-app Next.js bundle comparison) to
   `$GITHUB_STEP_SUMMARY`.
 - On same-repo PRs titled `perf(<module>): ...` (or labeled `performance`), the `summary` job
   posts or updates a single comment in-place using the hidden marker
@@ -258,9 +298,12 @@ and `k6-smoke`, followed by a `summary` job powered by `performance/scripts/rend
 
 - Every workflow run uploads `perf-results-<run_id>` (retained for 30 days, even on failure)
   containing `python-benchmarks.json`, `db-benchmark-results.json`, `db-benchmark-results.md`,
-  `k6-smoke-summary.json`, and `ci-summary.md`.
+  `k6-smoke-summary.json`, `nextjs-bundle.jsonl.gz`, `nextjs-bundle.json`, `nextjs-bundle.md`, and
+  `ci-summary.md`.
 - Scheduled/manual `main` runs also publish `perf-baseline-main` (retained for 90 days) when
   Python and DB suites succeed.
+- Scheduled/manual `main` runs publish `perf-nextjs-baseline` (retained for 90 days) when the
+  Next.js analysis succeeds.
 - Inspect locally via GitHub CLI:
 
 ```bash

@@ -1,0 +1,70 @@
+name: Run Python benchmarks
+description: Install benchmark tooling, compare with the main baseline, and retain results.
+
+inputs:
+  baseline_run_id:
+    description: Workflow run containing the latest main Python and DB baseline.
+    required: false
+    default: ''
+  github_token:
+    description: Token used to download a baseline artifact from another workflow run.
+    required: true
+  fail_on_regression:
+    description: Whether a Python benchmark regression should fail this job.
+    required: true
+  is_main_baseline_run:
+    description: Whether this run should save a refreshed Python baseline.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-workspace
+      with:
+        install-dependencies: 'false'
+
+    - name: Download main baseline artifact
+      if: inputs.baseline_run_id != ''
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-baseline-main
+        run-id: ${{ inputs.baseline_run_id }}
+        github-token: ${{ inputs.github_token }}
+        path: performance/results/baseline
+
+    - name: Run Python micro-benchmarks
+      env:
+        FAIL_ON_REGRESSION: ${{ inputs.fail_on_regression }}
+        IS_MAIN_BASELINE_RUN: ${{ inputs.is_main_baseline_run }}
+      shell: bash
+      run: |
+        mkdir -p performance/results
+        ARGS=()
+
+        if [ "$IS_MAIN_BASELINE_RUN" = "true" ]; then
+          ARGS+=(--save baseline)
+        fi
+
+        if [ -d performance/results/baseline/.benchmarks ] && [ -n "$(find performance/results/baseline/.benchmarks -name '*_baseline.json' -print -quit)" ]; then
+          cp -R performance/results/baseline/.benchmarks performance/results/.benchmarks
+          ARGS+=(--compare baseline --fail-pct 20)
+          if [ "$FAIL_ON_REGRESSION" != "true" ]; then
+            ARGS+=(--no-fail)
+          fi
+        else
+          echo "No Python benchmark baseline available; recording current run without regression gating."
+        fi
+
+        ./performance/scripts/run-python-benchmarks.sh "${ARGS[@]}"
+
+    - name: Upload Python benchmark results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-python-${{ github.run_id }}
+        path: |
+          performance/results/python-benchmarks.json
+          performance/results/.benchmarks/**
+        if-no-files-found: ignore
+        retention-days: 1

@@ -1,0 +1,153 @@
+name: Publish performance summary
+description: Gather benchmark artifacts, render the run summary, and publish eligible baselines and PR comments.
+
+inputs:
+  baseline_run_id:
+    description: Workflow run containing the latest main Python and DB baseline.
+    required: false
+    default: ''
+  github_token:
+    description: Token used to download baselines and publish PR comments.
+    required: true
+  fail_on_target_miss:
+    description: Whether DB target misses should fail this run.
+    required: true
+  python_status:
+    description: Result of the Python benchmark job.
+    required: true
+  db_status:
+    description: Result of the database benchmark job.
+    required: true
+  k6_status:
+    description: Result of the k6 smoke job.
+    required: true
+  nextjs_status:
+    description: Result of the Next.js bundle job.
+    required: true
+  is_main_baseline_run:
+    description: Whether this run should publish refreshed main baselines.
+    required: true
+  should_comment:
+    description: Whether to post a performance PR summary comment.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download Python benchmark artifact
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-python-${{ github.run_id }}
+        path: performance/results
+
+    - name: Download DB benchmark artifact
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-db-${{ github.run_id }}
+        path: performance/results
+
+    - name: Download k6 smoke artifact
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-k6-${{ github.run_id }}
+        path: performance/results
+
+    - name: Download Next.js bundle result
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-nextjs-${{ github.run_id }}
+        path: performance/results
+
+    - name: Download main baseline artifact for delta table
+      if: inputs.baseline_run_id != ''
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-baseline-main
+        run-id: ${{ inputs.baseline_run_id }}
+        github-token: ${{ inputs.github_token }}
+        path: performance/results/baseline
+
+    - name: Render unified Markdown summary
+      env:
+        FAIL_ON_TARGET_MISS: ${{ inputs.fail_on_target_miss }}
+        PY_STATUS: ${{ inputs.python_status }}
+        DB_STATUS: ${{ inputs.db_status }}
+        K6_STATUS: ${{ inputs.k6_status }}
+        NEXTJS_STATUS: ${{ inputs.nextjs_status }}
+      shell: bash
+      run: |
+        ARGS=(
+          --python-json performance/results/python-benchmarks.json
+          --python-baseline-json performance/results/baseline/python-benchmarks.json
+          --db-json performance/results/db-benchmark-results.json
+          --k6-json performance/results/k6-smoke-summary.json
+          --k6-baseline-json performance/results/baseline/k6-smoke-summary.json
+          --nextjs-json performance/results/nextjs-bundle.json
+          --targets-file performance/thresholds/targets.json
+          --python-status "$PY_STATUS"
+          --db-status "$DB_STATUS"
+          --k6-status "$K6_STATUS"
+          --output-markdown performance/results/ci-summary.md
+        )
+        if [ "$FAIL_ON_TARGET_MISS" = "true" ]; then
+          ARGS+=(--fail-on-target-miss)
+        fi
+        python3 performance/scripts/render_ci_summary.py "${ARGS[@]}"
+
+    - name: Append Next.js bundle summary
+      if: always() && hashFiles('performance/results/nextjs-bundle.md') != ''
+      shell: bash
+      run: |
+        cat performance/results/nextjs-bundle.md >> performance/results/ci-summary.md
+        cat performance/results/nextjs-bundle.md >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload consolidated performance results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-results-${{ github.run_id }}
+        path: |
+          performance/results/**
+          !performance/results/baseline/**
+        if-no-files-found: warn
+        retention-days: 30
+
+    - name: Publish main baseline artifact
+      if: >-
+        inputs.is_main_baseline_run == 'true' &&
+        inputs.python_status == 'success' &&
+        inputs.db_status == 'success'
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-baseline-main
+        path: |
+          performance/results/python-benchmarks.json
+          performance/results/.benchmarks/**
+          performance/results/db-benchmark-results.json
+          performance/results/k6-smoke-summary.json
+        if-no-files-found: warn
+        retention-days: 90
+
+    - name: Post or update PR performance summary comment
+      if: inputs.should_comment == 'true' && github.event_name == 'pull_request'
+      uses: ./.github/actions/post-performance-summary
+      with:
+        github_token: ${{ inputs.github_token }}
+
+    - name: Enforce benchmark job status
+      env:
+        PY_STATUS: ${{ inputs.python_status }}
+        DB_STATUS: ${{ inputs.db_status }}
+        K6_STATUS: ${{ inputs.k6_status }}
+        NEXTJS_STATUS: ${{ inputs.nextjs_status }}
+      shell: bash
+      run: |
+        if [ "$PY_STATUS" = "failure" ] || [ "$DB_STATUS" = "failure" ] || [ "$K6_STATUS" = "failure" ] || [ "$NEXTJS_STATUS" = "failure" ]; then
+          echo "One or more performance jobs failed (python=$PY_STATUS, db=$DB_STATUS, k6=$K6_STATUS, nextjs=$NEXTJS_STATUS)." >&2
+          exit 1
+        fi

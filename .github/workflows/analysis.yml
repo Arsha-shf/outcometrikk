@@ -1,4 +1,4 @@
-name: Frontend Analysis
+name: Static Analysis
 
 on:
   pull_request:
@@ -45,7 +45,7 @@ jobs:
       matrix:
         language: [python, javascript-typescript]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # paths-filter resolves changed files from the local git history on push events.
           fetch-depth: 0
@@ -72,13 +72,14 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           # Fallow needs the comparison ref locally to compute the merge base.
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Run Fallow on changed files
         env:
           FALLOW_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}

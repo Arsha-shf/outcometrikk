@@ -16,7 +16,6 @@
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.7",
     "@nx/eslint": "24.1.0",
     "@nx/next": "24.1.0",
     "@nx/workspace": "24.1.0",

@@ -33,7 +33,7 @@ jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - uses: ./.github/actions/setup-workspace
@@ -41,7 +41,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - uses: ./.github/actions/setup-workspace
@@ -68,12 +68,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - uses: ./.github/actions/setup-workspace
       - run: pnpm nx run-many -t test --projects=web,ui-api,ui-core,ui-access,ui-academic,ui-reports,ui-system --parallel=3 --skip-nx-cache -- --coverage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: vitest-coverage-reports
           path: |
@@ -89,7 +89,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - uses: ./.github/actions/setup-workspace
@@ -99,7 +99,7 @@ jobs:
     needs: [lint, test, build]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 1
       - uses: ./.github/actions/setup-workspace
@@ -113,7 +113,7 @@ jobs:
           name: E2E Tests (Playwright)
           path: 'apps/web/reports/junit-e2e.xml'
       - name: Upload Playwright report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         if: ${{ !cancelled() }}
         with:
           name: playwright-report

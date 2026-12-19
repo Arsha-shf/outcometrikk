@@ -1,0 +1,48 @@
+name: Run k6 smoke benchmark
+description: Set up ephemeral load credentials, run isolated k6 smoke traffic, and retain the summary.
+
+inputs:
+  fail_on_target_miss:
+    description: Whether to enforce latency targets in the k6 smoke run.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-workspace
+
+    - name: Generate ephemeral load-stack credentials
+      shell: bash
+      run: |
+        DJANGO_SECRET="$(openssl rand -hex 32)"
+        PG_PASS="$(openssl rand -hex 16)"
+        USER_PASS="$(openssl rand -hex 16)"
+        echo "::add-mask::$DJANGO_SECRET"
+        echo "::add-mask::$PG_PASS"
+        echo "::add-mask::$USER_PASS"
+        {
+          echo "DJANGO_SECRET_KEY=$DJANGO_SECRET"
+          echo "POSTGRES_PASSWORD=$PG_PASS"
+          echo "PERF_USER_PASSWORD=$USER_PASS"
+        } >> "$GITHUB_ENV"
+
+    - name: Run k6 smoke scenario against isolated Gunicorn + PG 16 stack
+      env:
+        K6_SUMMARY_PATH: performance/results/k6-smoke-summary.json
+        PERF_ENFORCE_LATENCY_TARGETS: ${{ inputs.fail_on_target_miss }}
+      shell: bash
+      run: ./performance/scripts/run-k6-load.sh --scenario smoke --seed
+
+    - name: Tear down load-test containers
+      if: always()
+      shell: bash
+      run: docker compose -f infra/compose.yaml -f infra/compose.load.yaml down -v --remove-orphans || true
+
+    - name: Upload k6 smoke summary
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-k6-${{ github.run_id }}
+        path: performance/results/k6-smoke-summary.json
+        if-no-files-found: ignore
+        retention-days: 1

@@ -17,7 +17,7 @@ export interface StatsStoreState {
   setPage: (page: number) => void;
 }
 
-export function createStatsStore(): StoreApi<StatsStoreState> {
+function createStatsStore(): StoreApi<StatsStoreState> {
   return createStore<StatsStoreState>((set) => ({
     search: '',
     page: 1,

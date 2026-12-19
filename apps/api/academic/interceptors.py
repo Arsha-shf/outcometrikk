@@ -27,7 +27,7 @@ class AppLogger:
 
 
 def intercept_logging(operation_name: str | None = None) -> Callable:
-    """Execution timing and audit logging interceptor (analogous to NestJS LoggingInterceptor)."""
+    """Execution timing and audit logging interceptor (analogous to LoggingInterceptor)."""
 
     def decorator(view_func: Callable) -> Callable:
         @functools.wraps(view_func)

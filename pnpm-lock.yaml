@@ -197,9 +197,6 @@ importers:
 
   .:
     devDependencies:
-      '@eslint/eslintrc':
-        specifier: ^3.3.7
-        version: 3.3.7(supports-color@10.2.2)
       '@nx/eslint':
         specifier: 24.1.0
         version: 24.1.0(@babel/traverse@7.29.16(supports-color@10.2.2))(@zkochan/js-yaml@0.0.7)(eslint@9.39.5(jiti@2.7.0)(supports-color@10.2.2))(nx@24.1.0(typescript@5.9.3))(supports-color@10.2.2)

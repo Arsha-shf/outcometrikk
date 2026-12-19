@@ -7,7 +7,6 @@ export {
   isDraftDirty,
   paginateRoster,
   sortRosterDeterministically,
-  stateLabel,
   validateGradeDraft,
   type CellValidationResult,
   type GradeDraft,

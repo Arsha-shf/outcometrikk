@@ -6,11 +6,10 @@ import {
   AlertDescription,
   BrandCrest,
   Button,
-  Field,
+  EmailField,
   FieldError,
   FieldGroup,
-  FieldLabel,
-  Input,
+  PasswordField,
   ThemeToggle,
 } from '@outcometrik/ui';
 import { errorMessage, type Session } from './api';
@@ -80,54 +79,44 @@ export function SignIn({
 
           <form onSubmit={flow.handleSubmit} noValidate>
             <FieldGroup className="gap-4">
-              <Field data-invalid={usernameInvalid || undefined}>
-                <FieldLabel htmlFor="login-username">
-                  Institutional email
-                </FieldLabel>
-                <Input
-                  ref={flow.usernameInputRef}
-                  id="login-username"
-                  name="username"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="name.surname@acibadem.edu.tr"
-                  maxLength={150}
-                  value={flow.username}
-                  onChange={(e) => flow.updateUsername(e.target.value)}
-                  aria-invalid={usernameInvalid || undefined}
-                  aria-describedby={
-                    flow.fieldErrors.username
-                      ? 'login-username-error'
-                      : undefined
-                  }
-                />
+              <EmailField
+                id="login-username"
+                label="Institutional email"
+                name="username"
+                required={false}
+                autoComplete="username"
+                placeholder="name.surname@acibadem.edu.tr"
+                maxLength={150}
+                value={flow.username}
+                onChange={(e) => flow.updateUsername(e.target.value)}
+                aria-invalid={usernameInvalid || undefined}
+                aria-describedby={
+                  flow.fieldErrors.username ? 'login-username-error' : undefined
+                }
+                fieldProps={{ 'data-invalid': usernameInvalid || undefined }}
+                ref={flow.usernameInputRef}
+              >
                 {flow.fieldErrors.username && (
                   <FieldError id="login-username-error">
                     {flow.fieldErrors.username}
                   </FieldError>
                 )}
-              </Field>
+              </EmailField>
 
-              <Field data-invalid={passwordInvalid || undefined}>
-                <FieldLabel htmlFor="login-password">Password</FieldLabel>
-                <div className="relative">
-                  <Input
-                    ref={flow.passwordInputRef}
-                    id="login-password"
-                    name="password"
-                    type={flow.showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    maxLength={1024}
-                    value={flow.password}
-                    onChange={(e) => flow.updatePassword(e.target.value)}
-                    aria-invalid={passwordInvalid || undefined}
-                    aria-describedby={
-                      flow.fieldErrors.password
-                        ? 'login-password-error'
-                        : undefined
-                    }
-                    className="pr-10"
-                  />
+              <PasswordField
+                ref={flow.passwordInputRef}
+                id="login-password"
+                type={flow.showPassword ? 'text' : 'password'}
+                maxLength={1024}
+                value={flow.password}
+                onChange={(e) => flow.updatePassword(e.target.value)}
+                aria-invalid={passwordInvalid || undefined}
+                aria-describedby={
+                  flow.fieldErrors.password ? 'login-password-error' : undefined
+                }
+                className="pr-10"
+                fieldProps={{ 'data-invalid': passwordInvalid || undefined }}
+                inputAdornment={
                   <button
                     type="button"
                     onClick={() => flow.setShowPassword((prev) => !prev)}
@@ -143,13 +132,14 @@ export function SignIn({
                       <EyeIcon className="size-4" aria-hidden="true" />
                     )}
                   </button>
-                </div>
+                }
+              >
                 {flow.fieldErrors.password && (
                   <FieldError id="login-password-error">
                     {flow.fieldErrors.password}
                   </FieldError>
                 )}
-              </Field>
+              </PasswordField>
 
               {flow.login.isError && (
                 <Alert variant="destructive" role="alert">

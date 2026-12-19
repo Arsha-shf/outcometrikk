@@ -1,0 +1,67 @@
+name: Next.js bundle benchmark
+description: Capture, compare, and retain a whole-app Next.js bundle analysis.
+
+inputs:
+  baseline_run_id:
+    description: Workflow run containing the latest main bundle baseline, if available.
+    required: false
+    default: ''
+  github_token:
+    description: Token used to download the baseline artifact from another run.
+    required: true
+  is_main_baseline_run:
+    description: Whether this run should publish the refreshed main baseline.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-workspace
+
+    - name: Download main Next.js bundle baseline
+      if: inputs.baseline_run_id != ''
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-nextjs-baseline
+        run-id: ${{ inputs.baseline_run_id }}
+        github-token: ${{ inputs.github_token }}
+        path: performance/results/baseline
+
+    - name: Capture and compare whole-app Next.js bundle
+      env:
+        NEXT_BUNDLE_SNAPSHOT: ci-${{ github.run_id }}-${{ github.run_attempt }}
+        NEXT_BUNDLE_RESULTS_DIR: performance/results
+        NEXT_BUNDLE_BASELINE: performance/results/baseline/nextjs-bundle.jsonl.gz
+        NEXT_BUNDLE_MAX_INCREASE_PERCENT: '5'
+      shell: bash
+      run: |
+        if [ ! -f "$NEXT_BUNDLE_BASELINE" ]; then
+          unset NEXT_BUNDLE_BASELINE NEXT_BUNDLE_MAX_INCREASE_PERCENT
+        fi
+        ./performance/scripts/run-next-bundle-benchmark.sh
+        cp "performance/results/nextjs-bundle-${NEXT_BUNDLE_SNAPSHOT}.jsonl.gz" performance/results/nextjs-bundle.jsonl.gz
+        cp "performance/results/nextjs-bundle-${NEXT_BUNDLE_SNAPSHOT}.json" performance/results/nextjs-bundle.json
+        cp "performance/results/nextjs-bundle-${NEXT_BUNDLE_SNAPSHOT}.md" performance/results/nextjs-bundle.md
+
+    - name: Upload Next.js bundle results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-nextjs-${{ github.run_id }}
+        path: |
+          performance/results/nextjs-bundle.jsonl.gz
+          performance/results/nextjs-bundle.json
+          performance/results/nextjs-bundle.md
+        if-no-files-found: ignore
+        retention-days: 30
+
+    - name: Publish main Next.js bundle baseline
+      if: inputs.is_main_baseline_run == 'true' && success()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-nextjs-baseline
+        path: performance/results/nextjs-bundle.jsonl.gz
+        if-no-files-found: warn
+        retention-days: 90

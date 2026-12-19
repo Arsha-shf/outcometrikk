@@ -61,7 +61,7 @@ function actionBadgeVariant(
   return 'destructive';
 }
 
-export interface RosterCsvImportPanelProps {
+interface RosterCsvImportPanelProps {
   offeringId: string;
   offeringLabel?: string;
   onImported?: (result: RosterImportApplyResult) => void | Promise<void>;

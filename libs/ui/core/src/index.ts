@@ -40,6 +40,22 @@ export {
 } from './components/dialog';
 export { Input } from './components/input';
 export {
+  EmailField,
+  FirstNameField,
+  LastNameField,
+  NewPasswordField,
+  PasswordField,
+  TextField,
+  UsernameField,
+  type EmailFieldProps,
+  type FirstNameFieldProps,
+  type LastNameFieldProps,
+  type NewPasswordFieldProps,
+  type PasswordFieldProps,
+  type TextFieldProps,
+  type UsernameFieldProps,
+} from './components/form-fields';
+export {
   Combobox,
   ComboboxTrigger,
   ComboboxContent,

@@ -1,0 +1,79 @@
+name: Run DB query benchmarks
+description: Set up PostgreSQL, compare query plans with the main baseline, and retain results.
+
+inputs:
+  baseline_run_id:
+    description: Workflow run containing the latest main Python and DB baseline.
+    required: false
+    default: ''
+  github_token:
+    description: Token used to download a baseline artifact from another workflow run.
+    required: true
+  fail_on_regression:
+    description: Whether a DB regression should fail this job.
+    required: true
+  fail_on_target_miss:
+    description: Whether a DB target miss should fail this job.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-workspace
+      with:
+        install-dependencies: 'false'
+
+    - uses: ./.github/actions/setup-db
+      with:
+        database: outcometrik_perf
+        django-debug: 'false'
+
+    - name: Download main baseline artifact
+      if: inputs.baseline_run_id != ''
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-baseline-main
+        run-id: ${{ inputs.baseline_run_id }}
+        github-token: ${{ inputs.github_token }}
+        path: performance/results/baseline
+
+    - name: Run PostgreSQL query-plan benchmarks
+      env:
+        POSTGRES_DB: outcometrik_perf
+        FAIL_ON_REGRESSION: ${{ inputs.fail_on_regression }}
+        FAIL_ON_TARGET_MISS: ${{ inputs.fail_on_target_miss }}
+      shell: bash
+      run: |
+        ARGS=(
+          --machine-note "GitHub Actions ubuntu-24.04 / PG 16"
+          --iterations 10
+          --warmup 2
+          --scoring-iterations 3
+        )
+
+        if [ -f performance/results/baseline/db-benchmark-results.json ]; then
+          ARGS+=(--baseline performance/results/baseline/db-benchmark-results.json)
+          if [ "$FAIL_ON_REGRESSION" = "true" ]; then
+            ARGS+=(--fail-on-regression)
+          fi
+        else
+          echo "No DB benchmark baseline available; recording current run without regression gating."
+        fi
+
+        if [ "$FAIL_ON_TARGET_MISS" = "true" ]; then
+          ARGS+=(--fail-on-target-miss)
+        fi
+
+        ./performance/scripts/run-db-benchmark.sh "${ARGS[@]}"
+
+    - name: Upload DB benchmark results
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-db-${{ github.run_id }}
+        path: |
+          performance/results/db-benchmark-results.json
+          performance/results/db-benchmark-results.md
+        if-no-files-found: ignore
+        retention-days: 1

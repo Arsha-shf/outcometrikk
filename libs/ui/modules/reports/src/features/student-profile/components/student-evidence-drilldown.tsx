@@ -20,7 +20,7 @@ export function statusBadgeVariant(
 }
 
 /** Frozen decimal exactly as published. Use for intermediate evidence values. */
-export function formatExactDecimal(raw: string | null | undefined): string {
+function formatExactDecimal(raw: string | null | undefined): string {
   if (raw === null || raw === undefined || raw.trim() === '') return '—';
   return raw.trim();
 }

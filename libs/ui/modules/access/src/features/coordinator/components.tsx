@@ -8,13 +8,17 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  EmailField,
   Field,
   FieldGroup,
   FieldLabel,
-  Input,
+  FirstNameField,
+  LastNameField,
   NativeSelect,
   NativeSelectOption,
+  UsernameField,
 } from '@outcometrik/ui';
+import { RoleField } from '../forms';
 import { SessionMenu, useSession } from '../session/components';
 
 type Scope = {
@@ -35,6 +39,10 @@ type Data = {
     is_active: boolean;
   }[];
 };
+const COORDINATOR_ROLES = [
+  { slug: 'student', name: 'Student' },
+  { slug: 'instructor', name: 'Instructor' },
+];
 async function load(): Promise<Data> {
   return request('/api/access/coordinator/');
 }
@@ -45,9 +53,15 @@ export function CoordinatorDashboard({
 } = {}) {
   const session = useSession();
   const allowed = Boolean(
-    session.data?.roles.some((assignment) => assignment.role === 'program-coordinator'),
+    session.data?.roles.some(
+      (assignment) => assignment.role === 'program-coordinator',
+    ),
   );
-  const query = useQuery({ queryKey: ['coordinator'], queryFn: load, enabled: allowed });
+  const query = useQuery({
+    queryKey: ['coordinator'],
+    queryFn: load,
+    enabled: allowed,
+  });
   const client = useQueryClient();
   const [offer, setOffer] = useState('');
   const [role, setRole] = useState('student');
@@ -160,22 +174,10 @@ export function CoordinatorDashboard({
             }}
           >
             <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="coord-name">Username</FieldLabel>
-                <Input id="coord-name" name="username" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="coord-email">Email</FieldLabel>
-                <Input id="coord-email" name="email" type="email" required />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="coord-first">First name</FieldLabel>
-                <Input id="coord-first" name="first_name" />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="coord-last">Last name</FieldLabel>
-                <Input id="coord-last" name="last_name" />
-              </Field>
+              <UsernameField id="coord-name" />
+              <EmailField id="coord-email" />
+              <FirstNameField id="coord-first" />
+              <LastNameField id="coord-last" />
               <Field>
                 <FieldLabel htmlFor="coord-offering">Offering</FieldLabel>
                 <NativeSelect
@@ -190,21 +192,12 @@ export function CoordinatorDashboard({
                   ))}
                 </NativeSelect>
               </Field>
-              <Field>
-                <FieldLabel htmlFor="coord-role">Role</FieldLabel>
-                <NativeSelect
-                  id="coord-role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                >
-                  <NativeSelectOption value="student">
-                    Student
-                  </NativeSelectOption>
-                  <NativeSelectOption value="instructor">
-                    Instructor
-                  </NativeSelectOption>
-                </NativeSelect>
-              </Field>
+              <RoleField
+                id="coord-role"
+                roles={COORDINATOR_ROLES}
+                value={role}
+                onValueChange={setRole}
+              />
               {create.isError && (
                 <p role="alert">
                   Could not create account. Check for a duplicate username.

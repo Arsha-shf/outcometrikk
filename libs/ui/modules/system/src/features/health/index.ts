@@ -14,7 +14,7 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthStatus> {
   return { status: data.status };
 }
 
-export const HEALTH_CHECK_ERROR_RESPONSE = {
+const HEALTH_CHECK_ERROR_RESPONSE = {
   unauthorized:
     'Your session is required. Sign-in will be available when authentication is enabled.',
   forbidden: 'Access denied. Your session may have expired.',

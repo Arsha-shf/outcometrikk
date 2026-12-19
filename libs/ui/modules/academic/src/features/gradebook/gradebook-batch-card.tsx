@@ -18,7 +18,7 @@ import {
 } from '@outcometrik/ui';
 import type { GradeBatch } from './api';
 
-export interface GradeBatchCardProps {
+interface GradeBatchCardProps {
   batches: readonly GradeBatch[];
   selectedBatch: GradeBatch | undefined;
   writesPending: boolean;

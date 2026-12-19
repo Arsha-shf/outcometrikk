@@ -8,12 +8,20 @@
   // Files, entry points, resolution, and production scope.
   // Keep analysis on the TypeScript frontend and workspace libraries.
   // Django, infrastructure, load tests, and local tooling have separate checks.
-  "entry": [],
+  "entry": [
+    "apps/web/app/**/page.tsx",
+    "apps/web/app/**/layout.tsx",
+    "apps/web/app/**/route.ts",
+    "apps/web/app/**/error.tsx",
+    "apps/web/app/**/global-error.tsx",
+    "apps/web/app/**/loading.tsx",
+    "apps/web/app/**/not-found.tsx",
+    "apps/web/app/**/template.tsx",
+    "apps/web/app/**/default.tsx"
+  ],
   "ignorePatterns": [
     "apps/api/**",
     "performance/**",
-    "infra/**",
-    "tools/**",
     "docs/design/**",
     "**/.next/**"
   ],

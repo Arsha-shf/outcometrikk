@@ -13,7 +13,7 @@ import {
 import type { ProgramOutcomeSet } from '../../syllabus/api';
 import type { CalculationRun } from '../publications-api';
 
-export interface ReadinessGatesCardProps {
+interface ReadinessGatesCardProps {
   activePoSet: ProgramOutcomeSet | null;
   totalOfferings: number;
   approvedOfferings: number;

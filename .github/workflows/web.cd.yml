@@ -19,7 +19,7 @@ jobs:
     outputs:
       frontend_changed: ${{ steps.changes.outputs.frontend_changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
@@ -35,7 +35,7 @@ jobs:
     if: needs.detect-frontend-changes.outputs.frontend_changed == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 1
