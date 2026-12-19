@@ -2,7 +2,7 @@ name: Performance
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, labeled]
+    types: [synchronize, reopened, edited, labeled]
   schedule:
     # Weekly baseline refresh on main (Mondays at 03:00 UTC)
     - cron: '0 3 * * 1'
