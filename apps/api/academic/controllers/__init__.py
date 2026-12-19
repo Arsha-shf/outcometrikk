@@ -7,6 +7,7 @@ from .enrollments import EnrollmentController
 from .grades import GradeBatchController, GradeController
 from .institutions import InstitutionController
 from .instructor_assignments import InstructorAssignmentController
+from .instructor_dashboard import InstructorOfferingDashboardController
 from .offerings import CourseOfferingController
 from .outcomes import ProgramOutcomeController, ProgramOutcomeSetController
 from .policy_decisions import PolicyDecisionController
@@ -36,6 +37,7 @@ __all__ = [
     "GradeController",
     "InstitutionController",
     "InstructorAssignmentController",
+    "InstructorOfferingDashboardController",
     "InstructorWorkspaceController",
     "PolicyDecisionController",
     "ProgramController",
