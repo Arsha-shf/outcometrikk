@@ -7,7 +7,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import Http404
 
 from .. import scoping
@@ -136,15 +136,20 @@ def build_instructor_dashboard(
     ).values_list("offering_id", "status"):
         syllabus_states[off_id].add(status)
 
-    latest_pub: dict[Any, Publication] = {
-        pub.offering_id: pub
-        for pub in Publication.objects.filter(
-            offering_id__in=ids, audience=Publication.Audience.FACULTY
+    newest_version = (
+        Publication.objects.filter(
+            offering_id=OuterRef("offering_id"), audience=Publication.Audience.FACULTY
         )
-        .select_related("program", "offering")
-        .order_by("offering_id", "-series_version")
-        .distinct("offering_id")
-    }
+        .order_by("-series_version")
+        .values("series_version")[:1]
+    )
+    latest_pub: dict[Any, Publication] = {}
+    for pub in Publication.objects.filter(
+        offering_id__in=ids,
+        audience=Publication.Audience.FACULTY,
+        series_version=Subquery(newest_version),
+    ).order_by("offering_id", "id"):
+        latest_pub.setdefault(pub.offering_id, pub)
     stale = PublicationService().batch_is_stale(publications=list(latest_pub.values()))
 
     # Many-to-many: every approved program link of the course, not just the offering's program.

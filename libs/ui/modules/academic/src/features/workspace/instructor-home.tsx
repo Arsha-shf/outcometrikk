@@ -2,7 +2,25 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Skeleton } from "@outcometrik/ui";
+import {
+  DataTable,
+  DataTableBody,
+  DataTableCaption,
+  DataTableCell,
+  DataTableContainer,
+  DataTableContent,
+  DataTableEmpty,
+  DataTableHead,
+  DataTableHeader,
+  DataTableRow,
+  DataTableSearch,
+  DataTableToolbar,
+  NativeSelect,
+  NativeSelectOption,
+  Skeleton,
+  sortDataRows,
+  type DataTableSort,
+} from '@outcometrik/ui';
 import {
   getInstructorHome,
   type InstructorAction,
@@ -31,17 +49,17 @@ function TermFilter({ data, onChange }: { data: InstructorHomeData; onChange: (i
   return (
     <label className="flex items-center gap-2 text-sm">
       Term
-      <select
-        className="rounded-md border border-[var(--border,#d0d7e2)] bg-transparent px-2 py-1"
+      <NativeSelect
+        size="sm"
         value={data.selected_term ?? ''}
         onChange={(e) => onChange(e.target.value)}
       >
         {data.terms.map((t) => (
-          <option key={t.id} value={t.id}>
+          <NativeSelectOption key={t.id} value={t.id}>
             {t.label}{t.read_only ? ' (read-only)' : ''}
-          </option>
+          </NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }
@@ -163,52 +181,76 @@ function SyllabusDot({ row }: { row: InstructorCourseRow }) {
 function CourseDirectoryRow({ r, readOnly }: { r: InstructorCourseRow; readOnly: boolean }) {
   const base = `/instructor/courses/${r.id}`;
   return (
-    <tr className="border-t align-top">
-      <td className="p-3">
+    <DataTableRow>
+      <DataTableCell className="whitespace-normal">
         <div className="font-medium">{r.label}</div>
-        <div className="text-xs opacity-70">{r.course_title}</div>
-      </td>
-      <td className="p-3">
+        <div className="text-xs text-muted-foreground">{r.course_title}</div>
+      </DataTableCell>
+      <DataTableCell className="whitespace-normal">
         <ul className="flex flex-wrap gap-1">
           {r.programs.map((p) => (
-            <li key={p.id} title={p.title} className="rounded border px-1.5 py-0.5 text-xs">{p.code}</li>
+            <li key={p.id} title={p.title} className="rounded border px-1.5 py-0.5 text-xs">
+              {p.code}
+            </li>
           ))}
         </ul>
-      </td>
-      <td className="p-3 text-sm"><SyllabusDot row={r} /></td>
-      <td className="p-3 font-mono text-sm tabular-nums">{r.grades.graded_pct}%</td>
-      <td className="p-3 font-mono text-sm tabular-nums">{r.grades.absent > 0 ? `⚠ ${r.grades.absent}` : '0'}</td>
-      <td className="p-3 text-sm">
+      </DataTableCell>
+      <DataTableCell><SyllabusDot row={r} /></DataTableCell>
+      <DataTableCell numeric>{r.grades.graded_pct}%</DataTableCell>
+      <DataTableCell numeric>{r.grades.absent > 0 ? `⚠ ${r.grades.absent}` : '0'}</DataTableCell>
+      <DataTableCell className="whitespace-normal">
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           <Link className="underline" href={base}>Open course →</Link>
           <Link className="underline" href={`${base}?tab=students`}>Students</Link>
           <Link className="underline" href={`${base}?tab=mapping`}>Mapping studio</Link>
           <Link className="underline" href={`${base}?tab=gradebook`}>Gradebook</Link>
         </div>
-        {readOnly && <div className="mt-1 text-xs opacity-70">Read-only term</div>}
-      </td>
-    </tr>
+        {readOnly && <div className="mt-1 text-xs text-muted-foreground">Read-only term</div>}
+      </DataTableCell>
+    </DataTableRow>
   );
 }
 
 function CourseDirectory({ data }: { data: InstructorHomeData }) {
+  const [sort, setSort] = useState<DataTableSort | null>({ key: 'course', direction: 'asc' });
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  const filtered = data.offerings.filter(
+    (r) => !needle || r.label.toLowerCase().includes(needle) || r.course_title.toLowerCase().includes(needle),
+  );
+  const rows = sortDataRows(filtered, sort, {
+    course: (r) => r.label,
+    graded: (r) => r.grades.graded_pct,
+    absent: (r) => r.grades.absent,
+  });
   return (
-    <div className="overflow-x-auto rounded-md border">
-      <table className="w-full text-left text-sm">
-        <caption className="sr-only">Offerings assigned to you</caption>
-        <thead>
-          <tr className="text-xs opacity-70">
-            <th scope="col" className="p-3 font-medium">Course</th>
-            <th scope="col" className="p-3 font-medium">Programs</th>
-            <th scope="col" className="p-3 font-medium">Syllabus</th>
-            <th scope="col" className="p-3 font-medium">Graded</th>
-            <th scope="col" className="p-3 font-medium">Absent</th>
-            <th scope="col" className="p-3 font-medium">Links</th>
-          </tr>
-        </thead>
-        <tbody>{data.offerings.map((r) => <CourseDirectoryRow key={r.id} r={r} readOnly={data.read_only} />)}</tbody>
-      </table>
-    </div>
+    <DataTable sort={sort} onSortChange={setSort} search={search} onSearchChange={setSearch}>
+      <DataTableToolbar>
+        <DataTableSearch label="Search my courses" placeholder="Filter by code or title…" />
+      </DataTableToolbar>
+      <DataTableContainer>
+        <DataTableContent>
+          <DataTableCaption className="sr-only">Offerings assigned to you</DataTableCaption>
+          <DataTableHeader>
+            <DataTableRow interactive={false}>
+              <DataTableHead sortKey="course">Course</DataTableHead>
+              <DataTableHead>Programs</DataTableHead>
+              <DataTableHead>Syllabus</DataTableHead>
+              <DataTableHead sortKey="graded" numeric>Graded</DataTableHead>
+              <DataTableHead sortKey="absent" numeric>Absent</DataTableHead>
+              <DataTableHead>Links</DataTableHead>
+            </DataTableRow>
+          </DataTableHeader>
+          <DataTableBody>
+            {rows.length === 0 ? (
+              <DataTableEmpty colSpan={6}>No courses match your search.</DataTableEmpty>
+            ) : (
+              rows.map((r) => <CourseDirectoryRow key={r.id} r={r} readOnly={data.read_only} />)
+            )}
+          </DataTableBody>
+        </DataTableContent>
+      </DataTableContainer>
+    </DataTable>
   );
 }
 
