@@ -9,6 +9,7 @@ from typing import Any
 
 from django.db.models import Count, OuterRef, Q, Subquery
 from django.http import Http404
+from scoring.services.publications import PublicationService
 
 from .. import scoping
 from ..models import (
@@ -21,7 +22,6 @@ from ..models import (
     Publication,
     Syllabus,
 )
-from .publications import PublicationService
 
 ACTION_SEVERITY = {"stale_publication": 0, "absent": 1, "syllabus_draft": 2, "unreleased": 3}
 
