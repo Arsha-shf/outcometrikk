@@ -1,58 +1,34 @@
 from typing import Any
 
 from access.identity import user_data
-from access.models import DirectCapabilityGrant, RoleAssignment, Scope
+from access.models import RoleAssignment
 from access.policy import AuthorizationService
+from catalog.services import CatalogWorkspaceService
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
 from wireup import injectable
 
 from .. import scoping
-from ..models import CourseOffering, Enrollment, Program, ProgramMembership
-
-INSTRUCTOR_CAPABILITIES = (
-    "grades.view",
-    "grades.edit",
-    "grades.release",
-    "offering.manage",
-    "syllabus.draft",
-)
+from ..models import Enrollment
 
 
 @injectable
 class WorkspaceService:
-    def __init__(self, auth_service: AuthorizationService | None = None, *, actor: Any = None):
+    def __init__(
+        self,
+        auth_service: AuthorizationService | None = None,
+        *,
+        actor: Any = None,
+        catalog_service: CatalogWorkspaceService | None = None,
+    ):
         self.auth_service = auth_service or AuthorizationService()
         self.actor = actor
+        self.catalog_service = catalog_service or CatalogWorkspaceService(
+            auth_service=self.auth_service, actor=actor
+        )
 
     def instructor_offerings(self, actor: Any = None):
         effective_actor = actor if actor is not None else self.actor
-        if (
-            not effective_actor
-            or not getattr(effective_actor, "is_authenticated", False)
-            or not getattr(effective_actor, "is_active", False)
-        ):
-            raise PermissionDenied("Instructor access is required.")
-        assignments = RoleAssignment.objects.filter(
-            user=effective_actor, role_id="instructor", revoked_at__isnull=True
-        )
-        grant_scopes = DirectCapabilityGrant.objects.filter(
-            user=effective_actor,
-            capability_id__in=INSTRUCTOR_CAPABILITIES,
-            revoked_at__isnull=True,
-            scope__kind=Scope.Kind.OFFERING,
-        ).values_list("scope_id", flat=True)
-        scopes = Scope.objects.filter(
-            Q(pk__in=assignments.values_list("scope_id", flat=True)) | Q(pk__in=grant_scopes),
-            kind=Scope.Kind.OFFERING,
-        )
-        if not assignments.exists() and not scopes.exists():
-            raise PermissionDenied("Instructor access is required.")
-        return (
-            CourseOffering.objects.filter(pk__in=scopes)
-            .select_related("course", "term", "program")
-            .order_by("term__year", "term__season", "course__code", "section")
-        )
+        return self.catalog_service.instructor_offerings(actor=effective_actor)
 
     def instructor_roster(self, offering, actor: Any = None):
         effective_actor = actor if actor is not None else self.actor
@@ -75,21 +51,13 @@ class WorkspaceService:
 
     def coordinator_programs(self, actor: Any = None):
         effective_actor = actor if actor is not None else self.actor
-        scopes = Scope.objects.filter(
-            self.auth_service.scope_filter(effective_actor, "program.manage", prefix=""),
-            kind=Scope.Kind.PROGRAM,
-        )
-        if not scopes.exists():
-            raise PermissionDenied("Program coordinator access is required.")
-        return Program.objects.filter(pk__in=scopes).select_related("department")
+        return self.catalog_service.coordinator_programs(actor=effective_actor)
 
     def coordinator_offerings(self, programs, actor: Any = None):
-        return CourseOffering.objects.filter(program__in=programs).select_related("course", "term")
+        return self.catalog_service.coordinator_offerings(programs, actor=actor)
 
     def coordinator_memberships(self, programs, actor: Any = None):
-        return ProgramMembership.objects.filter(program__in=programs).select_related(
-            "user", "program"
-        )
+        return self.catalog_service.coordinator_memberships(programs, actor=actor)
 
     @staticmethod
     def membership_user_data(membership):

@@ -1,10 +1,13 @@
+from catalog.serializers import CourseOfferingSerializer
+from catalog.services import CourseOfferingService
+from gradebook.serializers import EnrollmentSerializer
+from gradebook.services import EnrollmentService
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from ..decorators import controller, get, patch, post, scoped_permission, validate_payload
-from ..serializers import CourseOfferingSerializer, EnrollmentSerializer
-from ..services import CourseOfferingService, EnrollmentService, academic_service_provider
+from ..services import academic_service_provider
 from .base import AcademicPagination
 
 

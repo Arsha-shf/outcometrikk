@@ -6,6 +6,10 @@ requires-python = ">=3.13"
 dependencies = [
   "outcometrik-access",
   "outcometrik-calc",
+  "outcometrik-catalog",
+  "outcometrik-curriculum",
+  "outcometrik-gradebook",
+  "outcometrik-scoring",
   "celery[redis]>=5.5,<6",
   "Django>=5.2,<6",
   "djangorestframework>=3.16,<4",
@@ -51,6 +55,10 @@ testpaths = [
   "reports",
   "../../libs/modules/access/access",
   "../../libs/modules/calc/calc",
+  "../../libs/modules/catalog/catalog",
+  "../../libs/modules/curriculum/curriculum",
+  "../../libs/modules/gradebook/gradebook",
+  "../../libs/modules/scoring/scoring",
   "../../libs/generics/perf/outcometrik_perf",
 ]
 markers = [
@@ -68,4 +76,8 @@ ignore = ["RUF012"]
 [tool.uv.sources]
 outcometrik-access = { path = "../../libs/modules/access", editable = true }
 outcometrik-calc = { path = "../../libs/modules/calc", editable = true }
+outcometrik-catalog = { path = "../../libs/modules/catalog", editable = true }
+outcometrik-curriculum = { path = "../../libs/modules/curriculum", editable = true }
+outcometrik-gradebook = { path = "../../libs/modules/gradebook", editable = true }
+outcometrik-scoring = { path = "../../libs/modules/scoring", editable = true }
 outcometrik-perf = { path = "../../libs/generics/perf", editable = true }

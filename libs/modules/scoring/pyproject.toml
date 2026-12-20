@@ -1,0 +1,33 @@
+[project]
+name = "outcometrik-scoring"
+version = "0.1.0"
+description = "Academic scoring bounded context contracts"
+requires-python = ">=3.13"
+dependencies = [
+  "Django>=5.2,<6",
+  "djangorestframework>=3.16,<4",
+  "outcometrik-access",
+  "outcometrik-catalog",
+  "outcometrik-curriculum",
+  "outcometrik-gradebook",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["scoring"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+ignore = ["RUF012"]
+
+[tool.uv.sources]
+outcometrik-access = { path = "../access", editable = true }
+outcometrik-catalog = { path = "../catalog", editable = true }
+outcometrik-curriculum = { path = "../curriculum", editable = true }
+outcometrik-gradebook = { path = "../gradebook", editable = true }

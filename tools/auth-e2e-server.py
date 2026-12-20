@@ -35,9 +35,10 @@ def main():
             first_name="Alex",
             last_name="Morgan",
         )
-        call_command(
-            "bootstrap_access", "institution.admin", name="Northbridge University"
-        )
+        call_command("bootstrap_access", "institution.admin", name="Northbridge University")
+        from access.models import Scope
+        from catalog.services import CourseOfferingService
+
         from academic.models import (
             AcademicTerm,
             Course,
@@ -46,8 +47,6 @@ def main():
             Program,
             ProgramCourse,
         )
-        from academic.services import CourseOfferingService
-        from access.models import Scope
 
         admin = get_user_model().objects.get(username="institution.admin")
         institution_scope = Scope.objects.get(

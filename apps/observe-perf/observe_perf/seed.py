@@ -469,8 +469,7 @@ class Command(BaseCommand):
     # ------------------------------------------------------------- post-steps
     def _publish(self, ctx):
         from academic.models import Publication
-        from academic.services.calculations import CalculationService
-        from academic.services.publications import PublicationService
+        from scoring.services import CalculationService, PublicationService
 
         coord, program = ctx["coord"], ctx["program"]
         calc = CalculationService()
