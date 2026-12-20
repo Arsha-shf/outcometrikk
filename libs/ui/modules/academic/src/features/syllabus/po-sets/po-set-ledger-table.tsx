@@ -14,7 +14,7 @@ import {
 } from '@outcometrik/ui';
 import type { ProgramOutcome } from '../api';
 
-export interface PoSetLedgerTableProps {
+interface PoSetLedgerTableProps {
   version: number;
   lifecycle: 'active' | 'archived' | 'draft';
   outcomes: ProgramOutcome[];

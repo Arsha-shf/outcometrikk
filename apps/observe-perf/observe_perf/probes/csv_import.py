@@ -10,9 +10,9 @@ from decimal import Decimal
 from typing import Any
 
 from academic.models import Assessment, Enrollment, ProgramMembership
-from academic.services.grade_import import MAX_CSV_ROWS, GradeImportService, compute_csv_checksum
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from gradebook.services import MAX_CSV_ROWS, GradeImportService, compute_csv_checksum
 
 from observe_perf.context import BenchmarkContext
 from observe_perf.probes.base import RunConfig, elapsed_ms

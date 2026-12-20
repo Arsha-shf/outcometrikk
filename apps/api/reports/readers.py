@@ -11,9 +11,10 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
+from scoring.services.analytics import CohortAnalyticsService
+from scoring.services.publications import PublicationService
+
 from academic.models import CalculationRun, Enrollment, OutcomeScore, Publication
-from academic.services.analytics import CohortAnalyticsService
-from academic.services.publications import PublicationService
 
 from .domain import (
     Evidence,

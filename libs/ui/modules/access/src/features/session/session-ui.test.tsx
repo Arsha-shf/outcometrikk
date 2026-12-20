@@ -257,7 +257,7 @@ describe('unauthorized redirect and role access', () => {
         navItems={[
           { id: 'profile', label: 'PO profile', href: '/student', active: true },
           { id: 'courses', label: 'My courses', href: '/student/courses' },
-          { id: 'snapshots', label: 'Snapshots & reports', href: '/student/snapshots' },
+          { id: 'reports', label: 'Snapshots & reports', href: '/student/reports' },
         ]}
       >
         <p>Student body</p>
@@ -298,7 +298,7 @@ describe('unauthorized redirect and role access', () => {
     expect(studentNav.map((item) => item.href)).toEqual([
       '/student',
       '/student/courses',
-      '/student/snapshots',
+      '/student/reports',
     ]);
     expect(studentNav.find((item) => item.id === 'courses')?.active).toBe(true);
     expect(studentNav.find((item) => item.id === 'profile')?.active).toBe(false);

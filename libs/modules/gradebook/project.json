@@ -1,0 +1,8 @@
+{
+  "name": "api-gradebook",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "libs/modules/gradebook/gradebook",
+  "projectType": "library",
+  "implicitDependencies": ["api-access", "api-catalog"],
+  "targets": {}
+}

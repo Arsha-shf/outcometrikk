@@ -14,6 +14,10 @@ FROM base AS dependencies
 COPY apps/api/pyproject.toml apps/api/uv.lock ./
 COPY libs/modules/access /workspace/libs/modules/access
 COPY libs/modules/calc /workspace/libs/modules/calc
+COPY libs/modules/catalog /workspace/libs/modules/catalog
+COPY libs/modules/curriculum /workspace/libs/modules/curriculum
+COPY libs/modules/gradebook /workspace/libs/modules/gradebook
+COPY libs/modules/scoring /workspace/libs/modules/scoring
 COPY libs/generics/perf /workspace/libs/generics/perf
 RUN uv sync --locked --no-dev
 
@@ -22,6 +26,10 @@ FROM base
 COPY --from=dependencies /opt/venv /opt/venv
 COPY libs/modules/access /workspace/libs/modules/access
 COPY libs/modules/calc /workspace/libs/modules/calc 
+COPY libs/modules/catalog /workspace/libs/modules/catalog
+COPY libs/modules/curriculum /workspace/libs/modules/curriculum
+COPY libs/modules/gradebook /workspace/libs/modules/gradebook
+COPY libs/modules/scoring /workspace/libs/modules/scoring
 COPY apps/api .
 EXPOSE 8000
 CMD ["sh", "-c", "python manage.py migrate && exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]

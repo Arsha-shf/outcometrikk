@@ -26,7 +26,7 @@ export interface CoursePOContribution {
   governance_level?: string;
 }
 
-export interface AssessmentLOMapping {
+interface AssessmentLOMapping {
   id?: string;
   syllabus?: string;
   assessment: string;
@@ -34,7 +34,7 @@ export interface AssessmentLOMapping {
   weight: string;
   is_active: boolean;
 }
-export interface LOPOMapping {
+interface LOPOMapping {
   id?: string;
   syllabus?: string;
   learning_outcome: string;
@@ -42,14 +42,14 @@ export interface LOPOMapping {
   weight: number;
   is_active: boolean;
 }
-export interface LearningOutcomeMappingStatus {
+interface LearningOutcomeMappingStatus {
   learning_outcome_id: string;
   code: string;
   status: 'MAPPED' | 'UNMAPPED';
   total_assessment_weight: string;
   mapped_po_count: number;
 }
-export interface ProgramOutcomeMappingStatus {
+interface ProgramOutcomeMappingStatus {
   program_outcome_id: string;
   code: string;
   status: 'ASSESSED' | 'NOT_ASSESSED';
@@ -108,7 +108,7 @@ function isAssessment(v: unknown): v is Assessment {
   );
 }
 
-export function isCoursePOContribution(v: unknown): v is CoursePOContribution {
+function isCoursePOContribution(v: unknown): v is CoursePOContribution {
   return (
     record(v) &&
     typeof v.id === 'string' &&

@@ -613,6 +613,10 @@ dependencies = [
     { name = "gunicorn" },
     { name = "outcometrik-access" },
     { name = "outcometrik-calc" },
+    { name = "outcometrik-catalog" },
+    { name = "outcometrik-curriculum" },
+    { name = "outcometrik-gradebook" },
+    { name = "outcometrik-scoring" },
     { name = "psycopg", extra = ["binary"] },
     { name = "reportlab" },
     { name = "wireup" },
@@ -659,6 +663,10 @@ requires-dist = [
     { name = "opentelemetry-sdk", marker = "extra == 'observability'", specifier = ">=1.28,<2" },
     { name = "outcometrik-access", editable = "../../libs/modules/access" },
     { name = "outcometrik-calc", editable = "../../libs/modules/calc" },
+    { name = "outcometrik-catalog", editable = "../../libs/modules/catalog" },
+    { name = "outcometrik-curriculum", editable = "../../libs/modules/curriculum" },
+    { name = "outcometrik-gradebook", editable = "../../libs/modules/gradebook" },
+    { name = "outcometrik-scoring", editable = "../../libs/modules/scoring" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
     { name = "reportlab", specifier = ">=4.2,<5" },
     { name = "wireup", specifier = ">=2.13,<3" },
@@ -686,6 +694,61 @@ version = "0.1.0"
 source = { editable = "../../libs/modules/calc" }
 
 [[package]]
+name = "outcometrik-catalog"
+version = "0.1.0"
+source = { editable = "../../libs/modules/catalog" }
+dependencies = [
+    { name = "django" },
+    { name = "djangorestframework" },
+    { name = "outcometrik-access" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "django", specifier = ">=5.2,<6" },
+    { name = "djangorestframework", specifier = ">=3.16,<4" },
+    { name = "outcometrik-access", editable = "../../libs/modules/access" },
+]
+
+[[package]]
+name = "outcometrik-curriculum"
+version = "0.1.0"
+source = { editable = "../../libs/modules/curriculum" }
+dependencies = [
+    { name = "django" },
+    { name = "djangorestframework" },
+    { name = "outcometrik-access" },
+    { name = "outcometrik-catalog" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "django", specifier = ">=5.2,<6" },
+    { name = "djangorestframework", specifier = ">=3.16,<4" },
+    { name = "outcometrik-access", editable = "../../libs/modules/access" },
+    { name = "outcometrik-catalog", editable = "../../libs/modules/catalog" },
+]
+
+[[package]]
+name = "outcometrik-gradebook"
+version = "0.1.0"
+source = { editable = "../../libs/modules/gradebook" }
+dependencies = [
+    { name = "django" },
+    { name = "djangorestframework" },
+    { name = "outcometrik-access" },
+    { name = "outcometrik-catalog" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "django", specifier = ">=5.2,<6" },
+    { name = "djangorestframework", specifier = ">=3.16,<4" },
+    { name = "outcometrik-access", editable = "../../libs/modules/access" },
+    { name = "outcometrik-catalog", editable = "../../libs/modules/catalog" },
+]
+
+[[package]]
 name = "outcometrik-perf"
 version = "0.1.0"
 source = { editable = "../../libs/generics/perf" }
@@ -698,6 +761,29 @@ dependencies = [
 requires-dist = [
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "pyyaml", specifier = ">=6.0,<7" },
+]
+
+[[package]]
+name = "outcometrik-scoring"
+version = "0.1.0"
+source = { editable = "../../libs/modules/scoring" }
+dependencies = [
+    { name = "django" },
+    { name = "djangorestframework" },
+    { name = "outcometrik-access" },
+    { name = "outcometrik-catalog" },
+    { name = "outcometrik-curriculum" },
+    { name = "outcometrik-gradebook" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "django", specifier = ">=5.2,<6" },
+    { name = "djangorestframework", specifier = ">=3.16,<4" },
+    { name = "outcometrik-access", editable = "../../libs/modules/access" },
+    { name = "outcometrik-catalog", editable = "../../libs/modules/catalog" },
+    { name = "outcometrik-curriculum", editable = "../../libs/modules/curriculum" },
+    { name = "outcometrik-gradebook", editable = "../../libs/modules/gradebook" },
 ]
 
 [[package]]

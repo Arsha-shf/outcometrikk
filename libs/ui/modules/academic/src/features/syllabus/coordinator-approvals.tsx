@@ -1,20 +1,13 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useId, useMemo } from 'react';
-import {
-  Badge,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Field,
-  FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
-  Skeleton,
-} from '@outcometrik/ui';
+import { useMemo } from 'react';
+import { Badge, Skeleton } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
+import {
+  CoordinatorProgramScopeToolbar,
+  CoordinatorProgramsEmptyState,
+} from '../workspace/coordinator-program-scope-presentation';
 import { useCoordinatorProgramScope } from '../workspace/use-coordinator-program-scope';
 import {
   getAllSyllabi,
@@ -31,7 +24,6 @@ import {
 export { validateCoursePoRelevanceWeight, type RelevanceWeightValidation };
 
 export function CoordinatorApprovalsPanel() {
-  const programSelectId = useId();
   const {
     workspaceQuery,
     programs,
@@ -102,34 +94,18 @@ export function CoordinatorApprovalsPanel() {
       <AcademicQuery.Error title="Unable to load coordinator approvals" />
 
       <AcademicQuery.Empty>
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>No authorized programs</EmptyTitle>
-            <EmptyDescription>
-              You do not have coordinator approval access for any active program.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <CoordinatorProgramsEmptyState
+          description="You do not have coordinator approval access for any active program."
+        />
       </AcademicQuery.Empty>
 
       <AcademicQuery.Ready>
         <div className="space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--radius-card,10px)] border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
-            <Field className="min-w-[260px] max-w-md flex-1">
-              <FieldLabel htmlFor={programSelectId}>Program scope</FieldLabel>
-              <NativeSelect
-                id={programSelectId}
-                value={activeProgramId}
-                onChange={(e) => setSelectedProgramId(e.target.value)}
-              >
-                {programs.map((program) => (
-                  <NativeSelectOption key={program.id} value={program.id}>
-                    {program.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-
+          <CoordinatorProgramScopeToolbar
+            programs={programs}
+            activeProgramId={activeProgramId}
+            onProgramChange={setSelectedProgramId}
+          >
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <Badge variant="outline" className="tabular-mono">
                 {draftCount} pending draft{draftCount === 1 ? '' : 's'}
@@ -143,7 +119,7 @@ export function CoordinatorApprovalsPanel() {
                 </Badge>
               )}
             </div>
-          </div>
+          </CoordinatorProgramScopeToolbar>
 
           <SyllabusApprovalQueue
             key={`queue-${activeProgramId}`}

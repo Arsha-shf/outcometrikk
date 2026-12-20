@@ -18,10 +18,13 @@ from access.models import (
     Scope,
 )
 from access.services import assign
+from curriculum.services import ProgramOutcomeSetService, SyllabusService
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from gradebook.services import EnrollmentService, GradeBatchService, GradeService
+from scoring.services import CalculationService, PublicationService
 
 from academic.models import (
     AcademicTerm,
@@ -42,15 +45,6 @@ from academic.models import (
     Publication,
     Syllabus,
     SyllabusAssessment,
-)
-from academic.services import (
-    CalculationService,
-    EnrollmentService,
-    GradeBatchService,
-    GradeService,
-    ProgramOutcomeSetService,
-    PublicationService,
-    SyllabusService,
 )
 
 User = get_user_model()

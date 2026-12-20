@@ -35,7 +35,7 @@ function shortHash(hash: string): string {
   return hash.length > 12 ? hash.slice(0, 12) : hash;
 }
 
-export interface PublicationSeriesTableProps {
+interface PublicationSeriesTableProps {
   publicationsQuery: QueryLike<GovernancePublication[]>;
   publications: GovernancePublication[];
 }

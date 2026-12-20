@@ -148,6 +148,46 @@ def test_all_pass_with_baseline(tmp_path: Path) -> None:
     assert "`sdk_gradebook_full_ms`" in report.markdown
 
 
+def test_highlights_improvements_across_available_baselines(tmp_path: Path) -> None:
+    python_baseline = _sample_python_json(0.002)
+    python_current = _sample_python_json(0.001)
+    db_current = _sample_db_json(p95=90.0, delta_pct=-20.0)
+    k6_baseline = json.loads(json.dumps(_sample_k6_json()))
+    k6_baseline["metrics"]["http_req_duration"]["values"]["p(95)"] = 300.0
+    k6_baseline["metrics"]["sdk_gradebook_full_ms"]["values"]["p(95)"] = 240.0
+    nextjs = {
+        "comparison": {
+            "baseline_bytes_matched_routes": 1_000_000,
+            "current_bytes_matched_routes": 900_000,
+            "delta_bytes": -100_000,
+            "delta_percent": -10.0,
+            "matched_routes": 2,
+            "route_deltas": [
+                {"route": "/student/reports", "delta_bytes": -80_000},
+                {"route": "/coordinator/analytics", "delta_bytes": -20_000},
+            ],
+        }
+    }
+
+    report = aggregate_performance_summary(
+        python_json=_write_json(tmp_path / "python-current.json", python_current),
+        python_baseline_json=_write_json(tmp_path / "python-baseline.json", python_baseline),
+        db_json=_write_json(tmp_path / "db-current.json", db_current),
+        k6_json=_write_json(tmp_path / "k6-current.json", _sample_k6_json()),
+        k6_baseline_json=_write_json(tmp_path / "k6-baseline.json", k6_baseline),
+        nextjs_json=_write_json(tmp_path / "nextjs.json", nextjs),
+    )
+
+    assert "### Improvements vs Available Baselines" in report.markdown
+    assert "**Python:** `test_score_kernel` mean improved" in report.markdown
+    assert "**Database:** `gradebook_full` p95 improved" in report.markdown
+    assert "**k6:** `http_req_duration` p95 improved" in report.markdown
+    assert (
+        "**Next.js:** Route-attributed client JavaScript decreased 100,000 bytes" in report.markdown
+    )
+    assert "`/student/reports` 80,000 bytes" in report.markdown
+
+
 def test_missing_baseline_does_not_false_fail(tmp_path: Path) -> None:
     py_curr = _write_json(tmp_path / "py-curr.json", _sample_python_json(0.002))
     db_curr = _write_json(tmp_path / "db.json", _sample_db_json(with_comparison=False))

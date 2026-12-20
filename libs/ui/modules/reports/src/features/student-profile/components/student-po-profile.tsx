@@ -1,103 +1,94 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Fragment, useEffect, useId, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
   AlertAction,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-  DataTable,
-  DataTableBody,
-  DataTableCaption,
-  DataTableCell,
-  DataTableContainer,
-  DataTableContent,
-  DataTableHead,
-  DataTableHeader,
-  DataTableRow,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Field,
-  FieldDescription,
-  FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
-  Separator,
   Skeleton,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  createQueryState,
 } from '@outcometrik/ui';
 import {
-  useStudentPublicationScores,
+  useStudentPublicationProfile,
   useStudentPublications,
 } from '../hooks/use-student-profile';
-import { buildStudentPOProfile, studentProfileErrorMessage } from '../profile';
+import { studentProfileErrorMessage } from '../errors';
 import type { StudentPublication } from '../types';
-import {
-  EvidenceDrillDown,
-  statusBadgeVariant,
-} from './student-evidence-drilldown';
+import { StudentEvidenceDrawer } from './student-evidence-drawer';
 import { StudentPoAttainmentChart } from './student-po-bar-chart';
+import { StudentPOProfileHeader } from './student-po-profile-header';
+import { StudentPOProfileTable } from './student-po-profile-table';
+
+type ProfileView = 'chart' | 'table';
+const StudentProfileQuery = createQueryState({
+  formatError: studentProfileErrorMessage,
+});
+const StudentScoresQuery = createQueryState({
+  formatError: studentProfileErrorMessage,
+});
+const EMPTY_PUBLICATIONS: StudentPublication[] = [];
 
 export interface StudentPOProfileProps {
   /** Optional slot receiving the active publication ID (e.g. for wiring ExportPanel). */
   renderActions?: (publicationId: string | null) => ReactNode;
   /** Optional callback notified whenever the selected publication changes. */
   onSelectedPublicationChange?: (publicationId: string | null) => void;
-  /** Optional initial expanded PO code (useful for deep links or deterministic tests). */
+  /** Optional PO code whose evidence drawer is open on first render (deep links, tests). */
   initialExpandedCode?: string | null;
-}
-
-function shortRef(id: string): string {
-  return id.length > 8 ? id.slice(0, 8) : id;
-}
-
-function formatPublishedTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-}
-
-function formatSnapshotOptionLabel(pub: StudentPublication): string {
-  const scope =
-    pub.scope_kind === 'offering'
-      ? (pub.offering_label ?? 'Course offering')
-      : `${pub.program_code ?? 'Program'} cumulative`;
-  const term = pub.term_label ? ` · ${pub.term_label}` : '';
-  const staleTag = pub.stale ? ' (Stale)' : '';
-  return `v${pub.series_version} · ${scope}${term} · ${formatPublishedTimestamp(pub.published_at)}${staleTag}`;
+  /** Which view is shown first. Defaults to the chart. */
+  initialView?: ProfileView;
 }
 
 export function StudentPOProfile({
   renderActions,
   onSelectedPublicationChange,
   initialExpandedCode = null,
+  initialView = 'chart',
 }: StudentPOProfileProps) {
-  const selectId = useId();
   const sectionHeadingId = useId();
   const publicationsQuery = useStudentPublications();
-  const publications = useMemo(
-    () => publicationsQuery.data ?? [],
-    [publicationsQuery.data],
-  );
+  const publications = publicationsQuery.data ?? EMPTY_PUBLICATIONS;
 
   const [selectedId, setSelectedId] = useState<string>('');
-  const [expandedCode, setExpandedCode] = useState<string | null>(
-    initialExpandedCode,
-  );
+  const [view, setView] = useState<ProfileView>(initialView);
+  const [openCode, setOpenCode] = useState<string | null>(initialExpandedCode);
 
-  const activePublication: StudentPublication | null = useMemo(() => {
-    if (publications.length === 0) return null;
-    return publications.find((pub) => pub.id === selectedId) ?? publications[0];
-  }, [publications, selectedId]);
+  // Radix only restores focus to its own trigger, so remember the opener.
+  const openerRef = useRef<HTMLElement | null>(null);
+  const openEvidence = useCallback((code: string, trigger: HTMLElement) => {
+    openerRef.current = trigger;
+    setOpenCode(code);
+  }, []);
+
+  const selectPublication = useCallback((id: string) => {
+    setSelectedId(id);
+    setOpenCode(null);
+  }, []);
+
+  const activePublication: StudentPublication | null =
+    publications.find((pub) => pub.id === selectedId) ?? publications[0] ?? null;
 
   const activePublicationId = activePublication?.id ?? null;
 
@@ -105,362 +96,202 @@ export function StudentPOProfile({
     onSelectedPublicationChange?.(activePublicationId);
   }, [activePublicationId, onSelectedPublicationChange]);
 
-  const scoresQuery = useStudentPublicationScores(activePublicationId);
+  const scoresQuery = useStudentPublicationProfile(activePublicationId);
 
-  const profileItems = useMemo(() => {
-    if (!activePublication || !scoresQuery.data) return [];
-    return buildStudentPOProfile(
-      scoresQuery.data,
-      activePublication.program_outcomes,
-    );
-  }, [activePublication, scoresQuery.data]);
+  const profileItems = scoresQuery.data?.items ?? [];
+  const measuredCount = scoresQuery.data?.measuredCount ?? null;
 
-  const measuredCount = useMemo(
-    () => profileItems.filter((item) => item.value !== null).length,
-    [profileItems],
-  );
-
-  if (publicationsQuery.isPending) {
-    return (
-      <section
-        aria-labelledby={sectionHeadingId}
-        className="flex flex-col gap-4"
-      >
-        <Card role="status" aria-live="polite">
-          <CardHeader>
-            <CardTitle>
-              <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
-            </CardTitle>
-            <CardDescription>
-              Loading published outcome snapshots…
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-40 w-full" />
-          </CardContent>
-        </Card>
-      </section>
-    );
-  }
-
-  if (publicationsQuery.isError) {
-    return (
-      <section
-        aria-labelledby={sectionHeadingId}
-        className="flex flex-col gap-4"
-      >
-        <h2 id={sectionHeadingId} className="text-xl font-semibold">
-          Program Outcome profile (PO1–PO11)
-        </h2>
-        <Alert variant="destructive" role="alert">
-          <AlertTitle>Unable to load published outcome profile</AlertTitle>
-          <AlertDescription>
-            <p>{studentProfileErrorMessage(publicationsQuery.error)}</p>
-          </AlertDescription>
-          <AlertAction>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void publicationsQuery.refetch()}
-            >
-              Try again
-            </Button>
-          </AlertAction>
-        </Alert>
-      </section>
-    );
-  }
-
-  if (!activePublication) {
-    return (
-      <section
-        aria-labelledby={sectionHeadingId}
-        className="flex flex-col gap-4"
-      >
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
-            </CardTitle>
-            <CardDescription>
-              Published, traceable attainment across all eleven program
-              outcomes.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>No published outcome snapshots yet</EmptyTitle>
-                <EmptyDescription>
-                  Your PO1–PO11 profile and evidence breakdown will appear here
-                  once your program publishes an official student snapshot.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </CardContent>
-        </Card>
-        {renderActions?.(null)}
-      </section>
-    );
-  }
+  const openItem = profileItems.find((item) => item.code === openCode) ?? null;
 
   return (
-    <section aria-labelledby={sectionHeadingId} className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
+    <StudentProfileQuery
+      query={publicationsQuery}
+      isEmpty={(items) => items.length === 0}
+    >
+      <StudentProfileQuery.Loading>
+        <section
+          aria-labelledby={sectionHeadingId}
+          className="flex flex-col gap-4"
+        >
+          <Card role="status" aria-live="polite">
+            <CardHeader>
               <CardTitle>
-                <h2 id={sectionHeadingId}>
-                  Program Outcome profile (PO1–PO11)
-                </h2>
+                <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
               </CardTitle>
               <CardDescription>
-                Immutable published attainment across all 11 program outcomes.
-                Unassessed outcomes appear as &ldquo;Not assessed&rdquo; (—),
-                never zero.
+                Loading published outcome snapshots…
               </CardDescription>
-            </div>
-            <Badge
-              variant={activePublication.stale ? 'destructive' : 'default'}
-            >
-              {activePublication.stale
-                ? 'Stale — source grades/mappings changed since publication; historical snapshot preserved'
-                : 'Current'}
-            </Badge>
-          </div>
-
-          <Field>
-            <FieldLabel htmlFor={selectId}>Published snapshot</FieldLabel>
-            <NativeSelect
-              id={selectId}
-              value={activePublication.id}
-              onChange={(event) => {
-                setSelectedId(event.target.value);
-                setExpandedCode(null);
-              }}
-            >
-              {publications.map((pub) => (
-                <NativeSelectOption key={pub.id} value={pub.id}>
-                  {formatSnapshotOptionLabel(pub)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <FieldDescription>
-              Switch between your historical published snapshots without
-              altering immutable records.
-            </FieldDescription>
-          </Field>
-
-          <dl className="grid gap-3 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-6">
-            <div>
-              <dt className="text-muted-foreground">Publication</dt>
-              <dd
-                className="mt-0.5 font-mono font-medium"
-                title={activePublication.id}
-              >
-                {shortRef(activePublication.id)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Run</dt>
-              <dd
-                className="mt-0.5 font-mono font-medium"
-                title={activePublication.run}
-              >
-                {shortRef(activePublication.run)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">PO-set version</dt>
-              <dd className="mt-0.5 font-medium">
-                v{activePublication.po_set_version}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Series version</dt>
-              <dd className="mt-0.5 font-medium">
-                v{activePublication.series_version}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Published at</dt>
-              <dd className="mt-0.5 font-medium">
-                {formatPublishedTimestamp(activePublication.published_at)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Measured POs</dt>
-              <dd className="mt-0.5 font-medium">
-                {scoresQuery.data
-                  ? `${measuredCount} / ${profileItems.length}`
-                  : '—'}
-              </dd>
-            </div>
-          </dl>
-
-          {activePublication.stale && (
-            <Alert variant="destructive" role="status">
-              <AlertTitle>Historical snapshot is stale</AlertTitle>
-              <AlertDescription>
-                Source grades or syllabus mappings changed after this snapshot
-                was published. Historical scores and evidence below remain
-                unchanged until a new snapshot is published.
-              </AlertDescription>
-            </Alert>
-          )}
-        </CardHeader>
-
-        <CardContent className="flex flex-col gap-6">
-          {scoresQuery.isPending && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="flex flex-col gap-3"
-            >
-              <p className="text-sm text-muted-foreground">
-                Loading published PO1–PO11 scores…
-              </p>
-              <Skeleton className="h-48 w-full" />
-            </div>
-          )}
-
-          {scoresQuery.isError && (
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </CardContent>
+          </Card>
+        </section>
+      </StudentProfileQuery.Loading>
+      <StudentProfileQuery.Error>
+        {(_, message) => (
+          <section
+            aria-labelledby={sectionHeadingId}
+            className="flex flex-col gap-4"
+          >
+            <h2 id={sectionHeadingId} className="text-xl font-semibold">
+              Program Outcome profile (PO1–PO11)
+            </h2>
             <Alert variant="destructive" role="alert">
-              <AlertTitle>Unable to load snapshot scores</AlertTitle>
-              <AlertDescription>
-                <p>{studentProfileErrorMessage(scoresQuery.error)}</p>
-              </AlertDescription>
+              <AlertTitle>Unable to load published outcome profile</AlertTitle>
+              <AlertDescription>{message}</AlertDescription>
               <AlertAction>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => void scoresQuery.refetch()}
+                  onClick={() => void publicationsQuery.refetch()}
                 >
                   Try again
                 </Button>
               </AlertAction>
             </Alert>
-          )}
+          </section>
+        )}
+      </StudentProfileQuery.Error>
+      <StudentProfileQuery.Empty>
+        <section
+          aria-labelledby={sectionHeadingId}
+          className="flex flex-col gap-4"
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
+              </CardTitle>
+              <CardDescription>
+                Published, traceable attainment across all eleven program
+                outcomes.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No published outcome snapshots yet</EmptyTitle>
+                  <EmptyDescription>
+                    Your PO1–PO11 profile and evidence breakdown will appear
+                    here once your program publishes an official student
+                    snapshot.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </CardContent>
+          </Card>
+          {renderActions?.(null)}
+        </section>
+      </StudentProfileQuery.Empty>
+      <StudentProfileQuery.Ready>
+        {() => {
+          if (!activePublication) return null;
+          return (
+            <section
+              aria-labelledby={sectionHeadingId}
+              className="flex flex-col gap-6"
+            >
+              <Card>
+                <StudentPOProfileHeader
+                  headingId={sectionHeadingId}
+                  publication={activePublication}
+                  publications={publications}
+                  measuredCount={measuredCount}
+                  totalCount={profileItems.length}
+                  onSelectPublication={selectPublication}
+                />
 
-          {scoresQuery.data && (
-            <>
-              <StudentPoAttainmentChart
-                items={profileItems}
-                measuredCount={measuredCount}
-              />
+                <CardContent className="flex flex-col gap-4">
+                  <StudentScoresQuery query={scoresQuery}>
+                    <StudentScoresQuery.Loading>
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex flex-col gap-3"
+                      >
+                        <p className="text-sm text-muted-foreground">
+                          Loading published PO1–PO11 scores…
+                        </p>
+                        <Skeleton className="h-48 w-full" />
+                      </div>
+                    </StudentScoresQuery.Loading>
+                    <StudentScoresQuery.Error>
+                      {(_, message) => (
+                        <Alert variant="destructive" role="alert">
+                          <AlertTitle>
+                            Unable to load snapshot scores
+                          </AlertTitle>
+                          <AlertDescription>{message}</AlertDescription>
+                          <AlertAction>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void scoresQuery.refetch()}
+                            >
+                              Try again
+                            </Button>
+                          </AlertAction>
+                        </Alert>
+                      )}
+                    </StudentScoresQuery.Error>
+                    <StudentScoresQuery.Ready>
+                      {() => (
+                        <Tabs
+                          value={view}
+                          onValueChange={(value) => {
+                            if (value === 'chart' || value === 'table') {
+                              setView(value);
+                            }
+                          }}
+                        >
+                          <TabsList aria-label="Profile view">
+                            <TabsTrigger value="chart">Chart view</TabsTrigger>
+                            <TabsTrigger value="table">
+                              Data table view
+                            </TabsTrigger>
+                          </TabsList>
+                          <TabsContent value="chart">
+                            <StudentPoAttainmentChart
+                              items={profileItems}
+                              measuredCount={measuredCount ?? 0}
+                              threshold={activePublication.attainment_threshold}
+                              onInspect={openEvidence}
+                            />
+                          </TabsContent>
+                          <TabsContent value="table">
+                            <StudentPOProfileTable
+                              items={profileItems}
+                              seriesVersion={activePublication.series_version}
+                              poSetVersion={activePublication.po_set_version}
+                              measuredCount={measuredCount ?? 0}
+                              onInspect={openEvidence}
+                            />
+                          </TabsContent>
+                        </Tabs>
+                      )}
+                    </StudentScoresQuery.Ready>
+                  </StudentScoresQuery>
+                </CardContent>
+              </Card>
 
-              <Separator />
+              {openItem && (
+                <StudentEvidenceDrawer
+                  item={openItem}
+                  publication={activePublication}
+                  onClose={() => setOpenCode(null)}
+                  returnFocusRef={openerRef}
+                />
+              )}
 
-              <div className="flex flex-col gap-2">
-                <h3 className="text-base font-semibold">
-                  Detailed outcome breakdown &amp; evidence
-                </h3>
-                <DataTable>
-                  <DataTableContainer>
-                    <DataTableContent>
-                      <DataTableCaption>
-                        Published PO1–PO11 attainment table (0–100 scale) for
-                        snapshot v{activePublication.series_version}, PO set v
-                        {activePublication.po_set_version}. Measured outcomes:{' '}
-                        {measuredCount} of {profileItems.length}.
-                      </DataTableCaption>
-                      <DataTableHeader>
-                        <DataTableRow interactive={false}>
-                          <DataTableHead>Outcome</DataTableHead>
-                          <DataTableHead numeric>Score (0–100)</DataTableHead>
-                          <DataTableHead numeric>Coverage</DataTableHead>
-                          <DataTableHead>Status</DataTableHead>
-                          <DataTableHead>Evidence</DataTableHead>
-                        </DataTableRow>
-                      </DataTableHeader>
-                      <DataTableBody>
-                        {profileItems.map((item) => {
-                          const isExpanded = expandedCode === item.code;
-                          const panelId = `po-evidence-${activePublication.id}-${item.code}`;
-                          return (
-                            <Fragment key={item.code}>
-                              <DataTableRow>
-                                <th
-                                  scope="row"
-                                  className="p-2 text-left align-middle font-medium"
-                                >
-                                  <div className="font-mono font-semibold">
-                                    {item.code}
-                                  </div>
-                                  {item.label && (
-                                    <div className="text-xs font-normal text-muted-foreground">
-                                      {item.label}
-                                    </div>
-                                  )}
-                                </th>
-                                <DataTableCell numeric className="font-medium">
-                                  {item.displayValue}
-                                </DataTableCell>
-                                <DataTableCell numeric>
-                                  {item.coverageDisplay}
-                                </DataTableCell>
-                                <DataTableCell>
-                                  <Badge
-                                    variant={statusBadgeVariant(item.status)}
-                                  >
-                                    {item.statusLabel}
-                                  </Badge>
-                                </DataTableCell>
-                                <DataTableCell>
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    aria-expanded={isExpanded}
-                                    aria-controls={panelId}
-                                    onClick={() =>
-                                      setExpandedCode((current) =>
-                                        current === item.code
-                                          ? null
-                                          : item.code,
-                                      )
-                                    }
-                                  >
-                                    {isExpanded
-                                      ? 'Hide evidence'
-                                      : 'Inspect evidence'}
-                                  </Button>
-                                </DataTableCell>
-                              </DataTableRow>
-                              {isExpanded && (
-                                <DataTableRow interactive={false}>
-                                  <DataTableCell colSpan={5} className="p-3">
-                                    <div
-                                      id={panelId}
-                                      role="region"
-                                      aria-label={`Evidence for ${item.code}`}
-                                    >
-                                      <EvidenceDrillDown
-                                        item={item}
-                                        publication={activePublication}
-                                      />
-                                    </div>
-                                  </DataTableCell>
-                                </DataTableRow>
-                              )}
-                            </Fragment>
-                          );
-                        })}
-                      </DataTableBody>
-                    </DataTableContent>
-                  </DataTableContainer>
-                </DataTable>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {renderActions?.(activePublication.id)}
-    </section>
+              {renderActions?.(activePublication.id)}
+            </section>
+          );
+        }}
+      </StudentProfileQuery.Ready>
+    </StudentProfileQuery>
   );
 }

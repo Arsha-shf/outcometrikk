@@ -1,27 +1,63 @@
-from .analytics import AnalyticsController
-from .assessments import AssessmentController
-from .calculations import CalculationRunController
-from .courses import CourseController
-from .departments import DepartmentController
-from .enrollments import EnrollmentController
-from .grades import GradeBatchController, GradeController
-from .institutions import InstitutionController
-from .instructor_assignments import InstructorAssignmentController
+"""Compose context controllers into the academic API route registry."""
+
+from catalog.controllers import (
+    AcademicTermController,
+    CourseController,
+    DepartmentController,
+    InstitutionController,
+    InstructorAssignmentController,
+    ProgramController,
+    ProgramCourseController,
+    ProgramMembershipController,
+)
+from curriculum.controllers import (
+    PolicyDecisionController,
+    ProgramOutcomeController,
+    ProgramOutcomeSetController,
+    SyllabusController,
+)
+from gradebook.controllers import (
+    AssessmentController,
+    EnrollmentController,
+    GradeBatchController,
+    GradeController,
+)
+from scoring.controllers import AnalyticsController, CalculationRunController, PublicationController
+
+from ..router import academic_router
 from .instructor_dashboard import InstructorOfferingDashboardController
 from .offerings import CourseOfferingController
-from .outcomes import ProgramOutcomeController, ProgramOutcomeSetController
-from .policy_decisions import PolicyDecisionController
-from .program_courses import ProgramCourseController
-from .program_memberships import ProgramMembershipController
-from .programs import ProgramController
-from .publications import PublicationController
-from .syllabi import SyllabusController
-from .terms import AcademicTermController
 from .workspaces import (
     CoordinatorWorkspaceController,
     InstructorWorkspaceController,
     StudentWorkspaceController,
 )
+
+_CONTEXT_CONTROLLERS = (
+    AcademicTermController,
+    CourseController,
+    DepartmentController,
+    InstitutionController,
+    InstructorAssignmentController,
+    ProgramController,
+    ProgramCourseController,
+    ProgramMembershipController,
+    PolicyDecisionController,
+    ProgramOutcomeController,
+    ProgramOutcomeSetController,
+    SyllabusController,
+    AssessmentController,
+    EnrollmentController,
+    GradeBatchController,
+    GradeController,
+    AnalyticsController,
+    CalculationRunController,
+    PublicationController,
+)
+
+for _controller in _CONTEXT_CONTROLLERS:
+    for _prefix, _basename in _controller._controller_registrations:
+        academic_router.register_controller(_prefix, _controller, basename=_basename)
 
 __all__ = [
     "AcademicTermController",

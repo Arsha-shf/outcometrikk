@@ -1,0 +1,91 @@
+name: Static Analysis
+
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**/*.ts'
+      - 'apps/web/**/*.tsx'
+      - 'libs/ui/**/*.ts'
+      - 'libs/ui/**/*.tsx'
+      - 'apps/api/**/*.py'
+      - '!**/performance/**'
+      - '!**/infra/**'
+      - '!**/tools/**'
+      - '!performance/**'
+      - '!infra/**'
+      - '!tools/**'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**/*.ts'
+      - 'apps/web/**/*.tsx'
+      - 'libs/ui/**/*.ts'
+      - 'libs/ui/**/*.tsx'
+      - 'apps/api/**/*.py'
+      - '!**/performance/**'
+      - '!**/infra/**'
+      - '!**/tools/**'
+      - '!performance/**'
+      - '!infra/**'
+      - '!tools/**'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  codeql:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # paths-filter resolves changed files from the local git history on push events.
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: changes
+        with:
+          filters: |
+            python:
+              - 'apps/api/**/*.py'
+            typescript:
+              - 'apps/web/**/*.{ts,tsx}'
+              - 'libs/ui/**/*.{ts,tsx}'
+      - uses: github/codeql-action/init@v3
+        if: ${{ (matrix.language == 'python' && steps.changes.outputs.python == 'true') || (matrix.language == 'javascript-typescript' && steps.changes.outputs.typescript == 'true') }}
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3
+        if: ${{ (matrix.language == 'python' && steps.changes.outputs.python == 'true') || (matrix.language == 'javascript-typescript' && steps.changes.outputs.typescript == 'true') }}
+        with:
+          category: /language:${{ matrix.language }}
+  fallow:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Fallow needs the comparison ref locally to compute the merge base.
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Run Fallow on changed files
+        env:
+          FALLOW_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$FALLOW_BASE_REF" == "0000000000000000000000000000000000000000" ]]; then
+            npx --yes fallow@3.59.0
+          else
+            npx --yes fallow@3.59.0 --changed-since "$FALLOW_BASE_REF"
+          fi

@@ -1,12 +1,13 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { Suspense, lazy, useId, useState, type ReactNode } from 'react';
 import { ApiError } from '@outcometrik/api';
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  Button,
   Skeleton,
   Tabs,
   TabsList,
@@ -22,20 +23,18 @@ import type {
   CohortTermOption,
 } from '../types';
 import { CohortFilterBar } from './cohort-filter-bar';
-import {
-  BUCKET_META,
-  formatExclusionParts,
-  totalExclusionsCount,
-} from './cohort-formatters';
+import { BUCKET_META } from './cohort-formatters';
 import { CohortHeroStrip } from './cohort-hero-strip';
 import { CohortOverviewProvider } from './cohort-overview-context';
 import { CohortSummaryTable } from './cohort-summary-table';
 import { CohortTrendsPanel } from './cohort-trends-panel';
-import { PoAttainmentBarChart } from './po-attainment-chart';
-
-export { BUCKET_META, formatExclusionParts, totalExclusionsCount };
 
 const CohortQuery = createQueryState({ formatError: cohortErrorMessage });
+const PoAttainmentBarChart = lazy(() =>
+  import('./po-attainment-chart').then((module) => ({
+    default: module.PoAttainmentBarChart,
+  })),
+);
 const isNotFoundApiError = (error: unknown) =>
   error instanceof ApiError && error.status === 404;
 
@@ -55,7 +54,7 @@ export interface CohortFilterValues {
   courseId: string;
 }
 
-export interface CohortOverviewDefaults {
+interface CohortOverviewDefaults {
   /** Initial program selection (uncontrolled mode). */
   defaultProgramId?: string;
   /** Initial publication selection (uncontrolled mode). */
@@ -108,6 +107,7 @@ export function CohortOverview({
   const trendsTabId = useId();
   const overviewPanelId = useId();
   const trendsPanelId = useId();
+  const [showAttainmentChart, setShowAttainmentChart] = useState(false);
 
   const {
     programsQuery,
@@ -280,7 +280,28 @@ export function CohortOverview({
                             </div>
                           </div>
 
-                          <PoAttainmentBarChart outcomes={data.outcomes} />
+                          {showAttainmentChart ? (
+                            <Suspense
+                              fallback={<Skeleton className="h-72 w-full" />}
+                            >
+                              <PoAttainmentBarChart outcomes={data.outcomes} />
+                            </Suspense>
+                          ) : (
+                            <div
+                              className="flex min-h-40 items-center justify-center rounded-[var(--radius-card,10px)] border border-dashed border-border bg-card p-4"
+                              style={{
+                                minHeight: `${Math.max(120, data.outcomes.length * 42 + 24)}px`,
+                              }}
+                            >
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowAttainmentChart(true)}
+                              >
+                                Load interactive chart
+                              </Button>
+                            </div>
+                          )}
                         </section>
 
                         <CohortSummaryTable

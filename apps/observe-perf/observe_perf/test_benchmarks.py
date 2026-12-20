@@ -13,9 +13,9 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from academic.services.grade_import import compute_csv_checksum, escape_csv_formula
 from access.ids import _uuid7_fallback, uuid7
 from calc.kernel import EntryState, ScoreEntry, exempt_entry, grade_entry, weighted_mean
+from gradebook.services import compute_csv_checksum, escape_csv_formula
 from outcometrik_perf import parse_explain_json, summarize
 
 

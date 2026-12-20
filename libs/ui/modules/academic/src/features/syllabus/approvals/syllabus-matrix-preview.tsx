@@ -18,7 +18,7 @@ import type {
   SyllabusMappingValidation,
 } from '../api';
 
-export interface SyllabusMatrixPreviewProps {
+interface SyllabusMatrixPreviewProps {
   syllabus: Syllabus;
   programOutcomes: ProgramOutcome[];
   validation: SyllabusMappingValidation | undefined;

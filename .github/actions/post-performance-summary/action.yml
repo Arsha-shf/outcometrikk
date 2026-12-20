@@ -1,0 +1,57 @@
+name: Post performance summary
+description: Create or update the summary comment on a same-repository performance PR.
+
+inputs:
+  github_token:
+    description: Token with permission to write pull request comments.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Create or update performance summary comment
+      uses: actions/github-script@v8
+      with:
+        github-token: ${{ inputs.github_token }}
+        script: |
+          const fs = require('node:fs');
+          const summaryPath = 'performance/results/ci-summary.md';
+          if (!fs.existsSync(summaryPath)) {
+            core.warning('Summary Markdown not found; skipping PR comment.');
+            return;
+          }
+          const body = fs.readFileSync(summaryPath, 'utf8');
+          const marker = '<!-- outcometrik-perf-summary -->';
+          const prNumber = context.payload.pull_request.number;
+
+          try {
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNumber,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (comment) => comment.user && comment.user.type === 'Bot' &&
+                comment.body && comment.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+              core.info(`Updated existing performance summary comment ${existing.id}.`);
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: prNumber,
+                body,
+              });
+              core.info(`Created performance summary comment on PR #${prNumber}.`);
+            }
+          } catch (error) {
+            core.warning(`Unable to post PR summary comment (likely read-only token): ${error.message}`);
+          }

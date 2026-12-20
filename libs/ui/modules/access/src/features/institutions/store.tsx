@@ -13,7 +13,7 @@ export interface InstitutionsStoreState {
   selectInstitution: (id: string) => void;
 }
 
-export function createInstitutionsStore(
+function createInstitutionsStore(
   institutions: Scope[],
 ): StoreApi<InstitutionsStoreState> {
   return createStore<InstitutionsStoreState>((set) => ({

@@ -7,12 +7,12 @@ from decimal import Decimal
 from typing import Any
 from unittest import mock
 
+import scoring.services.calculations as calc_module
 from academic.models import Grade
-from academic.services import calculations as calc_module
-from academic.services.calculations import CalculationService
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from outcometrik_perf import summarize
+from scoring.services import CalculationService
 
 from observe_perf.context import BenchmarkContext
 from observe_perf.probes.base import RunConfig, elapsed_ms

@@ -2,6 +2,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { StudentOutcomeScore, StudentPublication } from './types';
+import { EvidenceDrillDown } from './components/student-evidence-drilldown';
+import { buildStudentPOProfile } from './profile';
 
 const mockState = vi.hoisted(() => ({
   publications: {} as Record<string, unknown>,
@@ -33,6 +35,9 @@ const SAMPLE_PUB: StudentPublication = {
   scope_kind: 'program',
   series_version: 2,
   po_set_version: 1,
+  input_hash: 'a'.repeat(64),
+  rounding_policy: 'ROUND_HALF_UP',
+  attainment_threshold: 60,
   audience: 'student',
   published_at: '2026-11-15T10:30:00Z',
   stale: false,
@@ -132,7 +137,14 @@ beforeEach(() => {
   mockState.scores = {
     isPending: false,
     isError: false,
-    data: SAMPLE_SCORES,
+    data: {
+      items: buildStudentPOProfile(
+        SAMPLE_SCORES,
+        SAMPLE_PUB.program_outcomes,
+        SAMPLE_PUB.attainment_threshold,
+      ),
+      measuredCount: 2,
+    },
     refetch: vi.fn(),
   };
 });
@@ -167,7 +179,7 @@ it('renders accessible loading, empty, and error states', () => {
   expect(actionsSpy).toHaveBeenCalledWith(null);
 });
 
-it('renders all 11 POs with 0-100 scale, semantic data table, measured 0.0, and null Not assessed', () => {
+it('renders the chart view with all 11 POs, freshness, manifest hash, and Not assessed', () => {
   const actionsSpy = vi.fn((pubId: string | null) =>
     createElement('div', null, `export:${pubId}`),
   );
@@ -175,38 +187,52 @@ it('renders all 11 POs with 0-100 scale, semantic data table, measured 0.0, and 
     createElement(StudentPOProfile, { renderActions: actionsSpy }),
   );
 
-  // Metadata header & current badge
-  expect(html).toContain('8f0d3c3e');
-  expect(html).toContain('1c2d3e4f');
-  expect(html).toContain('v1');
-  expect(html).toContain('v2');
-  expect(html).toContain('Current');
+  // Snapshot metadata and freshness
+  expect(html).toContain('2026–2027 Fall · Series v2');
+  expect(html).toContain('Verified immutable snapshot');
+  expect(html).toContain('PO-set version');
+  expect(html).toContain('2026-11-15 10:30 UTC');
+  expect(html).toContain('aaaaaaaaaaaa…');
+  expect(html).toContain('ROUND_HALF_UP');
 
-  // Explicit 0-100 axis ticks and accessible table semantics
+  // Explicit 0–100 axis, threshold marker, and accessible toggle
   expect(html).toContain('Program Outcome attainment chart (0 to 100 scale)');
-  expect(html).toContain('scope="col"');
-  expect(html).toContain('scope="row"');
-  expect(html).toContain('<caption');
+  expect(html).toContain('Target marker at 60');
+  expect(html).toContain('aria-selected="true"');
+  expect(html).toContain('Data table view');
 
-  // All 11 PO codes present
+  // All 11 PO codes; PO1 measured, PO2 a real 0.0, PO3..PO11 Not assessed (never 0)
   for (let i = 1; i <= 11; i += 1) {
     expect(html).toContain(`PO${i}`);
   }
-
-  // PO1 measured 85.0, PO2 real measured 0.0, PO3..PO11 Not assessed (never 0)
-  expect(html).toContain('85.0');
-  expect(html).toContain('0.0');
-  expect(html).toContain('Measured');
-  expect(html).toContain('Not assessed');
-  expect(html).toContain('Inspect evidence');
-  expect(html).toContain('aria-expanded="false"');
+  expect(html).toContain('PO1: 85.0 out of 100');
+  expect(html).toContain('PO2: 0.0 out of 100');
+  expect(html).toContain('PO3: not assessed');
+  expect(html).toContain('— Not assessed');
+  expect(html).toContain('Open evidence trace');
 
   // Export action wired with active publicationId
   expect(actionsSpy).toHaveBeenCalledWith(PUB_ID);
   expect(html).toContain(`export:${PUB_ID}`);
 });
 
-it('renders explicit Stale badge without rewriting historical values', () => {
+it('renders the data table view with identical data and semantic markup', () => {
+  const html = renderToStaticMarkup(
+    createElement(StudentPOProfile, { initialView: 'table' }),
+  );
+
+  expect(html).toContain('scope="col"');
+  expect(html).toContain('scope="row"');
+  expect(html).toContain('<caption');
+  expect(html).toContain('85.0');
+  expect(html).toContain('0.0');
+  expect(html).toContain('Measured');
+  expect(html).toContain('— Not assessed');
+  expect(html).toContain('Inspect evidence for PO1');
+  expect(html).not.toContain('Program Outcome attainment chart');
+});
+
+it('renders explicit Stale state without rewriting historical values', () => {
   mockState.publications = {
     isPending: false,
     isError: false,
@@ -214,32 +240,41 @@ it('renders explicit Stale badge without rewriting historical values', () => {
     refetch: vi.fn(),
   };
   const html = renderToStaticMarkup(createElement(StudentPOProfile));
-  expect(html).toContain(
-    'Stale — source grades/mappings changed since publication; historical snapshot preserved',
-  );
-  expect(html).toContain('Historical snapshot is stale');
+  expect(html).toContain('Stale — republication pending');
+  expect(html).toContain('Republication pending');
+  expect(html).not.toContain('Verified immutable snapshot');
   expect(html).toContain('85.0');
 });
 
-it('renders keyboard-accessible evidence drill-down with formula, numerator, denominator, weights, and revisions', () => {
+// The drawer renders in a portal, which static markup cannot see, so the
+// evidence chain is asserted on EvidenceDrillDown directly. Opening, focus
+// trap, Escape, and focus return are covered by e2e/student.spec.ts.
+it('renders the 3-level evidence chain with exact values, manifest hash, and rounding policy', () => {
+  const item = buildStudentPOProfile(
+    SAMPLE_SCORES,
+    SAMPLE_PUB.program_outcomes,
+  ).find((row) => row.code === 'PO1')!;
   const html = renderToStaticMarkup(
-    createElement(StudentPOProfile, { initialExpandedCode: 'PO1' }),
+    createElement(EvidenceDrillDown, { item, publication: SAMPLE_PUB }),
   );
 
-  expect(html).toContain('aria-expanded="true"');
-  expect(html).toContain(`aria-controls="po-evidence-${PUB_ID}-PO1"`);
-  expect(html).toContain('Hide evidence');
+  expect(html).toContain('Level 3 · Cumulative Courses → PO');
+  expect(html).toContain('Level 2 · Learning Outcomes → PO');
+  expect(html).toContain('Level 1 · Assessments → LO');
   expect(html).toContain('Σ (weight × source_score) / Σ (weight)');
   expect(html).toContain('339.809524 / 4.000000');
   expect(html).toContain('CSE311');
   expect(html).toContain('Course→PO weight: 4');
   expect(html).toContain('Syllabus v3');
+  expect(html).toContain('84.952381');
   expect(html).toContain('LO1');
   expect(html).toContain('LO→PO weight: 2');
   expect(html).toContain('Midterm');
-  expect(html).toContain('Raw: 90/100');
-  expect(html).toContain('Normalized: 90.0 / 100');
+  expect(html).toContain('Relative weight: 60');
+  expect(html).toContain('90 / 100');
   expect(html).toContain('Grade v1');
   expect(html).toContain('Kernel 1.0');
   expect(html).toContain('Policy calc-policy-v1');
+  expect(html).toContain('a'.repeat(64));
+  expect(html).toContain('ROUND_HALF_UP');
 });

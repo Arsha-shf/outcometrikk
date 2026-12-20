@@ -14,7 +14,7 @@ import {
 type SessionResult = ReturnType<typeof useSession>;
 
 /** Returns whether the active session includes the given institution role. */
-export function hasSessionRole(session: SessionResult, role: string): boolean {
+function hasSessionRole(session: SessionResult, role: string): boolean {
   return Boolean(
     session.data?.roles.some((assignment) => assignment.role === role),
   );

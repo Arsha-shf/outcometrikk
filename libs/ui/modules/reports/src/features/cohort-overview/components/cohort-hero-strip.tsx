@@ -23,7 +23,7 @@ import {
   totalExclusionsCount,
 } from './cohort-formatters';
 
-export interface CohortHeroStripProps {
+interface CohortHeroStripProps {
   analytics: CohortAnalyticsResponse;
 }
 

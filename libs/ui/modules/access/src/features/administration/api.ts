@@ -7,12 +7,12 @@ import {
   type User,
 } from '../session/api';
 
-export interface Role {
+interface Role {
   slug: string;
   name: string;
   scope_kind: Scope['kind'];
 }
-export interface Assignment {
+interface Assignment {
   id: string;
   user_id: number;
   scope_id: string;
@@ -23,7 +23,7 @@ export interface Person extends User {
   roles: Assignment[];
   grants: Assignment[];
 }
-export interface Audit {
+interface Audit {
   id: string;
   action: string;
   actor: string;
@@ -127,7 +127,7 @@ export async function getDashboard(
     ),
   );
 }
-export interface AccountInput {
+interface AccountInput {
   username: string;
   email: string;
   first_name: string;

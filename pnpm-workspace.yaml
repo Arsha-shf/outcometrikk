@@ -13,3 +13,6 @@ allowBuilds:
   workerd: true
 overrides:
   less: 4.9.1
+  '@vitest/mocker': 4.1.12
+  minimatch@11: 11.0.10
+  terser: 5.51.4

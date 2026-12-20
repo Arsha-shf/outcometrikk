@@ -11,16 +11,21 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  EmailField,
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-  Input,
+  FirstNameField,
+  LastNameField,
   MultiSelectCombobox,
   NativeSelect,
   NativeSelectOption,
+  NewPasswordField,
   Separator,
+  UsernameField,
 } from '@outcometrik/ui';
+import { RoleField } from '../forms';
 import { errorMessage } from '../session/api';
 import {
   assignAccess,
@@ -31,7 +36,7 @@ import {
   type Person,
 } from './api';
 
-export function FormError({ error }: { error: unknown }) {
+function FormError({ error }: { error: unknown }) {
   return (
     <Alert variant="destructive">
       <AlertTitle>Unable to save changes</AlertTitle>
@@ -100,63 +105,25 @@ export function AccountForm({
     <form onSubmit={submit}>
       <FieldGroup>
         <FieldGroup className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="first-name">First name</FieldLabel>
-            <Input
-              id="first-name"
-              name="first_name"
-              autoComplete="off"
-              maxLength={150}
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="last-name">Last name</FieldLabel>
-            <Input
-              id="last-name"
-              name="last_name"
-              autoComplete="off"
-              maxLength={150}
-            />
-          </Field>
+          <FirstNameField id="first-name" />
+          <LastNameField id="last-name" />
         </FieldGroup>
-        <Field>
-          <FieldLabel htmlFor="account-email">Institution email</FieldLabel>
-          <Input
-            id="account-email"
-            type="email"
-            name="email"
-            autoComplete="off"
-            required
-            maxLength={254}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="account-username">Username</FieldLabel>
-          <Input
-            id="account-username"
-            name="username"
-            autoComplete="off"
-            required
-            maxLength={150}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="account-password">Initial password</FieldLabel>
-          <Input
-            id="account-password"
-            type="password"
-            name="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
-            maxLength={128}
-            aria-describedby="password-guidance"
-          />
+        <EmailField
+          id="account-email"
+          label="Institution email"
+          autoComplete="off"
+        />
+        <UsernameField id="account-username" autoComplete="off" />
+        <NewPasswordField
+          id="account-password"
+          label="Initial password"
+          aria-describedby="password-guidance"
+        >
           <FieldDescription id="password-guidance">
             Use a strong, unique password of at least 8 characters. Share it
             through your institution’s secure channel.
           </FieldDescription>
-        </Field>
+        </NewPasswordField>
         <Field>
           <FieldLabel htmlFor="account-scope">Assign to</FieldLabel>
           <NativeSelect
@@ -171,21 +138,13 @@ export function AccountForm({
             ))}
           </NativeSelect>
         </Field>
-        <Field>
-          <FieldLabel htmlFor="account-role">Initial role</FieldLabel>
-          <NativeSelect
-            id="account-role"
-            value={selectedRole}
-            required
-            onChange={(e) => setRole(e.target.value)}
-          >
-            {roles.map((r) => (
-              <NativeSelectOption key={r.slug} value={r.slug}>
-                {r.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Field>
+        <RoleField
+          id="account-role"
+          label="Initial role"
+          roles={roles}
+          value={selectedRole}
+          onValueChange={setRole}
+        />
         {!data.scopes.some((s) => s.kind === 'offering') && (
           <Alert>
             <AlertTitle>Set up a course offering first</AlertTitle>
@@ -198,7 +157,7 @@ export function AccountForm({
         )}
         {create.isError && <FormError error={create.error} />}
         <Button type="submit" disabled={create.isPending || !selectedRole}>
-          {create.isPending ? 'Creating account…' : 'Create account →'}
+          {create.isPending ? 'Creating account…' : 'Create account'}
         </Button>
       </FieldGroup>
     </form>
@@ -218,7 +177,9 @@ export function AccessForm({
   );
   const [kind, setKind] = useState('role');
   const [selection, setSelection] = useState('');
-  const [selectedCapabilities, setSelectedCapabilities] = useState<string[]>([]);
+  const [selectedCapabilities, setSelectedCapabilities] = useState<string[]>(
+    [],
+  );
   const scope = data.scopes.find((s) => s.id === scopeId);
   const options = data.roles.map((r) => ({ id: r.slug, label: r.name }));
   const selected =
@@ -256,20 +217,11 @@ export function AccessForm({
           }}
         >
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="activation-password">
-                Set password and activate
-              </FieldLabel>
-              <Input
-                id="activation-password"
-                name="activation-password"
-                type="password"
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                required
-              />
-            </Field>
+            <NewPasswordField
+              id="activation-password"
+              label="Set password and activate"
+              name="activation-password"
+            />
             {activate.isError && <FormError error={activate.error} />}
             <Button disabled={activate.isPending}>
               {activate.isPending ? 'Activating…' : 'Activate account'}
@@ -374,33 +326,30 @@ export function AccessForm({
               </NativeSelectOption>
             </NativeSelect>
           </Field>
-          <Field>
-            <FieldLabel htmlFor="access-selection">
-              {kind === 'role' ? 'Role' : 'Capability'}
-            </FieldLabel>
-            {kind === 'role' ? (
-              <NativeSelect
-                id="access-selection"
-                required
-                value={selected}
-                onChange={(e) => {
-                  setSelection(e.target.value);
-                  const role = data.roles.find(
-                    (item) => item.slug === e.target.value,
-                  );
-                  const compatibleScope = data.scopes.find(
-                    (item) => item.kind === role?.scope_kind,
-                  );
-                  if (compatibleScope) setScopeId(compatibleScope.id);
-                }}
-              >
-                {options.map((o) => (
-                  <NativeSelectOption key={o.id} value={o.id}>
-                    {o.label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            ) : (
+          {kind === 'role' ? (
+            <RoleField
+              id="access-selection"
+              roles={data.roles}
+              value={selected}
+              onValueChange={(value) => {
+                setSelection(value);
+                const role = data.roles.find((item) => item.slug === value);
+                const compatibleScope = data.scopes.find(
+                  (item) => item.kind === role?.scope_kind,
+                );
+                if (compatibleScope) setScopeId(compatibleScope.id);
+              }}
+            >
+              {selectedRole && scope && !canAssign && (
+                <FieldDescription>
+                  {selectedRole.name} must be assigned to a{' '}
+                  {selectedRole.scope_kind} scope. Choose a matching scope.
+                </FieldDescription>
+              )}
+            </RoleField>
+          ) : (
+            <Field>
+              <FieldLabel htmlFor="access-selection">Capability</FieldLabel>
               <MultiSelectCombobox
                 id="access-selection"
                 label="Capabilities"
@@ -413,20 +362,12 @@ export function AccessForm({
                 value={selectedCapabilities}
                 onChange={setSelectedCapabilities}
               />
-            )}
-            {kind === 'capability' && (
               <FieldDescription>
                 Each selected capability is granted only in this exact scope.
                 You can assign more than one capability at a time.
               </FieldDescription>
-            )}
-            {kind === 'role' && selectedRole && scope && !canAssign && (
-              <FieldDescription>
-                {selectedRole.name} must be assigned to a{' '}
-                {selectedRole.scope_kind} scope. Choose a matching scope.
-              </FieldDescription>
-            )}
-          </Field>
+            </Field>
+          )}
           {(add.isError || revoke.isError) && (
             <FormError error={add.error ?? revoke.error} />
           )}

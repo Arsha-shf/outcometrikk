@@ -152,8 +152,9 @@ describe('CohortOverview component', () => {
     expect(markup).toContain('Published');
 
     // Acceptance scenario: measured zero 0.0 for n = 1 (1 / 2, 50% coverage) + 1 unassessed exclusion
-    expect(markup).toContain('Mean: 0.0');
-    expect(markup).toContain('n = 1 (1 / 2)');
+    expect(markup).toContain('Load interactive chart');
+    expect(markup).not.toContain('Mean: 0.0');
+    expect(markup).toContain('1 / 2');
     expect(markup).toContain('50%');
     expect(markup).toContain('Not assessed: 1');
 
@@ -359,7 +360,7 @@ describe('CohortOverview component', () => {
     expect(filteredMarkup).toContain('var(--status-danger-fg)');
   });
 
-  it('renders chronological trends SVG area chart and comparison table for compatible PO-set snapshots', () => {
+  it('keeps the trends table available before the interactive chart is requested', () => {
     mockQueries.trends = {
       data: {
         program_id: PROGRAM_ID,
@@ -409,8 +410,8 @@ describe('CohortOverview component', () => {
       }),
     );
 
-    expect(markup).toContain('PO1 attainment trend (0–100 scale)');
-    expect(markup).toContain('<svg');
+    expect(markup).toContain('Load interactive trend chart');
+    expect(markup).not.toContain('PO1 attainment trend (0–100 scale)');
     expect(markup).toContain('78.4');
     expect(markup).toContain('2025 Fall');
   });

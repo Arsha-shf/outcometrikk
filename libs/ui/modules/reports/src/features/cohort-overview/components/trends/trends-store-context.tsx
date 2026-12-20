@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
-export interface TrendsStoreState {
+interface TrendsStoreState {
   /** Explicitly selected publication IDs, or null to default to compatible PO-set snapshots. */
   customTrendPubIds: string[] | null;
   /** Currently plotted PO code in the trend area chart. */
@@ -13,7 +13,7 @@ export interface TrendsStoreState {
   setSelectedPoCode: (code: string) => void;
 }
 
-export function createTrendsStore(): StoreApi<TrendsStoreState> {
+function createTrendsStore(): StoreApi<TrendsStoreState> {
   return createStore<TrendsStoreState>((set) => ({
     customTrendPubIds: null,
     selectedTrendPoCode: '',

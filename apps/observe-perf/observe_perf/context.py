@@ -6,11 +6,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from academic.models import CourseOffering, Enrollment, Institution, Program, Publication
-from academic.services.analytics import CohortAnalyticsService
-from academic.services.calculations import CalculationService
-from academic.services.publications import PublicationService
 from django.contrib.auth import get_user_model
 from django.core.management.base import CommandError
+from scoring.services import CalculationService, CohortAnalyticsService, PublicationService
 
 User = get_user_model()
 

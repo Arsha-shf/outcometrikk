@@ -34,7 +34,7 @@ function shortHash(hash: string): string {
   return hash.length > 12 ? hash.slice(0, 12) : hash;
 }
 
-export interface RunPublishCardProps {
+interface RunPublishCardProps {
   programId: string;
   hasActivePoSet: boolean;
   hasApprovedSyllabus: boolean;

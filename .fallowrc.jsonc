@@ -1,0 +1,216 @@
+{
+  // Full Fallow configuration starter. Remove or change values as needed.
+  // Keep editor validation aligned with the minimum supported CLI version.
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/v3.58.0/schema.json",
+  "minimumVersion": "3.58.0",
+  // "extends": "./path/to/shared-fallow-config.json",
+
+  // Files, entry points, resolution, and production scope.
+  // Keep analysis on the TypeScript frontend and workspace libraries.
+  // Django, infrastructure, load tests, and local tooling have separate checks.
+  "entry": [
+    "apps/web/app/**/page.tsx",
+    "apps/web/app/**/layout.tsx",
+    "apps/web/app/**/route.ts",
+    "apps/web/app/**/error.tsx",
+    "apps/web/app/**/global-error.tsx",
+    "apps/web/app/**/loading.tsx",
+    "apps/web/app/**/not-found.tsx",
+    "apps/web/app/**/template.tsx",
+    "apps/web/app/**/default.tsx"
+  ],
+  "ignorePatterns": [
+    "apps/api/**",
+    "performance/**",
+    "docs/design/**",
+    "**/.next/**"
+  ],
+  "supportEntry": [],
+  "resolve": {},
+  "production": false,
+  "dynamicallyLoaded": [],
+  "markupExtensions": [],
+  // "codeowners": "CODEOWNERS",
+  "publicPackages": [],
+  "sealed": false,
+  "includeEntryExports": false,
+  "autoImports": false,
+  "failOnParseError": false,
+  "cache": {},
+
+  // Dead code, dependencies, exports, and framework conventions.
+  "ignoreFindings": [],
+  "ignoreDependencies": [],
+  "ignoreBinaries": [],
+  "ignoreCommandEntries": [],
+  "ignoreUnresolvedImports": [],
+  "ignoreExports": [],
+  "ignoreCatalogReferences": [],
+  "ignoreDependencyOverrides": [],
+  "ignoreExportsUsedInFile": false,
+  "keepExportTags": ["public", "internal", "alpha", "beta"],
+  "ignoreDecorators": [],
+  "usedClassMembers": [],
+  "unusedComponentProps": {},
+  "effect": {},
+  "lowSignalTests": {},
+  "sharedStateAllowlist": [],
+  "fix": {},
+
+  // Rules and per-file rule overrides.
+  "rules": {
+    // Report legacy cleanup work without blocking the initial rollout.
+    "unused-files": "warn",
+    "unused-exports": "warn",
+    "unused-types": "warn",
+    "unused-dependencies": "warn",
+    "unused-dev-dependencies": "warn",
+    "unused-optional-dependencies": "warn",
+    "unused-class-members": "warn",
+    "duplicate-exports": "warn",
+    "complexity-cyclomatic": "warn",
+    "complexity-cognitive": "warn",
+    "complexity-crap": "warn",
+    "complexity-file-lines": "warn",
+
+    // Keep broken imports, dependency declarations, and runtime cycles as CI
+    // failures. The architecture baseline is currently clean, so boundary
+    // violations are also enforced as errors.
+    "unresolved-imports": "error",
+    "unlisted-dependencies": "error",
+    "circular-dependencies": "error",
+    "re-export-cycle": "error",
+    "package-cycle": "error",
+    "boundary-violation": "error",
+    "policy-violation": "off"
+  },
+  "overrides": [],
+  "showCascade": false,
+
+  // Regression gates, audits, and baseline file paths.
+  "regression": {},
+  "audit": {},
+  "baselines": {},
+
+  // Duplication and semantic-similarity analysis.
+  "duplicates": {
+    "enabled": true,
+    "mode": "mild",
+    "near": false,
+    "minTokens": 50,
+    "minLines": 5,
+    "minOccurrences": 3,
+    "threshold": 0,
+    "ignore": [],
+    "ignoredClones": [],
+    "tests": {},
+    "ignoreDefaults": true,
+    "skipLocal": false,
+    "ignoreSymlinks": false,
+    "crossLanguage": false,
+    "ignoreImports": true,
+    "normalization": {},
+    "minCorpusSizeForShingleFilter": 64,
+    "minCorpusSizeForTokenCache": 5000
+  },
+  "similarCode": {
+    "threshold": 0.8,
+    "minLines": 3,
+    "ignore": []
+  },
+  // "duplication": {}, // Legacy alias for "duplicates".
+
+  // Mutation, health, coverage, tests, and type-aware analysis.
+  "mutation": {},
+  "health": {},
+  "typeAware": {},
+
+  // Architecture boundaries and dependency policy.
+  "circularDependencies": {},
+  "boundaries": {
+    "zones": [
+      {
+        "name": "web",
+        "root": "apps/web",
+        "patterns": ["**"]
+      },
+      {
+        "name": "ui-core",
+        "root": "libs/ui/core",
+        "patterns": ["**"],
+        "publicFiles": [
+          "src/index.ts",
+          "src/primitives/index.ts",
+          "src/hooks/index.ts",
+          "src/hooks/*.ts",
+          "src/utils/index.ts",
+          "src/utils/cn.ts",
+          "src/styles/*"
+        ]
+      },
+      {
+        "name": "api-client",
+        "root": "libs/ui/api",
+        "patterns": ["**"],
+        "publicFiles": ["src/index.ts"]
+      },
+      {
+        "name": "system-module",
+        "root": "libs/ui/modules/system",
+        "patterns": ["**"],
+        "publicFiles": ["src/index.ts"]
+      },
+      {
+        "name": "access-module",
+        "root": "libs/ui/modules/access",
+        "patterns": ["**"],
+        "publicFiles": ["src/index.ts"]
+      },
+      {
+        "name": "academic-module",
+        "root": "libs/ui/modules/academic",
+        "patterns": ["**"],
+        "publicFiles": ["src/index.ts"]
+      },
+      {
+        "name": "reports-module",
+        "root": "libs/ui/modules/reports",
+        "patterns": ["**"],
+        "publicFiles": ["src/index.ts"]
+      }
+    ],
+    "rules": [
+      { "from": "ui-core", "allow": [] },
+      { "from": "api-client", "allow": [] },
+      { "from": "system-module", "allow": ["api-client"] },
+      { "from": "access-module", "allow": ["api-client", "ui-core"] },
+      { "from": "academic-module", "allow": ["api-client", "ui-core", "access-module"] },
+      { "from": "reports-module", "allow": ["api-client", "ui-core"] },
+      {
+        "from": "web",
+        "allow": ["api-client", "ui-core", "system-module", "access-module", "academic-module", "reports-module"]
+      }
+    ],
+    "coverage": {
+      "requireAllFiles": true,
+      "allowUnmatched": []
+    }
+  },
+  "bannedDependencies": [],
+
+  // Workspace discovery and configuration.
+  "workspaces": {},
+
+  // Built-ins are discovered from the workspace manifests and config files:
+  // Next.js, Vitest, Playwright, Storybook, ESLint, Prettier, TypeScript,
+  // Tailwind, Nx, pnpm, OpenNext Cloudflare, and Wrangler. `plugins` and
+  // `framework` are only for custom external plugins; this repo has no
+  // unrecognized framework conventions that need one.
+  "framework": [],
+  "plugins": [],
+  "rulePacks": [],
+
+  // Feature-flag and security analysis.
+  "flags": {},
+  "security": {}
+}

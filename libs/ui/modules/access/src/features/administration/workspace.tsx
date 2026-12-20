@@ -23,7 +23,7 @@ import type { Dashboard } from './api';
 
 const DashboardQuery = createQueryState({ formatError: errorMessage });
 
-export interface InstitutionWorkspaceProps {
+interface InstitutionWorkspaceProps {
   title: string;
   description: string;
   /** Header actions, e.g. a "Create account" button. Receives loaded data. */

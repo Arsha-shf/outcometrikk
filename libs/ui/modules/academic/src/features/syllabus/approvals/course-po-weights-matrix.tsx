@@ -40,7 +40,7 @@ import {
   validateCoursePoRelevanceWeight,
 } from './validation';
 
-export interface CoursePoWeightsMatrixProps {
+interface CoursePoWeightsMatrixProps {
   programId: string;
   programs: Array<{ id: string; label: string }>;
   programSyllabi: Syllabus[];

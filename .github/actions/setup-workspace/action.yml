@@ -16,20 +16,20 @@ runs:
         version: 12.16.1
 
     - name: Set up Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v5
       with:
         node-version-file: .nvmrc
         cache: pnpm
 
     - name: Set up uv
-      uses: astral-sh/setup-uv@v6
+      uses: astral-sh/setup-uv@v7
       with:
         enable-cache: true
         cache-dependency-glob: '**/uv.lock'
 
     - name: Cache workspace node_modules
       if: inputs.install-dependencies == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       id: node-modules-cache
       with:
         path: |
@@ -46,7 +46,7 @@ runs:
       run: pnpm install --frozen-lockfile --prefer-offline
 
     - name: Cache Nx computation cache
-      uses: actions/cache@v4
+      uses: actions/cache@v5
       with:
         path: .nx/cache
         key: ${{ runner.os }}-nx-${{ github.sha }}

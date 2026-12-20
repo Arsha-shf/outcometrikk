@@ -2,18 +2,11 @@ export {
   cohortErrorMessage,
   formatCoveragePercent,
   getCohortAnalytics,
-  getCohortCourses,
-  getCohortTerms,
   getCohortTrends,
-  getCoordinatorPrograms,
   getCoordinatorPublications,
-  shortRef,
 } from './api';
 export {
-  BUCKET_META,
   CohortOverview,
-  formatExclusionParts,
-  totalExclusionsCount,
 } from './components/cohort-overview';
 export type {
   CohortFilterValues,
@@ -23,10 +16,7 @@ export type {
 } from './components/cohort-overview';
 export {
   useCohortAnalyticsQuery,
-  useCohortCoursesQuery,
-  useCohortTermsQuery,
   useCohortTrendsQuery,
-  useCoordinatorProgramsQuery,
   useCoordinatorPublicationsQuery,
 } from './hooks/use-cohort-overview';
 export type {

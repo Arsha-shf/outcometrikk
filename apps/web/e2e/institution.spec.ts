@@ -52,7 +52,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
       .getByRole('combobox', { name: 'Initial role', exact: true })
       .selectOption(person.role);
     await dialog
-      .getByRole('button', { name: 'Create account →', exact: true })
+      .getByRole('button', { name: 'Create account', exact: true })
       .click();
     await expect(dialog).toHaveCount(0);
     await expect(
@@ -81,7 +81,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .getByRole('combobox', { name: 'Initial role', exact: true })
     .selectOption('program-coordinator');
   await coordinatorDialog
-    .getByRole('button', { name: 'Create account →', exact: true })
+    .getByRole('button', { name: 'Create account', exact: true })
     .click();
   await expect(coordinatorDialog).toHaveCount(0);
   const search = page.getByRole('textbox', { name: 'Search people' });

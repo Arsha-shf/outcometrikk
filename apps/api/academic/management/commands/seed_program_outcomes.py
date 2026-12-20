@@ -2,12 +2,12 @@ import json
 from datetime import date
 from pathlib import Path
 
+from curriculum.services import ProgramOutcomeSetService
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from academic.models import Program, ProgramOutcome, ProgramOutcomeSet
-from academic.services import ProgramOutcomeSetService
 
 DEFAULT_FILE = Path(__file__).resolve().parents[2] / "seed_data" / "program_outcomes.json"
 EXPECTED_CODES = [f"PO{i}" for i in range(1, 12)]

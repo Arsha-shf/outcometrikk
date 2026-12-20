@@ -7,8 +7,12 @@ from decimal import Decimal
 
 import pytest
 from access.models import AuditEvent, Role, RoleAssignment, Scope
+from catalog.services import InstructorAssignmentService
+from curriculum.services import SyllabusService
 from django.contrib.auth import get_user_model
+from gradebook.services import EnrollmentService, GradeBatchService, GradeService
 from rest_framework.test import APIClient
+from scoring.services import CalculationService, PublicationService
 
 from academic.models import (
     AcademicTerm,
@@ -28,15 +32,6 @@ from academic.models import (
     ProgramOutcomeSet,
     Publication,
     SyllabusAssessment,
-)
-from academic.services import (
-    CalculationService,
-    EnrollmentService,
-    GradeBatchService,
-    GradeService,
-    InstructorAssignmentService,
-    PublicationService,
-    SyllabusService,
 )
 
 from .services import ReportExportService

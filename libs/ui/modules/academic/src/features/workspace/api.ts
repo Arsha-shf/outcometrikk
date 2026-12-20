@@ -84,7 +84,7 @@ export async function getStudentWorkspace(signal?: AbortSignal) {
   return { courses: data.courses, outcomes: data.outcomes };
 }
 
-export interface RosterImportTemplate {
+interface RosterImportTemplate {
   offering_id: string;
   columns: string[];
   required_columns: string[];
@@ -93,7 +93,7 @@ export interface RosterImportTemplate {
   sample_csv: string;
 }
 
-export interface RosterImportRowError {
+interface RosterImportRowError {
   row_number: number;
   column: string;
   code: string;
@@ -102,7 +102,7 @@ export interface RosterImportRowError {
 
 export type RosterImportRowAction = 'enroll' | 'duplicate' | 'invalid';
 
-export interface RosterImportPreviewRow {
+interface RosterImportPreviewRow {
   row_number: number;
   student_identifier: string;
   student_id: string | null;
@@ -125,7 +125,7 @@ export interface RosterImportPreviewReport {
   rows: RosterImportPreviewRow[];
 }
 
-export interface RosterImportSkippedRow {
+interface RosterImportSkippedRow {
   row_number: number;
   student_identifier: string;
   action: 'duplicate' | 'invalid';
@@ -144,13 +144,13 @@ export interface RosterImportApplyResult {
   resulting_input_revision: number;
 }
 
-export interface RosterImportPreviewRequest {
+interface RosterImportPreviewRequest {
   offering: string;
   csv_text: string;
   filename?: string;
 }
 
-export interface RosterImportApplyRequest {
+interface RosterImportApplyRequest {
   offering: string;
   csv_text: string;
   file_checksum: string;

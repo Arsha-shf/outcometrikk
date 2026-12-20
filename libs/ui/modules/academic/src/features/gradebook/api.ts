@@ -69,21 +69,21 @@ export interface GradeBulkItemWrite extends GradeWrite {
   expected_version?: number;
 }
 
-export interface GradeBulkSaveRequest {
+interface GradeBulkSaveRequest {
   offering: string;
   expected_input_revision?: number;
   idempotency_key: string;
   items: GradeBulkItemWrite[];
 }
 
-export interface GradeBulkSaveResponse {
+interface GradeBulkSaveResponse {
   offering: string;
   input_revision: number;
   idempotency_key: string;
   grades: GradeRecord[];
 }
 
-export interface GradeImportTemplate {
+interface GradeImportTemplate {
   offering_id: string;
   columns: string[];
   required_columns: string[];
@@ -92,16 +92,16 @@ export interface GradeImportTemplate {
   sample_csv: string;
 }
 
-export interface GradeImportRowError {
+interface GradeImportRowError {
   row_number: number;
   column: string;
   code: string;
   message: string;
 }
 
-export type GradeImportRowAction = 'create' | 'update' | 'unchanged' | 'invalid';
+type GradeImportRowAction = 'create' | 'update' | 'unchanged' | 'invalid';
 
-export interface GradeImportPreviewRow {
+interface GradeImportPreviewRow {
   row_number: number;
   student_identifier: string;
   enrollment_id: string | null;
@@ -145,7 +145,7 @@ export interface GradeImportApplyResult {
   resulting_input_revision: number;
 }
 
-export interface GradeImportDryRunRequest {
+interface GradeImportDryRunRequest {
   offering: string;
   csv_text: string;
   batch?: string;
@@ -153,7 +153,7 @@ export interface GradeImportDryRunRequest {
   filename?: string;
 }
 
-export interface GradeImportApplyRequest {
+interface GradeImportApplyRequest {
   offering: string;
   csv_text: string;
   idempotency_key: string;

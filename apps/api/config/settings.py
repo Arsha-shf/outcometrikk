@@ -1,4 +1,5 @@
 import os
+from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -43,6 +44,10 @@ INSTALLED_APPS = [
     "wireup.integration.django",
     "health",
     "access",
+    "catalog.apps.CatalogConfig",
+    "curriculum.apps.CurriculumConfig",
+    "gradebook.apps.GradebookConfig",
+    "scoring.apps.ScoringConfig",
     "academic",
     "reports",
 ]
@@ -63,23 +68,24 @@ WIREUP = WireupSettings(
         "config.config_service",
         "academic.interceptors",
         "access.policy",
-        "academic.services.structure",
-        "academic.services.programs",
-        "academic.services.offerings",
-        "academic.services.enrollments",
-        "academic.services.outcomes",
-        "academic.services.grades",
-        "academic.services.grade_import",
+        "catalog.services.structure",
+        "catalog.services.programs",
+        "catalog.services.offerings",
+        "catalog.services.workspaces",
+        "gradebook.services.enrollments",
+        "curriculum.services.outcomes",
+        "gradebook.services.grades",
+        "gradebook.services.grade_import",
         "academic.services.workspaces",
-        "academic.services.syllabi",
-        "academic.services.assessments",
-        "academic.services.calculations",
-        "academic.services.publications",
-        "academic.services.analytics",
-        "academic.services.grade_import",
-        "academic.services.roster_import",
+        "curriculum.services.syllabi",
+        "gradebook.services.assessments",
+        "scoring.services.calculations",
+        "scoring.services.publications",
+        "scoring.services.analytics",
+        "gradebook.services.grade_import",
+        "gradebook.services.roster_import",
         "academic.services.workspaces",
-        "academic.services.policy_decisions",
+        "curriculum.services.policy_decisions",
     ],
     auto_inject_views=False,
 )
@@ -174,3 +180,5 @@ CSRF_TRUSTED_ORIGINS = env_list(
 )
 
 REPORT_EXPORT_MAX_ROWS = int(os.getenv("REPORT_EXPORT_MAX_ROWS", "5000"))
+
+OUTCOME_ATTAINMENT_THRESHOLD = Decimal(os.getenv("OUTCOME_ATTAINMENT_THRESHOLD", "60.0"))

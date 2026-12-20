@@ -29,6 +29,9 @@ export interface StudentPublication {
   scope_kind: PublicationScopeKind;
   series_version: number;
   po_set_version: number;
+  input_hash: string | null;
+  rounding_policy: string | null;
+  attainment_threshold: number | null;
   audience: PublicationAudience;
   published_at: string;
   stale: boolean;
@@ -115,6 +118,8 @@ export interface StudentPOProfileItem {
   displayValue: string;
   coveragePercent: number | null;
   coverageDisplay: string;
+  belowTarget: boolean;
+  targetStatus: string;
   numerator: string | null;
   denominator: string | null;
   formula: string;
@@ -124,4 +129,9 @@ export interface StudentPOProfileItem {
   missing: string[];
   exemptions: Array<{ label: string; reason: string }>;
   sourceRevisions: string[];
+}
+
+export interface StudentPOProfileResponse {
+  items: StudentPOProfileItem[];
+  measuredCount: number;
 }

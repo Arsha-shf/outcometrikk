@@ -30,7 +30,7 @@ const TREND_CHART_CONFIG = {
   },
 } satisfies ChartConfig;
 
-export interface TrendsOutcomeChartProps {
+interface TrendsOutcomeChartProps {
   poSetVersion: number;
   points: CohortTrendPoint[];
 }

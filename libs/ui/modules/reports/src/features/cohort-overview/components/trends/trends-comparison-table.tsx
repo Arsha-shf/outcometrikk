@@ -15,7 +15,7 @@ import { StaleTag } from '../../../status-tags';
 import { formatCoveragePercent, shortRef } from '../../api';
 import type { CohortTrendPoint } from '../../types';
 
-export interface TrendsComparisonTableProps {
+interface TrendsComparisonTableProps {
   poSetVersion: number;
   points: CohortTrendPoint[];
 }

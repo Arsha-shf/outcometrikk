@@ -7,6 +7,8 @@ import type {
   PublicationAudience,
   PublicationScopeKind,
   StudentOutcomeScore,
+  StudentPOProfileItem,
+  StudentPOProfileResponse,
   StudentPublication,
 } from './types';
 
@@ -66,6 +68,13 @@ function parseProgramOutcomes(value: unknown): ProgramOutcomeMetadata[] {
   });
 }
 
+function asThreshold(value: unknown): number | null {
+  const threshold = asNumber(value);
+  return threshold !== null && threshold >= 0 && threshold <= 100
+    ? threshold
+    : null;
+}
+
 function parsePublication(raw: unknown): StudentPublication {
   if (!isRecord(raw)) throw new ApiError('unexpected', 200);
   const id = asString(raw.id);
@@ -116,6 +125,10 @@ function parsePublication(raw: unknown): StudentPublication {
     scope_kind: scopeKind,
     series_version: seriesVersion,
     po_set_version: poSetVersion,
+    input_hash: typeof raw.input_hash === 'string' ? raw.input_hash : null,
+    rounding_policy:
+      typeof raw.rounding_policy === 'string' ? raw.rounding_policy : null,
+    attainment_threshold: asThreshold(raw.attainment_threshold),
     audience: audience as PublicationAudience,
     published_at: publishedAt,
     stale,
@@ -290,4 +303,89 @@ export async function getStudentPublicationScores(
   }
 
   return payload.map(parseOutcomeScore);
+}
+
+function parseProfileItem(raw: unknown): StudentPOProfileItem {
+  if (!isRecord(raw)) throw new ApiError('unexpected', 200);
+  const { code, label, description, display_value, coverage_display } = raw;
+  const status = raw.status;
+  const level = raw.level;
+  const { value, coverage_percent, below_target, target_status } = raw;
+  const { courses, learning_outcomes, missing, exemptions, source_revisions } = raw;
+  if (
+    typeof code !== 'string' ||
+    typeof label !== 'string' ||
+    typeof description !== 'string' ||
+    typeof status !== 'string' ||
+    !VALID_STATUSES.has(status as OutcomeScoreStatus) ||
+    (level !== null && (typeof level !== 'string' || !VALID_LEVELS.has(level as OutcomeScoreLevel))) ||
+    (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) ||
+    typeof display_value !== 'string' ||
+    (coverage_percent !== null && typeof coverage_percent !== 'number') ||
+    typeof coverage_display !== 'string' ||
+    typeof below_target !== 'boolean' ||
+    typeof target_status !== 'string' ||
+    !Array.isArray(courses) ||
+    !Array.isArray(learning_outcomes) ||
+    !Array.isArray(missing) ||
+    !Array.isArray(exemptions) ||
+    !Array.isArray(source_revisions)
+  ) {
+    throw new ApiError('unexpected', 200);
+  }
+
+  return {
+    code,
+    label,
+    description,
+    status: status as OutcomeScoreStatus,
+    statusLabel:
+      typeof raw.status_label === 'string'
+        ? raw.status_label
+        : (status as OutcomeScoreStatus),
+    value: value as number | null,
+    displayValue: display_value,
+    coveragePercent: coverage_percent as number | null,
+    coverageDisplay: coverage_display,
+    belowTarget: below_target,
+    targetStatus: target_status,
+    numerator: asDecimalStringOrNull(raw.numerator) ?? null,
+    denominator: asDecimalStringOrNull(raw.denominator) ?? null,
+    formula: typeof raw.formula === 'string' ? raw.formula : '',
+    level: level as OutcomeScoreLevel | null,
+    courses: courses as StudentPOProfileItem['courses'],
+    learningOutcomes: learning_outcomes as StudentPOProfileItem['learningOutcomes'],
+    missing: missing.filter((item): item is string => typeof item === 'string'),
+    exemptions: exemptions as StudentPOProfileItem['exemptions'],
+    sourceRevisions: source_revisions.filter((item): item is string => typeof item === 'string'),
+  };
+}
+
+/** Fetches the server-assembled, authenticated student's published PO profile. */
+export async function getStudentPublicationProfile(
+  publicationId: string,
+  signal?: AbortSignal,
+): Promise<StudentPOProfileResponse> {
+  if (!UUID.test(publicationId)) {
+    throw new ApiError('validation', 0, {
+      publication_id: 'Choose a valid publication.',
+    });
+  }
+  const payload = await request<unknown>(
+    `/api/v1/publications/${encodeURIComponent(publicationId)}/student-profile/`,
+    { method: 'GET', cache: 'no-store', signal },
+  );
+  if (
+    !isRecord(payload) ||
+    !Array.isArray(payload.items) ||
+    typeof payload.measured_count !== 'number' ||
+    !Number.isInteger(payload.measured_count) ||
+    payload.measured_count < 0
+  ) {
+    throw new ApiError('unexpected', 200);
+  }
+  return {
+    items: payload.items.map(parseProfileItem),
+    measuredCount: payload.measured_count,
+  };
 }
