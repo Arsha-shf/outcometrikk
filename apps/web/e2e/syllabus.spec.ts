@@ -33,19 +33,44 @@ test('instructor creates and edits syllabus configuration', async ({
       },
     }),
   );
-  await page.route('**/api/v1/workspaces/instructor/', (route) =>
+  await page.route('**/api/v1/instructor-offerings/**', (route) =>
     route.fulfill({
       json: {
+        terms: [
+          {
+            id: 't1',
+            label: '2026–2027 Fall',
+            is_current: true,
+            read_only: false,
+          },
+        ],
+        selected_term: 't1',
+        read_only: false,
         offerings: [
           {
             id: 'o1',
+            offering_ids: ['o1'],
             label: 'CSE301',
-            course: 'Algorithms',
-            program: 'CS',
-            term: 'Fall',
-            roster: [],
+            course_code: 'CSE301',
+            course_title: 'Algorithms',
+            section: 'A',
+            programs: [{ id: 'p1', code: 'CS', title: 'Computer Science' }],
+            enrolled: 0,
+            grades: {
+              total: 0,
+              scored: 0,
+              released: 0,
+              unreleased: 0,
+              absent: 0,
+              graded_pct: 0,
+            },
+            syllabus_status: 'none',
+            has_draft: false,
+            unreleased_batches: 0,
+            stale_publication: false,
           },
         ],
+        actions: [],
       },
     }),
   );

@@ -68,3 +68,12 @@ export type {
   InstructorOffering,
   StudentCourse,
 } from './features/workspace/api';
+export {
+  InstructorHome, 
+  InstructorCourses 
+} from './features/workspace/instructor-home';
+export type {
+  InstructorHomeData, 
+  InstructorCourseRow, 
+  InstructorAction 
+} from './features/workspace/instructor-home-api';

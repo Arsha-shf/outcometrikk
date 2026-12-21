@@ -25,6 +25,7 @@ from gradebook.controllers import (
 from scoring.controllers import AnalyticsController, CalculationRunController, PublicationController
 
 from ..router import academic_router
+from .instructor_dashboard import InstructorOfferingDashboardController
 from .offerings import CourseOfferingController
 from .workspaces import (
     CoordinatorWorkspaceController,
@@ -72,6 +73,7 @@ __all__ = [
     "GradeController",
     "InstitutionController",
     "InstructorAssignmentController",
+    "InstructorOfferingDashboardController",
     "InstructorWorkspaceController",
     "PolicyDecisionController",
     "ProgramController",

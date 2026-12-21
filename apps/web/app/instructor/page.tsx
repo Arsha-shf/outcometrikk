@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
-import { InstructorDashboard } from '@outcometrik/academic';
+import { InstructorHome } from '@outcometrik/academic';
 
 export const metadata: Metadata = {
   title: 'My Courses & Mapping | Outcometrik',
 };
 
 export default function InstructorPage() {
-  return <InstructorDashboard />;
+  return (
+    <>
+      <InstructorHome />
+    </>
+  );
 }
