@@ -514,6 +514,20 @@ def test_check_policy_tests_command_detects_missing_tests(dec_world):
 
 
 @pytest.mark.parametrize(
+    "file_part",
+    [
+        "libs/modules/curriculum/curriculum/models.py",
+        "../apps/api/academic/models.py",
+        "/etc/passwd",
+    ],
+)
+def test_check_policy_tests_rejects_paths_outside_test_files(file_part):
+    from academic.management.commands.check_policy_tests import _resolve_confined_path
+
+    assert _resolve_confined_path(file_part) is None
+
+
+@pytest.mark.parametrize(
     ("node_id", "expected"),
     [
         (

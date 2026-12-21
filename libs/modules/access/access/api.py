@@ -57,7 +57,7 @@ class AssignmentsView(APIView):
                 )
             assignment = assign(actor=request.user, **data)
         except PermissionDenied as exc:
-            raise APIPermissionDenied(str(exc)) from exc
+            raise APIPermissionDenied("This action is not permitted.") from exc
         except ValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return Response({"id": str(assignment.pk)}, status=201)
@@ -72,7 +72,7 @@ class RevokeView(APIView):
         try:
             revoke(actor=request.user, assignment=assignment)
         except PermissionDenied as exc:
-            raise APIPermissionDenied(str(exc)) from exc
+            raise APIPermissionDenied("This action is not permitted.") from exc
         except ValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         return Response(status=204)
@@ -101,7 +101,7 @@ class AuditEventsView(APIView):
                     principal=request.user, capability="access.manage", scope=target_scope
                 )
             except PermissionDenied as exc:
-                raise APIPermissionDenied(str(exc)) from exc
+                raise APIPermissionDenied("This action is not permitted in this scope.") from exc
             scopes = allowed_scopes.filter(
                 Q(pk=target_scope.pk)
                 | Q(parent_id=target_scope.pk)

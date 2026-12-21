@@ -18,15 +18,24 @@ _API_ROOT = Path(__file__).resolve().parents[3]
 _ROOTS = (_API_ROOT.resolve(), _API_ROOT.parents[1].resolve())
 
 
-def _resolve_confined_path(file_part: str) -> Path | None:
-    rel = Path(file_part)
-    if rel.is_absolute() or ".." in rel.parts:
-        return None
+@lru_cache(maxsize=1)
+def _known_test_paths() -> dict[str, Path]:
+    # Walk from trusted roots and compare names; never construct a filesystem
+    # path from the database value. This also prevents traversal and symlink
+    # escapes without relying on path-string sanitization.
+    paths = {}
     for root in _ROOTS:
-        candidate = (root / rel).resolve()
-        if candidate.is_relative_to(root) and candidate.is_file():
-            return candidate
-    return None
+        for pattern in ("**/tests/*.py", "**/test_*.py", "**/*_tests.py"):
+            for candidate in root.glob(pattern):
+                if candidate.is_file() and candidate.name.endswith(".py"):
+                    paths.setdefault(candidate.relative_to(root).as_posix(), candidate)
+    return paths
+
+
+def _resolve_confined_path(file_part: str) -> Path | None:
+    if not isinstance(file_part, str) or not file_part or "\\" in file_part:
+        return None
+    return _known_test_paths().get(file_part)
 
 
 @lru_cache(maxsize=128)
@@ -75,6 +84,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         _parse_module.cache_clear()
+        _known_test_paths.cache_clear()
         checked = 0
         missing = []
         for decision in _latest_decisions():
