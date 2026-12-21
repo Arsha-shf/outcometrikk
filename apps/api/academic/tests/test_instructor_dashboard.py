@@ -92,7 +92,9 @@ def test_current_vs_historical_terms(world):
     data = InstructorDashboardService().build(world["me"], today=TODAY)
     assert data["selected_term"] == str(world["fall"].pk) and data["read_only"] is False
     assert [t["label"] for t in data["terms"]] == ["2026–2027 Fall", "2025–2026 Spring"]
-    hist = InstructorDashboardService().build(world["me"], term_id=str(world["spring"].pk), today=TODAY)
+    hist = InstructorDashboardService().build(
+        world["me"], term_id=str(world["spring"].pk), today=TODAY
+    )
     assert hist["read_only"] is True and hist["actions"] == []
     assert len(hist["offerings"]) == 1
     assert InstructorDashboardService().term_label(world["spring"]) == "2025–2026 Spring"
@@ -104,17 +106,12 @@ def test_build_loads_only_offerings_for_selected_term(world):
 
     def capture_offering_fetch(execute, sql, params, many, context):
         select_clause = sql.lower().split(" from ", 1)[0]
-        if (
-            sql.lstrip().lower().startswith("select")
-            and "academic_courseoffering" in select_clause
-        ):
+        if sql.lstrip().lower().startswith("select") and "academic_courseoffering" in select_clause:
             offering_fetches.append((sql, params))
         return execute(sql, params, many, context)
 
     with connection.execute_wrapper(capture_offering_fetch):
-        data = service.build(
-            world["me"], term_id=str(world["spring"].pk), today=TODAY
-        )
+        data = service.build(world["me"], term_id=str(world["spring"].pk), today=TODAY)
 
     # Keep the existing historical-term wire contract while ensuring the model
     # fetch itself is constrained to the selected term.

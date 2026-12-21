@@ -3,8 +3,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from ..decorators import controller, get
-from ..services.provider import academic_service_provider
 from ..services.instructor_dashboard import InstructorDashboardService
+from ..services.provider import academic_service_provider
 
 
 @controller("instructor-offerings", basename="instructor-offering")

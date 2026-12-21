@@ -41,29 +41,27 @@ class InstructorDashboardService:
         )
         return f"{span} {term.get_season_display()}"
 
-
     def course_label(self, course, section: str) -> str:
         return f"{re.sub(r'^([A-Za-z]+)(\d)', r'\1 \2', course.code)}-{section}"
-
 
     def _current_term_id(self, terms: list[AcademicTerm], today: dt.date):
         active = [t for t in terms if t.starts_at <= today <= t.ends_at]
         pool = active or [t for t in terms if t.starts_at <= today] or terms
         return max(pool, key=lambda t: t.starts_at).pk if pool else None
 
-
     def _assigned_offerings(self, user):
         """Strict isolation: must have an InstructorAssignment AND pass scope_offerings."""
         qs = CourseOffering.objects.filter(instructor_assignments__user=user)
-        return scoping.scope_offerings(user, qs).select_related("program", "course", "term").distinct()
-
+        return (
+            scoping.scope_offerings(user, qs).select_related("program", "course", "term").distinct()
+        )
 
     def build(self, user: Any, *, term_id: str | None = None, today: dt.date | None = None) -> dict:
         today = today or dt.date.today()
         assigned = self._assigned_offerings(user)
-        institution_ids = assigned.order_by().values_list(
-            "term__institution_id", flat=True
-        ).distinct()
+        institution_ids = (
+            assigned.order_by().values_list("term__institution_id", flat=True).distinct()
+        )
         terms = list(
             AcademicTerm.objects.filter(institution_id__in=institution_ids).order_by("-starts_at")
         )
@@ -104,7 +102,9 @@ class InstructorDashboardService:
         # Grade progress: exempt/withdrawn leave the denominator; only MISSING (shown as Absent) blocks.
         grade_rows = {
             r["offering_id"]: r
-            for r in Grade.objects.filter(offering_id__in=ids, enrollment__eligible_for_outcomes=True)
+            for r in Grade.objects.filter(
+                offering_id__in=ids, enrollment__eligible_for_outcomes=True
+            )
             .exclude(state__in=[Grade.State.EXEMPT, Grade.State.WITHDRAWN])
             .order_by()
             .values("offering_id")
@@ -229,10 +229,17 @@ class InstructorDashboardService:
                     )
                 if r["grades"]["absent"]:
                     actions.append(
-                        {**base, "kind": "absent", "count": r["grades"]["absent"], "tab": "gradebook"}
+                        {
+                            **base,
+                            "kind": "absent",
+                            "count": r["grades"]["absent"],
+                            "tab": "gradebook",
+                        }
                     )
                 if r["has_draft"]:
-                    actions.append({**base, "kind": "syllabus_draft", "count": None, "tab": "syllabus"})
+                    actions.append(
+                        {**base, "kind": "syllabus_draft", "count": None, "tab": "syllabus"}
+                    )
                 if r["unreleased_batches"]:
                     actions.append(
                         {
