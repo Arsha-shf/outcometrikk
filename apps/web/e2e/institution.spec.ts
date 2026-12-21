@@ -209,7 +209,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
   await page.getByRole('button', { name: 'Continue to workspace' }).click();
   await expect(page).toHaveURL(/\/instructor$/);
   await expect(
-    page.getByRole('heading', { name: 'My courses & mapping', exact: true }),
+    page.getByRole('heading', { name: 'My courses', exact: true }),
   ).toBeVisible();
   await page
     .getByRole('button', { name: 'Sign out', exact: true })

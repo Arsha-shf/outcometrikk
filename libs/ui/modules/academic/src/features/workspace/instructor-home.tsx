@@ -16,6 +16,11 @@ import {
   DataTableRow,
   DataTableSearch,
   DataTableToolbar,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   NativeSelect,
   NativeSelectOption,
   Skeleton,
@@ -23,6 +28,7 @@ import {
   type DataTableSort,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
+import { SyllabusWorkspace } from '../syllabus/components';
 import {
   getInstructorHome,
   instructorHomeQueryKey,
@@ -173,7 +179,15 @@ function SyllabusDot({ row }: { row: InstructorCourseRow }) {
   return <span className="whitespace-nowrap"><span aria-hidden="true">{glyph}</span> {text}</span>;
 }
 
-function CourseDirectoryRow({ r, readOnly }: { r: InstructorCourseRow; readOnly: boolean }) {
+function CourseDirectoryRow({
+  r,
+  readOnly,
+  onOpenSyllabus,
+}: {
+  r: InstructorCourseRow;
+  readOnly: boolean;
+  onOpenSyllabus: (row: InstructorCourseRow) => void;
+}) {
   const base = `/instructor/courses/${r.id}`;
   return (
     <DataTableRow>
@@ -199,6 +213,9 @@ function CourseDirectoryRow({ r, readOnly }: { r: InstructorCourseRow; readOnly:
           <Link className="underline" href={`${base}?tab=students`}>Students</Link>
           <Link className="underline" href={`${base}?tab=mapping`}>Mapping studio</Link>
           <Link className="underline" href={`${base}?tab=gradebook`}>Gradebook</Link>
+          <button className="underline" type="button" onClick={() => onOpenSyllabus(r)}>
+            Syllabus &amp; mapping
+          </button>
         </div>
         {readOnly && <div className="mt-1 text-xs text-muted-foreground">Read-only term</div>}
       </DataTableCell>
@@ -209,6 +226,7 @@ function CourseDirectoryRow({ r, readOnly }: { r: InstructorCourseRow; readOnly:
 function CourseDirectory({ data }: { data: InstructorHomeData }) {
   const [sort, setSort] = useState<DataTableSort | null>({ key: 'course', direction: 'asc' });
   const [search, setSearch] = useState('');
+  const [activeSyllabus, setActiveSyllabus] = useState<InstructorCourseRow | null>(null);
   const needle = search.trim().toLowerCase();
   const filtered = data.offerings.filter(
     (r) => !needle || r.label.toLowerCase().includes(needle) || r.course_title.toLowerCase().includes(needle),
@@ -240,11 +258,47 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
             {rows.length === 0 ? (
               <DataTableEmpty colSpan={6}>No courses match your search.</DataTableEmpty>
             ) : (
-              rows.map((r) => <CourseDirectoryRow key={r.id} r={r} readOnly={data.read_only} />)
+              rows.map((r) => (
+                <CourseDirectoryRow
+                  key={r.id}
+                  r={r}
+                  readOnly={data.read_only}
+                  onOpenSyllabus={setActiveSyllabus}
+                />
+              ))
             )}
           </DataTableBody>
         </DataTableContent>
       </DataTableContainer>
+      <Dialog
+        open={activeSyllabus !== null}
+        onOpenChange={(open) => {
+          if (!open) setActiveSyllabus(null);
+        }}
+      >
+        <DialogContent
+          variant="drawer-right"
+          className="w-full max-w-3xl overflow-y-auto sm:max-w-3xl"
+        >
+          {activeSyllabus && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{activeSyllabus.label} · Syllabus &amp; mapping</DialogTitle>
+                <DialogDescription>
+                  {activeSyllabus.course_title} · {activeSyllabus.programs.map((program) => program.code).join(', ')}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="mt-4">
+                <SyllabusWorkspace
+                  offering={activeSyllabus.id}
+                  canDraft={!data.read_only}
+                  canApprove={false}
+                />
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </DataTable>
   );
 }
