@@ -36,3 +36,6 @@ export async function getInstructorHome(termId?: string, signal?: AbortSignal) {
   if (!isHomeData(data)) throw new ApiError('unexpected', 200);
   return data;
 }
+
+export const instructorHomeQueryKey = (termId?: string) =>
+  ['instructor-home', termId ?? null] as const;

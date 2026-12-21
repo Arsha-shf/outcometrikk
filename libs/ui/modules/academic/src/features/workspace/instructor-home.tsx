@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   DataTable,
   DataTableBody,
@@ -21,8 +22,10 @@ import {
   sortDataRows,
   type DataTableSort,
 } from '@outcometrik/ui';
+import { AcademicQuery } from '../academic-query';
 import {
   getInstructorHome,
+  instructorHomeQueryKey,
   type InstructorAction,
   type InstructorCourseRow,
   type InstructorHomeData,
@@ -31,18 +34,10 @@ import {
 const NAVY = 'var(--primary, #1f3a6b)';
 
 function useInstructorHome(termId?: string) {
-  const [state, setState] = useState<{ data?: InstructorHomeData; failed?: boolean }>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setState({});
-    getInstructorHome(termId, ctrl.signal).then(
-      (data) => setState({ data }),
-      () => { if (!ctrl.signal.aborted) setState({ failed: true }); },
-    );
-    return () => ctrl.abort();
-  }, [termId, attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
+  return useQuery({
+    queryKey: instructorHomeQueryKey(termId),
+    queryFn: ({ signal }) => getInstructorHome(termId, signal),
+  });
 }
 
 function TermFilter({ data, onChange }: { data: InstructorHomeData; onChange: (id: string) => void }) {
@@ -273,40 +268,66 @@ function Shell({ title, children, data, onTerm }: {
   );
 }
 
+function InstructorHomeState({
+  query,
+  onTermChange,
+  children,
+  loading,
+}: {
+  query: ReturnType<typeof useInstructorHome>;
+  onTermChange: (id: string) => void;
+  children: (data: InstructorHomeData) => React.ReactNode;
+  loading: React.ReactNode;
+}) {
+  const data = query.data;
+  return (
+    <Shell title="My courses" data={data} onTerm={onTermChange}>
+      <AcademicQuery query={query} isEmpty={(result: InstructorHomeData) => result.offerings.length === 0}>
+        <AcademicQuery.Loading>{loading}</AcademicQuery.Loading>
+        <AcademicQuery.Error>
+          <ErrorBanner onRetry={() => void query.refetch()} />
+        </AcademicQuery.Error>
+        <AcademicQuery.Empty>
+          {data && <EmptyTerm data={data} onChange={onTermChange} />}
+        </AcademicQuery.Empty>
+        <AcademicQuery.Ready>{children}</AcademicQuery.Ready>
+      </AcademicQuery>
+    </Shell>
+  );
+}
+
 export function InstructorHome() {
   const [termId, setTermId] = useState<string>();
-  const { data, failed, retry } = useInstructorHome(termId);
+  const query = useInstructorHome(termId);
   return (
-    <Shell title="My courses" data={data} onTerm={setTermId}>
-      {failed ? <ErrorBanner onRetry={retry} /> : !data ? <HomeSkeleton /> : data.offerings.length === 0 ? (
-        <EmptyTerm data={data} onChange={setTermId} />
-      ) : (
+    <InstructorHomeState query={query} onTermChange={setTermId} loading={<HomeSkeleton />}>
+      {(homeData) => (
         <>
-          <ReadinessChart rows={data.offerings} />
-          {!data.read_only && <ActionFeed actions={data.actions} />}
+          <ReadinessChart rows={homeData.offerings} />
+          {!homeData.read_only && <ActionFeed actions={homeData.actions} />}
           <section aria-labelledby="dir-h" className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 id="dir-h" className="text-base font-semibold">Assigned offerings</h2>
               <Link href="/instructor/courses" className="text-sm underline">All courses</Link>
             </div>
-            <CourseDirectory data={data} />
+            <CourseDirectory data={homeData} />
           </section>
         </>
       )}
-    </Shell>
+    </InstructorHomeState>
   );
 }
 
 export function InstructorCourses() {
   const [termId, setTermId] = useState<string>();
-  const { data, failed, retry } = useInstructorHome(termId);
+  const query = useInstructorHome(termId);
   return (
-    <Shell title="My courses directory" data={data} onTerm={setTermId}>
-      {failed ? <ErrorBanner onRetry={retry} /> : !data ? <Skeleton className="h-64 w-full" /> : data.offerings.length === 0 ? (
-        <EmptyTerm data={data} onChange={setTermId} />
-      ) : (
-        <CourseDirectory data={data} />
-      )}
-    </Shell>
+    <InstructorHomeState
+      query={query}
+      onTermChange={setTermId}
+      loading={<Skeleton className="h-64 w-full" />}
+    >
+      {(data) => <CourseDirectory data={data} />}
+    </InstructorHomeState>
   );
 }
