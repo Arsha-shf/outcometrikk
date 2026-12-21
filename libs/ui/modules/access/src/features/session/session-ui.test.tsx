@@ -111,19 +111,34 @@ describe('login form validation', () => {
 describe('dev-only persona switcher gating', () => {
   it('hides personas in production unless NEXT_PUBLIC_ENABLE_DEMO_PERSONAS=true', () => {
     expect(
-      isDemoPersonasEnabled({ nodeEnv: 'production', enableDemoPersonas: undefined }),
+      isDemoPersonasEnabled({
+        nodeEnv: 'production',
+        enableDemoPersonas: undefined,
+      }),
     ).toBe(false);
     expect(
-      isDemoPersonasEnabled({ nodeEnv: 'production', enableDemoPersonas: 'false' }),
+      isDemoPersonasEnabled({
+        nodeEnv: 'production',
+        enableDemoPersonas: 'false',
+      }),
     ).toBe(false);
     expect(
-      isDemoPersonasEnabled({ nodeEnv: 'production', enableDemoPersonas: 'true' }),
+      isDemoPersonasEnabled({
+        nodeEnv: 'production',
+        enableDemoPersonas: 'true',
+      }),
     ).toBe(true);
     expect(
-      isDemoPersonasEnabled({ nodeEnv: 'development', enableDemoPersonas: undefined }),
+      isDemoPersonasEnabled({
+        nodeEnv: 'development',
+        enableDemoPersonas: undefined,
+      }),
     ).toBe(true);
     expect(
-      isDemoPersonasEnabled({ nodeEnv: 'development', enableDemoPersonas: 'false' }),
+      isDemoPersonasEnabled({
+        nodeEnv: 'development',
+        enableDemoPersonas: 'false',
+      }),
     ).toBe(false);
   });
 
@@ -148,7 +163,9 @@ describe('dev-only persona switcher gating', () => {
   it('resolves demo credential with explicit override > env > null (no hardcoded fallback)', () => {
     const typedInput = ['typed', 'input'].join('-');
     const configuredInput = ['configured', 'input'].join('-');
-    expect(getDemoPersonaPassword(typedInput, configuredInput)).toBe(typedInput);
+    expect(getDemoPersonaPassword(typedInput, configuredInput)).toBe(
+      typedInput,
+    );
     expect(getDemoPersonaPassword('', configuredInput)).toBe(configuredInput);
     expect(getDemoPersonaPassword('', undefined)).toBeNull();
     expect(getDemoPersonaPassword('   ', '   ')).toBeNull();
@@ -199,7 +216,11 @@ describe('unauthorized redirect and role access', () => {
     ).toBe('/instructor');
     expect(getUnauthorizedRedirect(adminSession, 'admin', '/admin')).toBeNull();
     expect(
-      getUnauthorizedRedirect(coordinatorSession, 'coordinator', '/coordinator'),
+      getUnauthorizedRedirect(
+        coordinatorSession,
+        'coordinator',
+        '/coordinator',
+      ),
     ).toBeNull();
     expect(
       getUnauthorizedRedirect(instructorSession, 'instructor', '/instructor'),
@@ -239,8 +260,17 @@ describe('unauthorized redirect and role access', () => {
         role="instructor"
         workspaceLabel="Instructor workspace"
         navItems={[
-          { id: 'home', label: 'My courses & mapping', href: '/instructor', active: true },
-          { id: 'gradebook', label: 'Gradebook', href: '/instructor/gradebook' },
+          {
+            id: 'home',
+            label: 'My courses & mapping',
+            href: '/instructor',
+            active: true,
+          },
+          {
+            id: 'gradebook',
+            label: 'Gradebook',
+            href: '/instructor/gradebook',
+          },
         ]}
       >
         <p>Instructor body</p>
@@ -255,9 +285,18 @@ describe('unauthorized redirect and role access', () => {
       <RoleWorkspaceShell
         role="student"
         navItems={[
-          { id: 'profile', label: 'PO profile', href: '/student', active: true },
+          {
+            id: 'profile',
+            label: 'PO profile',
+            href: '/student',
+            active: true,
+          },
           { id: 'courses', label: 'My courses', href: '/student/courses' },
-          { id: 'reports', label: 'Snapshots & reports', href: '/student/reports' },
+          {
+            id: 'reports',
+            label: 'Snapshots & reports',
+            href: '/student/reports',
+          },
         ]}
       >
         <p>Student body</p>
@@ -282,18 +321,7 @@ describe('unauthorized redirect and role access', () => {
     expect(nav.find((item) => item.id === 'overview')?.active).toBe(false);
   });
 
-  it('builds dedicated route nav items for admin and student workspaces', () => {
-    const adminNav = buildDefaultRoleNav('admin', '/admin/access');
-    expect(adminNav.map((item) => item.href)).toEqual([
-      '/admin',
-      '/admin/academic',
-      '/admin/access',
-      '/admin/offerings',
-      '/admin/activity',
-    ]);
-    expect(adminNav.find((item) => item.id === 'access')?.active).toBe(true);
-    expect(adminNav.find((item) => item.id === 'overview')?.active).toBe(false);
-
+  it('builds dedicated route nav items for student workspaces', () => {
     const studentNav = buildDefaultRoleNav('student', '/student/courses');
     expect(studentNav.map((item) => item.href)).toEqual([
       '/student',
@@ -301,6 +329,8 @@ describe('unauthorized redirect and role access', () => {
       '/student/reports',
     ]);
     expect(studentNav.find((item) => item.id === 'courses')?.active).toBe(true);
-    expect(studentNav.find((item) => item.id === 'profile')?.active).toBe(false);
+    expect(studentNav.find((item) => item.id === 'profile')?.active).toBe(
+      false,
+    );
   });
 });

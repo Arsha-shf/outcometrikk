@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { AdminOverview } from '@outcometrik/access';
+import { AdminPageClient } from './admin-page-client';
 
 export const metadata: Metadata = {
   title: 'Admin Overview | Outcometrik',
 };
 
 export default function AdminPage() {
-  return <AdminOverview />;
+  return <AdminPageClient />;
 }

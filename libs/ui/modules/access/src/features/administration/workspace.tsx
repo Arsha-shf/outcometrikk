@@ -6,20 +6,13 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
-  Field,
-  FieldLabel,
-  NativeSelect,
-  NativeSelectOption,
   Skeleton,
   createQueryState,
 } from '@outcometrik/ui';
 import { errorMessage } from '../session/api';
-import {
-  useInstitutionsStore,
-  useSelectedInstitution,
-} from '../institutions';
+import { useSelectedInstitution } from '../institutions';
 import { useInstitutionDashboard } from '../stats';
-import type { Dashboard } from './api';
+import type { Dashboard } from './types';
 
 const DashboardQuery = createQueryState({ formatError: errorMessage });
 
@@ -33,7 +26,7 @@ interface InstitutionWorkspaceProps {
 }
 
 /**
- * Shared frame for admin workspace pages: heading, institution picker, and the
+ * Shared frame for admin workspace pages: heading and the
  * loading/error states of the selected institution's dashboard query.
  */
 export function InstitutionWorkspace({
@@ -48,24 +41,23 @@ export function InstitutionWorkspace({
   return (
     <section
       aria-labelledby="admin-page-title"
-      className="flex w-full flex-col gap-6"
+      className="flex w-full flex-col gap-4"
     >
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <p className="text-sm text-muted-foreground">{institution.label}</p>
+          <p className="text-xs text-muted-foreground">{institution.label}</p>
           <h1
             id="admin-page-title"
-            className="text-2xl font-semibold tracking-tight text-balance"
+            className="text-lg font-semibold tracking-tight text-balance"
           >
             {title}
           </h1>
-          <p className="text-sm text-muted-foreground text-pretty">
+          <p className="text-xs text-muted-foreground text-pretty">
             {description}
           </p>
         </div>
         {actions && dashboard.data && actions(dashboard.data)}
       </header>
-      <InstitutionPicker />
       <DashboardQuery query={dashboard}>
         <DashboardQuery.Loading>
           <div className="flex flex-col gap-4" role="status">
@@ -97,41 +89,5 @@ export function InstitutionWorkspace({
         </DashboardQuery.Ready>
       </DashboardQuery>
     </section>
-  );
-}
-
-function InstitutionPicker() {
-  const institutions = useInstitutionsStore((state) => state.institutions);
-  const selectedId = useInstitutionsStore((state) => state.selectedId);
-  const selectInstitution = useInstitutionsStore(
-    (state) => state.selectInstitution,
-  );
-  if (institutions.length <= 1) return null;
-  return (
-    <Field className="max-w-sm">
-      <FieldLabel htmlFor="institution">Institution</FieldLabel>
-      <NativeSelect
-        id="institution"
-        value={selectedId}
-        onChange={(e) => selectInstitution(e.target.value)}
-      >
-        {institutions.map((s) => (
-          <NativeSelectOption key={s.id} value={s.id}>
-            {s.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </Field>
-  );
-}
-
-/** Success notice announced after a mutation completes. */
-export function SavedNotice({ message }: { message: string }) {
-  if (!message) return null;
-  return (
-    <Alert role="status">
-      <AlertTitle>Changes saved</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
   );
 }

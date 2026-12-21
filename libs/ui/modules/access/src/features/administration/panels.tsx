@@ -4,7 +4,6 @@ import {
   UsersIcon,
   Building2Icon,
   BookOpenIcon,
-  HistoryIcon,
 } from 'lucide-react';
 import {
   Avatar,
@@ -12,7 +11,6 @@ import {
   Badge,
   Button,
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -36,7 +34,7 @@ import {
   FieldLabel,
   Input,
 } from '@outcometrik/ui';
-import type { Dashboard } from './api';
+import type { Dashboard } from './types';
 import { useStatsStore } from '../stats';
 
 export function PeoplePanel({
@@ -283,87 +281,6 @@ export function StructurePanel({ data }: { data: Dashboard }) {
               </CardContent>
             </Card>
           ))
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-export function ActivityPanel({
-  data,
-  viewAllHref,
-}: {
-  data: Dashboard;
-  viewAllHref?: string;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Recent activity</h2>
-        </CardTitle>
-        <CardDescription>
-          The latest 20 account and access changes.
-        </CardDescription>
-        {viewAllHref && (
-          <CardAction>
-            <Button asChild variant="ghost" size="sm">
-              <a href={viewAllHref}>
-                View activity
-                <ArrowUpRightIcon data-icon="inline-end" />
-              </a>
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent>
-        {!data.audit.length ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>No activity yet</EmptyTitle>
-              <EmptyDescription>
-                Changes will appear here as your institution grows.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <ul className="divide-y divide-[var(--hairline,var(--border))]">
-            {data.audit.map((event) => (
-              <li
-                key={event.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-input)] border border-[var(--hairline,var(--border))] bg-[var(--surface-tray,var(--muted))]/60 text-muted-foreground"
-                  >
-                    <HistoryIcon className="size-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium capitalize text-foreground">
-                      {event.action.replaceAll('.', ' ').replaceAll('_', ' ')}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {event.actor}
-                      {event.subject && ` · ${event.subject}`} ·{' '}
-                      {data.scopes.find((s) => s.id === event.scope_id)?.label}
-                    </p>
-                  </div>
-                </div>
-                <time
-                  className="shrink-0 text-xs tabular-nums text-muted-foreground"
-                  dateTime={event.occurred_at}
-                >
-                  {new Date(event.occurred_at).toLocaleString(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </time>
-              </li>
-            ))}
-          </ul>
         )}
       </CardContent>
     </Card>

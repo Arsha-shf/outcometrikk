@@ -164,7 +164,7 @@
         "name": "access-module",
         "root": "libs/ui/modules/access",
         "patterns": ["**"],
-        "publicFiles": ["src/index.ts"]
+        "publicFiles": ["src/index.ts", "src/admin.ts"]
       },
       {
         "name": "academic-module",

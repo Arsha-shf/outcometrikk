@@ -8,6 +8,7 @@ export interface ShellNavItem {
   icon?: React.ReactNode;
   badge?: string;
   active?: boolean;
+  children?: ShellNavItem[];
 }
 
 export interface ShellUser {
@@ -47,6 +48,7 @@ export interface AppShellProps extends React.ComponentProps<'div'> {
 export interface RoleSidebarShellProps {
   workspaceLabel: string;
   brandSubtitle?: string;
+  workspaceSwitcher?: (compact: boolean) => React.ReactNode;
   navItems: ShellNavItem[];
   user?: ShellUser;
   onSignOut?: () => void;

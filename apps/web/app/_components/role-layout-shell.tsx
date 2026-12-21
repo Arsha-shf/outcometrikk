@@ -3,20 +3,19 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  InstitutionsStoreProvider,
-  RoleWorkspaceShell,
-  StatsStoreProvider,
-  type WorkspaceRole,
-} from '@outcometrik/access';
+import { RoleWorkspaceShell, type WorkspaceRole } from '@outcometrik/access';
 
 export function RoleLayoutShell({
   role,
   trackHash = false,
+  workspaceSwitcher,
+  navItems,
   children,
 }: {
   role: WorkspaceRole;
   trackHash?: boolean;
+  workspaceSwitcher?: (compact: boolean) => ReactNode;
+  navItems?: import('@outcometrik/ui').ShellNavItem[];
   children: ReactNode;
 }) {
   const pathname = usePathname() || `/${role}`;
@@ -44,20 +43,12 @@ export function RoleLayoutShell({
       brandSubtitle="Acıbadem CSE"
       currentPath={pathname}
       currentHash={hash}
+      workspaceSwitcher={workspaceSwitcher}
+      navItems={navItems}
       linkComponent={Link}
       onRedirect={handleRedirect}
     >
       {children}
     </RoleWorkspaceShell>
-  );
-}
-
-export function AdminLayoutShell({ children }: { children: ReactNode }) {
-  return (
-    <RoleLayoutShell role="admin">
-      <InstitutionsStoreProvider>
-        <StatsStoreProvider>{children}</StatsStoreProvider>
-      </InstitutionsStoreProvider>
-    </RoleLayoutShell>
   );
 }

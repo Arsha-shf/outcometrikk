@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@outcometrik/access';
-import { getCatalogRows, type CatalogResource } from './api';
+import { useSelectedInstitution } from '@outcometrik/access/admin';
+import { getCatalogRows } from './api';
 import type { CatalogData } from './catalog-schema';
 
 /**
@@ -11,14 +12,9 @@ import type { CatalogData } from './catalog-schema';
  */
 export function useAcademicCatalog() {
   const session = useSession();
-  const [institutionId, setInstitutionId] = useState('');
-  const [resource, setResource] = useState<CatalogResource>('departments');
+  const selectedInstitution = useSelectedInstitution();
   const [notice, setNotice] = useState('');
 
-  const institutions =
-    session.data?.scopes.filter((scope) => scope.kind === 'institution') ?? [];
-  const selectedInstitution =
-    institutions.find((scope) => scope.id === institutionId) ?? institutions[0];
   const isAdministrator = Boolean(
     session.data?.roles.some(
       (assignment) =>
@@ -40,6 +36,9 @@ export function useAcademicCatalog() {
         allCourses,
         allProgramCourses,
         allOfferings,
+        allProgramMemberships,
+        allInstructorAssignments,
+        allEnrollments,
       ] = await Promise.all([
         getCatalogRows('departments', { institution }, signal),
         getCatalogRows('programs', {}, signal),
@@ -47,6 +46,9 @@ export function useAcademicCatalog() {
         getCatalogRows('courses', {}, signal),
         getCatalogRows('program-courses', {}, signal),
         getCatalogRows('offerings', {}, signal),
+        getCatalogRows('program-memberships', {}, signal),
+        getCatalogRows('instructor-assignments', {}, signal),
+        getCatalogRows('enrollments', {}, signal),
       ]);
       const departmentIds = new Set(departments.map((row) => row.id));
       const programs = allPrograms.filter((row) =>
@@ -59,6 +61,7 @@ export function useAcademicCatalog() {
       const offerings = allOfferings.filter((row) =>
         programIds.has(String(row.program)),
       );
+      const offeringIds = new Set(offerings.map((row) => row.id));
       const scopedProgramCourses = allProgramCourses.filter((row) =>
         programIds.has(String(row.program)),
       );
@@ -69,21 +72,23 @@ export function useAcademicCatalog() {
         courses,
         'program-courses': scopedProgramCourses,
         offerings,
-        'program-memberships': [],
-        'instructor-assignments': [],
-        enrollments: [],
+        'program-memberships': allProgramMemberships.filter((row) =>
+          programIds.has(String(row.program)),
+        ),
+        'instructor-assignments': allInstructorAssignments.filter((row) =>
+          offeringIds.has(String(row.offering)),
+        ),
+        enrollments: allEnrollments.filter((row) =>
+          offeringIds.has(String(row.offering)),
+        ),
       };
     },
   });
 
   return {
     session,
-    institutions,
     selectedInstitution,
-    setInstitutionId,
     isAdministrator,
-    resource,
-    setResource,
     notice,
     setNotice,
     catalog,

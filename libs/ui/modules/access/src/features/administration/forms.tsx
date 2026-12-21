@@ -32,11 +32,10 @@ import {
   activateAccount,
   createAccount,
   revokeAccess,
-  type Dashboard,
-  type Person,
 } from './api';
+import type { Dashboard, Person } from './types';
 
-function FormError({ error }: { error: unknown }) {
+export function FormError({ error }: { error: unknown }) {
   return (
     <Alert variant="destructive">
       <AlertTitle>Unable to save changes</AlertTitle>
@@ -47,10 +46,12 @@ function FormError({ error }: { error: unknown }) {
 export function Modal({
   title,
   onClose,
+  wide = false,
   children,
 }: {
   title: string;
   onClose: () => void;
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -60,7 +61,9 @@ export function Modal({
         if (!open) onClose();
       }}
     >
-      <DialogContent className="max-h-[85vh] overflow-y-auto">
+      <DialogContent
+        className={`max-h-[85vh] overflow-y-auto${wide ? ' max-w-3xl' : ''}`}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
@@ -166,16 +169,20 @@ export function AccountForm({
 export function AccessForm({
   data,
   person,
+  initialKind = 'role',
   onSaved,
+  onCancel,
 }: {
   data: Dashboard;
   person: Person;
+  initialKind?: 'role' | 'capability';
   onSaved: () => void;
+  onCancel?: () => void;
 }) {
   const [scopeId, setScopeId] = useState(
     data.scopes.find((s) => s.kind === 'offering')?.id ?? data.scope_id,
   );
-  const [kind, setKind] = useState('role');
+  const [kind, setKind] = useState<string>(initialKind);
   const [selection, setSelection] = useState('');
   const [selectedCapabilities, setSelectedCapabilities] = useState<string[]>(
     [],
@@ -371,9 +378,16 @@ export function AccessForm({
           {(add.isError || revoke.isError) && (
             <FormError error={add.error ?? revoke.error} />
           )}
-          <Button type="submit" disabled={pending || !selected || !canAssign}>
-            {pending ? 'Updating access…' : 'Assign access →'}
-          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            {onCancel && (
+              <Button type="button" variant="outline" onClick={onCancel}>
+                Cancel
+              </Button>
+            )}
+            <Button type="submit" disabled={pending || !selected || !canAssign}>
+              {pending ? 'Updating access…' : 'Assign access →'}
+            </Button>
+          </div>
         </FieldGroup>
       </form>
     </div>

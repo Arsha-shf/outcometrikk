@@ -11,6 +11,7 @@ export {
   RosterCsvImportPanel,
 } from './features/workspace/roster-import';
 export { AcademicCatalogDashboard } from './features/catalog/components';
+export type { CatalogResource } from './features/catalog/api';
 export { CoordinatorPublicationsManager } from './features/catalog/publications-manager';
 export {
   buildPublishIdempotencyKey,

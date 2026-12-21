@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -314,3 +316,112 @@ def test_coordinator_creates_pending_accounts_only_in_assigned_program(instituti
         {"username": user.username, "password": TEST_PASSWORD},
     )
     assert activated_login.status_code == 200
+
+
+def record_event(monkeypatch, *, actor, scope, action, at, subject=None):
+    monkeypatch.setattr(
+        "django.utils.timezone.now", lambda: datetime.fromisoformat(at).replace(tzinfo=UTC)
+    )
+    return AuditEvent.objects.create(actor=actor, subject=subject, scope=scope, action=action)
+
+
+@pytest.fixture
+def audit_world(institution, monkeypatch):
+    client, admin, root, program, offering = institution
+    teacher = get_user_model().objects.create_user("teacher")
+    for action, actor, at in (
+        ("role.assigned", admin, "2026-11-16T09:05:00"),
+        ("capability.granted", admin, "2026-11-17T10:30:00"),
+        ("grade.corrected", teacher, "2026-11-18T14:22:00"),
+        ("reports.exported", teacher, "2026-11-19T08:00:00"),
+    ):
+        record_event(
+            monkeypatch, actor=actor, scope=offering, action=action, at=at, subject=teacher
+        )
+    monkeypatch.undo()
+    return client, root, program, offering
+
+
+def feed(client, root, **params):
+    return client.get("/api/access/audit-feed/", {"scope": str(root.pk), **params})
+
+
+def test_audit_feed_lists_newest_first_with_target_scope(audit_world):
+    client, root, _, offering = audit_world
+    response = feed(client, root)
+    assert response.status_code == 200
+    assert response["Cache-Control"] == "no-store"
+    assert [e["action"] for e in response.data["results"]] == [
+        "reports.exported",
+        "grade.corrected",
+        "capability.granted",
+        "role.assigned",
+    ]
+    first = response.data["results"][0]
+    assert first["actor"] == "teacher"
+    assert first["subject"] == "teacher"
+    assert first["scope"]["id"] == str(offering.pk)
+    assert first["scope"]["label"] == "CSE 301"
+    assert response.data["total"] == 4
+    assert [c["slug"] for c in response.data["categories"]] == [
+        "role.assign",
+        "capability.grant",
+        "grades.correct",
+        "syllabus.approve",
+        "outcomes.publish",
+        "report.export",
+    ]
+
+
+def test_audit_feed_filters_by_actor_category_and_dates(audit_world):
+    client, root, _, _ = audit_world
+    assert feed(client, root, actor="TEACH").data["total"] == 2
+    assert feed(client, root, actor="nobody").data["total"] == 0
+    by_category = feed(client, root, category="capability.grant").data["results"]
+    assert [e["action"] for e in by_category] == ["capability.granted"]
+    window = feed(client, root, date_from="2026-11-17", date_to="2026-11-18").data
+    assert [e["action"] for e in window["results"]] == ["grade.corrected", "capability.granted"]
+    combined = feed(client, root, actor="operator", date_from="2026-11-17")
+    assert [e["action"] for e in combined.data["results"]] == ["capability.granted"]
+
+
+def test_audit_feed_rejects_invalid_filters(audit_world):
+    client, root, _, _ = audit_world
+    assert feed(client, root, category="made.up").status_code == 400
+    assert feed(client, root, date_from="18/11/2026").status_code == 400
+    assert feed(client, root, date_from="2026-11-19", date_to="2026-11-18").status_code == 400
+    assert feed(client, root, page=0).status_code == 400
+
+
+def test_audit_feed_paginates(institution):
+    client, admin, root, _, offering = institution
+    for _ in range(23):
+        AuditEvent.objects.create(actor=admin, scope=offering, action="role.assigned")
+    assert len(feed(client, root).data["results"]) == 20
+    page_two = feed(client, root, page=2).data
+    assert len(page_two["results"]) == 3
+    assert page_two["total"] == 23
+
+
+def test_audit_feed_denies_non_admins_and_other_institutions(audit_world):
+    client, root, program, offering = audit_world
+    other_root = Scope.objects.create(kind="institution", label="Another institution")
+    other_scope = Scope.objects.create(kind="program", label="Hidden", parent=other_root)
+    other_admin = get_user_model().objects.create_user("other-admin")
+    RoleAssignment.objects.create(user=other_admin, role_id="administrator", scope=other_root)
+    AuditEvent.objects.create(actor=other_admin, scope=other_scope, action="role.assigned")
+    assert feed(client, root, actor="other-admin").data["total"] == 0
+    for name, role, scope in (
+        ("coordinator", "program-coordinator", program),
+        ("teacher2", "instructor", offering),
+        ("pupil", "student", offering),
+    ):
+        user = get_user_model().objects.create_user(name)
+        RoleAssignment.objects.create(user=user, role_id=role, scope=scope)
+        client.force_login(user)
+        assert feed(client, root).status_code == 403
+    client.force_login(other_admin)
+    assert feed(client, root).status_code == 403
+    client.logout()
+    assert feed(client, root).status_code == 403
+    assert client.get("/api/access/audit-feed/", {"scope": str(program.pk)}).status_code == 403

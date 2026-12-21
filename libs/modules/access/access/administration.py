@@ -1,5 +1,6 @@
 """Scope-filtered administration APIs. Account creation always includes a role."""
 
+from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -44,9 +45,15 @@ class DashboardInput(serializers.Serializer):
     page = serializers.IntegerField(required=False, default=1, min_value=1)
 
 
+class DashboardQuery(DashboardInput):
+    role = serializers.SlugRelatedField(
+        slug_field="slug", queryset=Role.objects.all(), required=False, allow_null=True
+    )
+
+
 class DashboardView(APIView):
     def get(self, request):
-        serializer = DashboardInput(data=request.query_params)
+        serializer = DashboardQuery(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         scopes = selected_scopes(request.user, data["scope"])
@@ -71,12 +78,22 @@ class DashboardView(APIView):
         }
         search = data["search"]
         if search:
+            program_ids = scopes.filter(kind=Scope.Kind.PROGRAM).values("pk")
+            # Catalog owns student IDs; resolve it at the boundary to avoid an import cycle.
+            membership_model = apps.get_model("catalog", "ProgramMembership")
+            student_matches = membership_model.objects.filter(
+                program_id__in=program_ids,
+                student_number__icontains=search,
+            ).values("user_id")
             users = users.filter(
                 Q(username__icontains=search)
                 | Q(email__icontains=search)
                 | Q(first_name__icontains=search)
                 | Q(last_name__icontains=search)
+                | Q(pk__in=student_matches)
             )
+        if data.get("role"):
+            users = users.filter(pk__in=roles.filter(role=data["role"]).values("user_id"))
         total = users.count()
         page_users = list(
             users.order_by("username", "pk")[(data["page"] - 1) * 20 : data["page"] * 20]
@@ -125,6 +142,80 @@ class DashboardView(APIView):
                     }
                     for event in audit
                 ],
+            }
+        )
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+# Category slugs are the stable filter vocabulary; each maps to concrete audit actions.
+AUDIT_CATEGORIES = {
+    "role.assign": ("Role assignments", ("role.assigned", "role.revoked")),
+    "capability.grant": ("Direct capability grants", ("capability.granted",)),
+    "grades.correct": ("Grade corrections", ("grade.corrected",)),
+    "syllabus.approve": ("Syllabus reviews", ("syllabus.submitted", "syllabus.approved")),
+    "outcomes.publish": ("Outcome publications", ("outcomes.published",)),
+    "report.export": ("Report exports", ("reports.exported", "grades.exported")),
+}
+AUDIT_PAGE_SIZE = 20
+
+
+class AuditFeedInput(DashboardInput):
+    actor = serializers.CharField(required=False, default="", allow_blank=True, max_length=150)
+    category = serializers.ChoiceField(
+        choices=list(AUDIT_CATEGORIES), required=False, default="", allow_blank=True
+    )
+    date_from = serializers.DateField(required=False, default=None)
+    date_to = serializers.DateField(required=False, default=None)
+
+    def validate(self, attrs):
+        start, end = attrs["date_from"], attrs["date_to"]
+        if start and end and start > end:
+            raise serializers.ValidationError("The start date must not be after the end date.")
+        return attrs
+
+
+class AuditFeedView(APIView):
+    def get(self, request):
+        serializer = AuditFeedInput(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        scopes = selected_scopes(request.user, data["scope"])
+        events = AuditEvent.objects.filter(scope__in=scopes)
+        if data["actor"]:
+            events = events.filter(actor__username__icontains=data["actor"])
+        if data["category"]:
+            events = events.filter(action__in=AUDIT_CATEGORIES[data["category"]][1])
+        if data["date_from"]:
+            events = events.filter(occurred_at__date__gte=data["date_from"])
+        if data["date_to"]:
+            events = events.filter(occurred_at__date__lte=data["date_to"])
+        page = data["page"]
+        rows = list(
+            events.select_related("actor", "subject", "scope").order_by("-occurred_at", "-id")[
+                (page - 1) * AUDIT_PAGE_SIZE : page * AUDIT_PAGE_SIZE
+            ]
+        )
+        response = Response(
+            {
+                "scope_id": str(data["scope"].pk),
+                "categories": [
+                    {"slug": slug, "label": label} for slug, (label, _) in AUDIT_CATEGORIES.items()
+                ],
+                "results": [
+                    {
+                        "id": str(event.pk),
+                        "action": event.action,
+                        "actor": event.actor.username,
+                        "subject": event.subject.username if event.subject else None,
+                        "scope": scope_data(event.scope),
+                        "occurred_at": event.occurred_at,
+                    }
+                    for event in rows
+                ],
+                "total": events.count(),
+                "page": page,
+                "page_size": AUDIT_PAGE_SIZE,
             }
         )
         response["Cache-Control"] = "no-store"

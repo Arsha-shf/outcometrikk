@@ -56,6 +56,70 @@ export const CATALOG_RESOURCES: CatalogResourceDefinition[] = [
   },
 ];
 
+export const CATALOG_RESOURCE_COLUMNS: Record<
+  CatalogResource,
+  { key: string; label: string; numeric?: boolean; monospace?: boolean }[]
+> = {
+  departments: [
+    { key: 'code', label: 'Code', monospace: true },
+    { key: 'name', label: 'Department' },
+  ],
+  programs: [
+    { key: 'code', label: 'Code', monospace: true },
+    { key: 'title', label: 'Program' },
+    { key: 'status', label: 'Status' },
+  ],
+  terms: [
+    { key: 'year', label: 'Year', numeric: true },
+    { key: 'season', label: 'Season' },
+    { key: 'starts_at', label: 'Starts' },
+    { key: 'ends_at', label: 'Ends' },
+  ],
+  courses: [
+    { key: 'code', label: 'Course code', monospace: true },
+    { key: 'title', label: 'Course' },
+    { key: 'credits', label: 'Credits', numeric: true },
+    { key: 'ects', label: 'ECTS', numeric: true },
+    { key: 'active', label: 'Active' },
+  ],
+  'program-courses': [
+    { key: 'program', label: 'Program' },
+    { key: 'course', label: 'Course' },
+    { key: 'status', label: 'Status' },
+    { key: 'effective_from', label: 'Effective from' },
+    { key: 'effective_to', label: 'Effective to' },
+  ],
+  offerings: [
+    { key: 'program', label: 'Program' },
+    { key: 'course', label: 'Course' },
+    { key: 'section', label: 'Section' },
+    { key: 'term', label: 'Term' },
+    { key: 'status', label: 'Status' },
+  ],
+  'program-memberships': [
+    { key: 'student_number', label: 'Student number', monospace: true },
+    { key: 'user', label: 'Account ID', monospace: true },
+    { key: 'program', label: 'Program' },
+    { key: 'admitted_term', label: 'Admitted term' },
+    { key: 'status', label: 'Status' },
+  ],
+  'instructor-assignments': [
+    { key: 'user', label: 'Account ID', monospace: true },
+    { key: 'offering', label: 'Offering' },
+    { key: 'assignment_role', label: 'Assignment' },
+  ],
+  enrollments: [
+    { key: 'student', label: 'Account ID', monospace: true },
+    { key: 'offering', label: 'Offering' },
+    { key: 'status', label: 'Status' },
+    { key: 'attempt_number', label: 'Attempt', numeric: true },
+  ],
+};
+
+export function isCatalogResource(value: string): value is CatalogResource {
+  return CATALOG_RESOURCES.some((resource) => resource.id === value);
+}
+
 export const CATALOG_SELECT_VALUES: Record<
   string,
   { value: string; label: string }[]
@@ -114,6 +178,30 @@ export function recordLabel(
       textValue(course ?? ({} as CatalogRow), 'code', 'title'),
       row.section,
       textValue(term ?? ({} as CatalogRow), 'year', 'season'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (resource === 'program-memberships') {
+    const program = data.programs.find(
+      (item) => item.id === String(row.program),
+    );
+    return [
+      textValue(program ?? ({} as CatalogRow), 'code', 'title'),
+      textValue(row, 'student_number', 'status'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  if (resource === 'instructor-assignments' || resource === 'enrollments') {
+    const offering = data.offerings.find(
+      (item) => item.id === String(row.offering),
+    );
+    const accountId = row.user ?? row.student;
+    return [
+      textValue(offering ?? ({} as CatalogRow), 'section', 'id'),
+      accountId === undefined ? '' : `Account ${accountId}`,
+      textValue(row, 'assignment_role', 'status'),
     ]
       .filter(Boolean)
       .join(' · ');

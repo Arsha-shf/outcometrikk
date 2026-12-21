@@ -1,130 +1,21 @@
 import { ApiError, request } from '@outcometrik/api';
-import {
-  isRecord,
-  isScope,
-  isUser,
-  type Scope,
-  type User,
-} from '../session/api';
+import { isRecord, isUser } from '../session/api';
+import { parseDashboard } from './dashboard-parser';
 
-interface Role {
-  slug: string;
-  name: string;
-  scope_kind: Scope['kind'];
-}
-interface Assignment {
-  id: string;
-  user_id: number;
-  scope_id: string;
-  role_id?: string;
-  capability_id?: string;
-}
-export interface Person extends User {
-  roles: Assignment[];
-  grants: Assignment[];
-}
-interface Audit {
-  id: string;
-  action: string;
-  actor: string;
-  subject: string | null;
-  scope_id: string;
-  occurred_at: string;
-}
-interface DashboardCounts {
-    users: number;
-    roles: number;
-    grants: number;
-    scopes: number;
-    programs: number;
-    offerings: number;
-}
-
-export interface Dashboard {
-  scope_id: string;
-  scopes: Scope[];
-  roles: Role[];
-  capabilities: string[];
-  users: Person[];
-  counts: DashboardCounts;
-  total: number;
-  page: number;
-  page_size: number;
-  audit: Audit[];
-}
-function isAssignment(value: unknown): value is Assignment {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.user_id === 'number' &&
-    typeof value.scope_id === 'string' &&
-    (typeof value.role_id === 'string' ||
-      typeof value.capability_id === 'string')
-  );
-}
-export function parseDashboard(value: unknown): Dashboard {
-  if (
-    !isRecord(value) ||
-    typeof value.scope_id !== 'string' ||
-    !Array.isArray(value.scopes) ||
-    !value.scopes.every(isScope) ||
-    !Array.isArray(value.roles) ||
-    !value.roles.every(
-      (v) =>
-        isRecord(v) &&
-        typeof v.slug === 'string' &&
-        typeof v.name === 'string' &&
-        ['institution', 'program', 'offering'].includes(String(v.scope_kind)),
-    ) ||
-    !Array.isArray(value.capabilities) ||
-    !value.capabilities.every((v) => typeof v === 'string') ||
-    !Array.isArray(value.users) ||
-    !value.users.every(
-      (v) =>
-        isUser(v) &&
-        isRecord(v) &&
-        Array.isArray(v.roles) &&
-        v.roles.every(isAssignment) &&
-        Array.isArray(v.grants) &&
-        v.grants.every(isAssignment),
-    ) ||
-    !isRecord(value.counts) ||
-    !['users', 'roles', 'grants', 'scopes', 'programs', 'offerings'].every(
-      (k) =>
-        typeof value.counts === 'object' &&
-        value.counts !== null &&
-        isRecord(value.counts) &&
-        typeof value.counts[k] === 'number',
-    ) ||
-    !['total', 'page', 'page_size'].every(
-      (k) => typeof value[k] === 'number',
-    ) ||
-    !Array.isArray(value.audit) ||
-    !value.audit.every(
-      (v) =>
-        isRecord(v) &&
-        typeof v.id === 'string' &&
-        typeof v.action === 'string' &&
-        typeof v.actor === 'string' &&
-        (v.subject === null || typeof v.subject === 'string') &&
-        typeof v.scope_id === 'string' &&
-        typeof v.occurred_at === 'string',
-    )
-  )
-    throw new ApiError('unexpected', 200);
-  return value as unknown as Dashboard;
-}
 export async function getDashboard(
   scope: string,
   search: string,
   page: number,
   signal?: AbortSignal,
+  role = '',
 ) {
+  const params = new URLSearchParams({ scope, search, page: String(page) });
+  if (role) params.set('role', role);
   return parseDashboard(
-    await request(
-      `/api/access/dashboard/?${new URLSearchParams({ scope, search, page: String(page) })}`,
-      { signal, cache: 'no-store' },
-    ),
+    await request(`/api/access/dashboard/?${params}`, {
+      signal,
+      cache: 'no-store',
+    }),
   );
 }
 interface AccountInput {

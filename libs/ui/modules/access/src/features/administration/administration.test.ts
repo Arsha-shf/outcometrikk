@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { getDashboard, parseDashboard } from './api';
+import { getDashboard } from './api';
+import { parseDashboard } from './dashboard-parser';
 const dashboard = {
   scope_id: 'institution-a',
   scopes: [],

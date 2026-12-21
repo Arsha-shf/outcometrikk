@@ -37,5 +37,14 @@ if [[ -n "$MAX_INCREASE" ]]; then
   ARGS+=(--max-increase-percent "$MAX_INCREASE")
 fi
 
+set +e
 python3 "$ROOT_DIR/performance/scripts/compare_next_bundle.py" "${ARGS[@]}"
+status=$?
+set -e
+if (( status != 0 )); then
+  if [[ -f "$REPORT_MD" ]]; then
+    cat "$REPORT_MD" >&2
+  fi
+  exit "$status"
+fi
 printf 'Analyzer export: %s\nReport: %s\n' "$EXPORT_PATH" "$REPORT_MD"

@@ -1,4 +1,3 @@
-
 'use client';
 
 import * as React from 'react';
@@ -12,8 +11,6 @@ import {
   FileTextIcon,
   LayersIcon,
   LayoutDashboardIcon,
-  HistoryIcon,
-  UsersIcon,
 } from 'lucide-react';
 
 import {
@@ -42,6 +39,7 @@ export interface RoleWorkspaceShellProps {
   role: WorkspaceRole;
   workspaceLabel?: string;
   brandSubtitle?: string;
+  workspaceSwitcher?: (compact: boolean) => React.ReactNode;
   navItems?: ShellNavItem[];
   currentPath?: string;
   currentHash?: string;
@@ -64,50 +62,7 @@ export function buildDefaultRoleNav(
 ): ShellNavItem[] {
   void _currentHash;
 
-  if (role === 'admin') {
-    return [
-      {
-        id: 'overview',
-        section: 'Institution',
-        label: 'Overview',
-        href: '/admin',
-        icon: <LayoutDashboardIcon />,
-        active: currentPath === '/admin' || currentPath === '',
-      },
-      {
-        id: 'academic',
-        section: 'Institution',
-        label: 'Academic catalog',
-        href: '/admin/academic',
-        icon: <BookOpenIcon />,
-        active: currentPath.startsWith('/admin/academic'),
-      },
-      {
-        id: 'access',
-        section: 'Operations',
-        label: 'People & access',
-        href: '/admin/access',
-        icon: <UsersIcon />,
-        active: currentPath.startsWith('/admin/access'),
-      },
-      {
-        id: 'offerings',
-        section: 'Operations',
-        label: 'Programs & offerings',
-        href: '/admin/offerings',
-        icon: <LayersIcon />,
-        active: currentPath.startsWith('/admin/offerings'),
-      },
-      {
-        id: 'activity',
-        section: 'Operations',
-        label: 'Activity log',
-        href: '/admin/activity',
-        icon: <HistoryIcon />,
-        active: currentPath.startsWith('/admin/activity'),
-      },
-    ];
-  }
+  if (role === 'admin') return [];
 
   if (role === 'coordinator') {
     return [
@@ -204,6 +159,7 @@ export function RoleWorkspaceShell({
   role,
   workspaceLabel,
   brandSubtitle = 'Acıbadem CSE',
+  workspaceSwitcher,
   navItems,
   currentPath,
   currentHash = '',
@@ -249,9 +205,7 @@ export function RoleWorkspaceShell({
     ? formatShellUser(session.data.user, role)
     : undefined;
 
-  const signOutError = logout.isError
-    ? errorMessage(logout.error)
-    : null;
+  const signOutError = logout.isError ? errorMessage(logout.error) : null;
 
   const content = session.isPending ? (
     <div
@@ -267,9 +221,7 @@ export function RoleWorkspaceShell({
     <div className="mx-auto max-w-2xl p-6 sm:p-8">
       <Alert variant="destructive">
         <AlertTitle>Unable to verify session</AlertTitle>
-        <AlertDescription>
-          {errorMessage(session.error)}
-        </AlertDescription>
+        <AlertDescription>{errorMessage(session.error)}</AlertDescription>
         <AlertAction>
           <Button
             type="button"
@@ -320,6 +272,7 @@ export function RoleWorkspaceShell({
     <RoleSidebarShell
       workspaceLabel={workspaceLabel ?? DEFAULT_WORKSPACE_LABELS[role]}
       brandSubtitle={brandSubtitle}
+      workspaceSwitcher={workspaceSwitcher}
       navItems={resolvedNavItems}
       user={user}
       onSignOut={() => logout.mutate()}

@@ -1,7 +1,7 @@
 import { cva } from 'class-variance-authority';
 
 export const appShellNavItemVariants = cva(
-  'relative flex min-h-9 items-center rounded-[var(--radius-input)] text-[13.5px] transition-[background-color,color,transform] duration-100 ease-snappy active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100',
+  'relative flex min-h-8 items-center rounded-[var(--radius-input)] text-[13.5px] transition-[background-color,color,transform] duration-100 ease-snappy active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 motion-reduce:transition-none motion-reduce:active:scale-100',
   {
     variants: {
       variant: {
@@ -10,10 +10,10 @@ export const appShellNavItemVariants = cva(
       },
       compact: {
         true: 'justify-center px-0',
-        false: 'justify-between gap-2.5 px-3 py-1.5',
+        false: 'justify-between gap-2.5 px-2.5 py-1',
       },
       active: {
-        true: 'bg-[var(--surface-tray,var(--surface-subtle))] font-medium text-foreground shadow-[var(--elevation-highlight)]',
+        true: 'bg-[var(--accent-soft)] font-medium text-[var(--accent-primary)] shadow-[var(--elevation-highlight)]',
         false:
           'text-sidebar-foreground hover:bg-[var(--surface-hover)] hover:text-foreground',
       },

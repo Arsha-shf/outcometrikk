@@ -1,27 +1,95 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PlusIcon } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@outcometrik/ui';
 import { institutionDashboardKey } from '../stats';
-import type { Dashboard } from './api';
+import type { Dashboard } from './types';
 import { AccessForm, AccountForm, Modal } from './forms';
-import { OverviewAnalytics } from './overview';
-import { ActivityPanel, PeoplePanel, StructurePanel } from './panels';
-import { InstitutionWorkspace, SavedNotice } from './workspace';
+import { GrantCapabilityDialog } from './grant-dialog';
+import { AuditFeed } from './audit-feed';
+import { AdminOverviewSections } from './overview-sections';
+import {
+  QuickActionBar,
+  RosterImportDialog,
+  type OfferingRef,
+} from './quick-actions';
+import { PeoplePanel, StructurePanel } from './panels';
+import { SavedNotice } from './saved-notice';
+import { InstitutionWorkspace } from './workspace';
+import { useSelectedInstitution } from '../institutions';
 
-/** `/admin` — institution metrics and the latest activity. */
-export function AdminOverview() {
+export interface AdminOverviewProps {
+  renderRosterImport?: (offering: OfferingRef) => ReactNode;
+}
+/** `/admin` — quick actions and the live audit feed. */
+export function AdminOverview({ renderRosterImport }: AdminOverviewProps) {
+  const institution = useSelectedInstitution();
+  const client = useQueryClient();
+  const [dialog, setDialog] = useState<'account' | 'grant' | 'import' | null>(
+    null,
+  );
+  const [notice, setNotice] = useState('');
+
+  async function saved(message: string) {
+    setDialog(null);
+    setNotice(message);
+    await Promise.all(
+      [
+        [institutionDashboardKey],
+        ['institution-admin'],
+        ['institution-grants'],
+        ['institution-audit'],
+        ['session'],
+      ].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
+  }
+
   return (
     <InstitutionWorkspace
       title="Overview"
-      description="Your people, programs, and access in one place."
+      description="Quick access to administration actions and recent security activity."
+      actions={() => (
+        <QuickActionBar
+          onCreateAccount={() => setDialog('account')}
+          onGrant={() => setDialog('grant')}
+          onImportRoster={
+            renderRosterImport ? () => setDialog('import') : undefined
+          }
+          createOfferingHref="/admin/academic?record=offerings"
+        />
+      )}
     >
       {(data) => (
         <>
-          <OverviewAnalytics data={data} />
-          <ActivityPanel data={data} viewAllHref="/admin/activity" />
+          <SavedNotice message={notice} />
+          <AdminOverviewSections data={data} />
+          <AuditFeed institution={institution} />
+          {dialog === 'account' && (
+            <Modal title="Create account" onClose={() => setDialog(null)}>
+              <AccountForm
+                data={data}
+                onSaved={(created) =>
+                  void saved(`Account ${created.username} created.`)
+                }
+              />
+            </Modal>
+          )}
+          {dialog === 'grant' && (
+            <GrantCapabilityDialog
+              data={data}
+              onClose={() => setDialog(null)}
+              onSaved={() => void saved('Direct capability granted.')}
+            />
+          )}
+          {dialog === 'import' && renderRosterImport && (
+            <RosterImportDialog
+              data={data}
+              renderImport={renderRosterImport}
+              onClose={() => setDialog(null)}
+            />
+          )}
         </>
       )}
     </InstitutionWorkspace>
@@ -44,6 +112,7 @@ export function AdminPeopleAccess() {
     setNotice(message);
     await Promise.all([
       client.invalidateQueries({ queryKey: [institutionDashboardKey] }),
+      client.invalidateQueries({ queryKey: ['institution-audit'] }),
       client.invalidateQueries({ queryKey: ['session'] }),
     ]);
   }
@@ -134,14 +203,15 @@ export function AdminOfferings() {
   );
 }
 
-/** `/admin/activity` — account creation and access change log. */
-export function AdminActivity() {
+/** `/admin/audit` — searchable and filterable institution security history. */
+export function AdminAuditLog() {
+  const institution = useSelectedInstitution();
   return (
     <InstitutionWorkspace
-      title="Activity log"
-      description="Account creation and access changes across your institution."
+      title="Audit log"
+      description="Review account, access, publication, and other sensitive changes."
     >
-      {(data) => <ActivityPanel data={data} />}
+      {() => <AuditFeed institution={institution} />}
     </InstitutionWorkspace>
   );
 }
