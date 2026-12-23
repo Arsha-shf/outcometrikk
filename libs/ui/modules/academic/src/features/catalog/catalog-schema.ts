@@ -74,12 +74,14 @@ export const CATALOG_RESOURCE_COLUMNS: Record<
     { key: 'season', label: 'Season' },
     { key: 'starts_at', label: 'Starts' },
     { key: 'ends_at', label: 'Ends' },
+    { key: 'period', label: 'Period' },
   ],
   courses: [
     { key: 'code', label: 'Course code', monospace: true },
     { key: 'title', label: 'Course' },
     { key: 'credits', label: 'Credits', numeric: true },
     { key: 'ects', label: 'ECTS', numeric: true },
+    { key: 'programs', label: 'Programs' },
     { key: 'active', label: 'Active' },
   ],
   'program-courses': [
@@ -94,6 +96,7 @@ export const CATALOG_RESOURCE_COLUMNS: Record<
     { key: 'course', label: 'Course' },
     { key: 'section', label: 'Section' },
     { key: 'term', label: 'Term' },
+    { key: 'programs', label: 'Course programs' },
     { key: 'status', label: 'Status' },
   ],
   'program-memberships': [
@@ -132,7 +135,10 @@ export const CATALOG_SELECT_VALUES: Record<
     { value: 'approved', label: 'Approved' },
     { value: 'proposed', label: 'Proposed' },
   ],
-  offering: [{ value: 'active', label: 'Active' }],
+  offering: [
+    { value: 'active', label: 'Active' },
+    { value: 'archived', label: 'Archived' },
+  ],
   membership: ['active', 'inactive', 'graduated'].map((value) => ({
     value,
     label: value[0].toUpperCase() + value.slice(1),

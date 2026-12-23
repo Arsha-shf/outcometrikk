@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { ListFilterIcon } from 'lucide-react';
 import {
+  Badge,
   Button,
   DataTable,
   DataTableBody,
@@ -34,6 +35,8 @@ import {
   recordLabel,
   type CatalogData,
 } from './catalog-schema';
+import { OfferingRoster } from './offering-roster';
+import { linkedProgramIds, termPeriod } from './program-links';
 
 function statusTone(value: string) {
   if (['active', 'approved', 'completed', 'enrolled'].includes(value)) {
@@ -54,6 +57,17 @@ function cellText(
   row: CatalogRow,
   data: CatalogData,
 ) {
+  if (key === 'period') return termPeriod(row);
+  if (key === 'programs') {
+    const courseId = resource === 'offerings' ? String(row.course) : row.id;
+    const ids = linkedProgramIds(data['program-courses'], courseId);
+    return (
+      data.programs
+        .filter((program) => ids.includes(program.id))
+        .map((program) => String(program.code))
+        .join(', ') || '—'
+    );
+  }
   const value = row[key];
   if (value === undefined || value === null || value === '') return '—';
   if (key === 'active') return value ? 'Active' : 'Inactive';
@@ -107,8 +121,14 @@ export function CatalogResourceTable({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [createOpen, setCreateOpen] = useState(false);
+  const [editing, setEditing] = useState<CatalogRow>();
+  const [roster, setRoster] = useState<CatalogRow>();
+  const editable = ['programs', 'terms', 'courses', 'offerings'].includes(
+    resource,
+  );
   const rows = data[resource];
   const columns = CATALOG_RESOURCE_COLUMNS[resource];
+  const columnCount = columns.length + (editable ? 1 : 0);
   const definition = CATALOG_RESOURCES.find((item) => item.id === resource);
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -155,7 +175,13 @@ export function CatalogResourceTable({
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
   return (
-    <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+    <Dialog
+      open={createOpen || Boolean(editing)}
+      onOpenChange={(open) => {
+        setCreateOpen(open);
+        if (!open) setEditing(undefined);
+      }}
+    >
       <DataTable
         density="compact"
         sort={sort}
@@ -257,11 +283,12 @@ export function CatalogResourceTable({
                     {column.label}
                   </DataTableHead>
                 ))}
+                {editable && <DataTableHead>Actions</DataTableHead>}
               </DataTableRow>
             </DataTableHeader>
             <DataTableBody>
               {pageRows.length === 0 ? (
-                <DataTableEmpty colSpan={columns.length}>
+                <DataTableEmpty colSpan={columnCount}>
                   {rows.length === 0
                     ? `No ${definition?.label.toLowerCase()} records yet.`
                     : `No ${definition?.label.toLowerCase()} records match “${search}”.`}
@@ -290,12 +317,42 @@ export function CatalogResourceTable({
                               />
                               {value}
                             </span>
+                          ) : column.key === 'programs' && value !== '—' ? (
+                            <span className="flex flex-wrap gap-1">
+                              {value.split(', ').map((code) => (
+                                <Badge key={code} variant="outline">
+                                  {code}
+                                </Badge>
+                              ))}
+                            </span>
                           ) : (
                             value
                           )}
                         </DataTableCell>
                       );
                     })}
+                    {editable && (
+                      <DataTableCell>
+                        <span className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditing(row)}
+                          >
+                            Edit
+                          </Button>
+                          {resource === 'offerings' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setRoster(row)}
+                            >
+                              Roster
+                            </Button>
+                          )}
+                        </span>
+                      </DataTableCell>
+                    )}
                   </DataTableRow>
                 ))
               )}
@@ -330,20 +387,32 @@ export function CatalogResourceTable({
 
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Add {definition?.label.toLowerCase()}</DialogTitle>
+          <DialogTitle>
+            {editing ? 'Edit' : 'Add'} {definition?.label.toLowerCase()}
+          </DialogTitle>
           <DialogDescription>{definition?.description}</DialogDescription>
         </DialogHeader>
         <CatalogRecordForm
-          key={`${institutionId}-${resource}`}
+          key={`${institutionId}-${resource}-${editing?.id ?? 'new'}`}
+          record={editing}
           resource={resource}
           institutionId={institutionId}
           data={data}
           onSaved={() => {
             onSaved(resource);
             setCreateOpen(false);
+            setEditing(undefined);
           }}
         />
       </DialogContent>
+      {roster && (
+        <OfferingRoster
+          offering={roster}
+          label={recordLabel('offerings', roster, data)}
+          data={data}
+          onClose={() => setRoster(undefined)}
+        />
+      )}
     </Dialog>
   );
 }

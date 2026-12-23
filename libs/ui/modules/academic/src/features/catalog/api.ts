@@ -70,3 +70,18 @@ export async function createCatalogRecord(
   }
   return data;
 }
+
+export async function updateCatalogRecord(
+  resource: CatalogResource,
+  id: string,
+  body: Record<string, string | number | null>,
+) {
+  const data = await request(`/api/v1/${resource}/${id}/`, {
+    method: 'PATCH',
+    body,
+  });
+  if (!isRecord(data) || typeof data.id !== 'string') {
+    throw new ApiError('unexpected', 200);
+  }
+  return data;
+}
