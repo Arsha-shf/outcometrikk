@@ -14,13 +14,13 @@ import {
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import type { CatalogResource } from './api';
-import { CatalogResourceGallery } from './catalog-resource-gallery';
 import { CatalogResourceTable } from './catalog-resource-table';
 import {
   CATALOG_RESOURCES,
   isCatalogResource,
   type CatalogData,
 } from './catalog-schema';
+import { CatalogWorkspace } from './catalog-workspace';
 import { useAcademicCatalog } from './use-academic-catalog';
 
 /**
@@ -163,7 +163,7 @@ export function AcademicCatalogDashboard({
                 }
               />
             ) : (
-              <CatalogResourceGallery
+              <CatalogWorkspace
                 data={data}
                 institutionId={selectedInstitution.id}
                 initialResource={initialResource}
