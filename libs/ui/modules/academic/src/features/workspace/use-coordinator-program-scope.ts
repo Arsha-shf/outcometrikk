@@ -11,8 +11,8 @@ import { getCoordinatorWorkspace } from './api';
  * Eliminates duplicated workspace + program + PO-set query boilerplate across
  * coordinator governance organisms.
  */
-export function useCoordinatorProgramScope() {
-  const [selectedProgramId, setSelectedProgramId] = useState<string>('');
+export function useCoordinatorProgramScope(initialProgramId = '') {
+  const [selectedProgramId, setSelectedProgramId] = useState(initialProgramId);
 
   const workspaceQuery = useQuery({
     queryKey: ['academic', 'coordinator'],

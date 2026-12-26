@@ -69,11 +69,14 @@ export type {
   StudentCourse,
 } from './features/workspace/api';
 export {
-  InstructorHome, 
-  InstructorCourses 
+  InstructorHome,
+  InstructorCourses,
 } from './features/workspace/instructor-home';
 export type {
-  InstructorHomeData, 
-  InstructorCourseRow, 
-  InstructorAction 
+  InstructorHomeData,
+  InstructorCourseRow,
+  InstructorAction,
 } from './features/workspace/instructor-home-api';
+export { CoordinatorCommandCenter } from './features/coordinator/command-center';
+export { CoordinatorCourseDirectory } from './features/coordinator/course-directory';
+export type { CoordinatorScope } from './features/coordinator/api';

@@ -1,6 +1,11 @@
 import { CoordinatorPublicationsManager } from '@outcometrik/academic';
 
-export default function CoordinatorPublicationsPage() {
+export default async function CoordinatorPublicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string }>;
+}) {
+  const { program } = await searchParams;
   return (
     <section
       aria-labelledby="coordinator-publications-title"
@@ -20,7 +25,7 @@ export default function CoordinatorPublicationsPage() {
           hashes.
         </p>
       </header>
-      <CoordinatorPublicationsManager />
+      <CoordinatorPublicationsManager initialProgramId={program} />
     </section>
   );
 }

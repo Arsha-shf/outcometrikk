@@ -323,7 +323,7 @@ export function optionsFor(resource: CatalogResource, data: CatalogData) {
           name: 'offering',
           label: 'Offering',
           options: getOptions('offerings', (row) =>
-            textValue(row, 'section', 'id'),
+            recordLabel('offerings', row, data),
           ),
         },
       ];

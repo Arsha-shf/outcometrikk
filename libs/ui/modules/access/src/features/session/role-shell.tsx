@@ -75,6 +75,14 @@ export function buildDefaultRoleNav(
         active: currentPath === '/coordinator' || currentPath === '',
       },
       {
+        id: 'courses',
+        section: 'Program',
+        label: 'Program courses',
+        href: '/coordinator/courses',
+        icon: <BookOpenIcon />,
+        active: currentPath.startsWith('/coordinator/courses'),
+      },
+      {
         id: 'analytics',
         section: 'Analytics',
         label: 'Cohort analytics & trends',
