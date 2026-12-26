@@ -78,6 +78,7 @@ WIREUP = WireupSettings(
         "gradebook.services.grade_import",
         "academic.services.workspaces",
         "academic.services.instructor_dashboard",
+        "academic.services.coordinator_dashboard",
         "curriculum.services.syllabi",
         "gradebook.services.assessments",
         "scoring.services.calculations",

@@ -9,11 +9,7 @@ import {
   CoordinatorProgramsEmptyState,
 } from '../workspace/coordinator-program-scope-presentation';
 import { useCoordinatorProgramScope } from '../workspace/use-coordinator-program-scope';
-import {
-  getAllSyllabi,
-  getProgramOutcomes,
-  type ProgramOutcome,
-} from './api';
+import { getAllSyllabi, getProgramOutcomes, type ProgramOutcome } from './api';
 import { CoursePoWeightsMatrix } from './approvals/course-po-weights-matrix';
 import { SyllabusApprovalQueue } from './approvals/syllabus-approval-queue';
 import {
@@ -23,7 +19,33 @@ import {
 
 export { validateCoursePoRelevanceWeight, type RelevanceWeightValidation };
 
-export function CoordinatorApprovalsPanel() {
+/**
+ * The queue above the target loads late and pushes it down, so keep the linked
+ * section in view while the layout settles. Stops as soon as the user interacts.
+ */
+function scrollWhenLinked(element: HTMLDivElement | null) {
+  const container = element?.parentElement;
+  if (!container || window.location.hash !== `#${element.id}`) return;
+  const observer = new ResizeObserver(() => element.scrollIntoView());
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    events.forEach((name) => window.removeEventListener(name, stop));
+  };
+  const timer = setTimeout(stop, 4000);
+  events.forEach((name) => window.addEventListener(name, stop));
+  observer.observe(container);
+  return stop;
+}
+
+export function CoordinatorApprovalsPanel({
+  initialProgramId,
+  initialSyllabusId,
+}: {
+  initialProgramId?: string;
+  initialSyllabusId?: string;
+} = {}) {
   const {
     workspaceQuery,
     programs,
@@ -31,7 +53,7 @@ export function CoordinatorApprovalsPanel() {
     activeProgramId,
     setSelectedProgramId,
     activePoSet,
-  } = useCoordinatorProgramScope();
+  } = useCoordinatorProgramScope(initialProgramId);
 
   const syllabiQuery = useQuery({
     queryKey: ['academic', 'syllabi', 'all'],
@@ -94,9 +116,7 @@ export function CoordinatorApprovalsPanel() {
       <AcademicQuery.Error title="Unable to load coordinator approvals" />
 
       <AcademicQuery.Empty>
-        <CoordinatorProgramsEmptyState
-          description="You do not have coordinator approval access for any active program."
-        />
+        <CoordinatorProgramsEmptyState description="You do not have coordinator approval access for any active program." />
       </AcademicQuery.Empty>
 
       <AcademicQuery.Ready>
@@ -127,15 +147,18 @@ export function CoordinatorApprovalsPanel() {
             syllabi={programSyllabi}
             offeringById={offeringById}
             programOutcomes={programOutcomes}
+            initialSyllabusId={initialSyllabusId}
           />
 
-          <CoursePoWeightsMatrix
-            key={`weights-${activeProgramId}`}
-            programId={activeProgramId}
-            programs={programs}
-            programSyllabi={programSyllabi}
-            programOutcomes={programOutcomes}
-          />
+          <div id="course-po-weights" ref={scrollWhenLinked}>
+            <CoursePoWeightsMatrix
+              key={`weights-${activeProgramId}`}
+              programId={activeProgramId}
+              programs={programs}
+              programSyllabi={programSyllabi}
+              programOutcomes={programOutcomes}
+            />
+          </div>
         </div>
       </AcademicQuery.Ready>
     </AcademicQuery>

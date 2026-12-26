@@ -1,6 +1,11 @@
 import { CoordinatorApprovalsPanel } from '@outcometrik/academic';
 
-export default function CoordinatorApprovalsPage() {
+export default async function CoordinatorApprovalsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string; syllabus?: string }>;
+}) {
+  const { program, syllabus } = await searchParams;
   return (
     <section
       aria-labelledby="coordinator-approvals-title"
@@ -20,7 +25,11 @@ export default function CoordinatorApprovalsPage() {
           programs.
         </p>
       </header>
-      <CoordinatorApprovalsPanel />
+      <CoordinatorApprovalsPanel
+        key={`${program}-${syllabus}`}
+        initialProgramId={program}
+        initialSyllabusId={syllabus}
+      />
     </section>
   );
 }
