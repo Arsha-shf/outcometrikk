@@ -71,6 +71,16 @@ class CatalogWorkspaceService:
         )
 
     @staticmethod
+    def student_numbers_by_program(program_ids, user_ids) -> dict[tuple[Any, Any], str]:
+        if not program_ids or not user_ids:
+            return {}
+        memberships = ProgramMembership.objects.filter(
+            program_id__in=program_ids,
+            user_id__in=user_ids,
+        ).values_list("program_id", "user_id", "student_number")
+        return {(program_id, user_id): number for program_id, user_id, number in memberships}
+
+    @staticmethod
     def _is_active_user(actor: Any) -> bool:
         return bool(
             actor

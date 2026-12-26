@@ -1,4 +1,3 @@
-from catalog.models import ProgramMembership
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -23,16 +22,9 @@ class InstructorWorkspaceController(APIView):
     @get()
     def get(self, request):
         actor = getattr(request, "user", None)
-        offerings = self.service.instructor_offerings(actor=actor)
-        rosters = {
-            offering.pk: list(self.service.instructor_roster(offering, actor=actor))
-            for offering in offerings
-        }
-        memberships = ProgramMembership.objects.filter(
-            user_id__in=[e.student_id for roster in rosters.values() for e in roster]
-        ).values_list("program_id", "user_id", "student_number")
-        by_program = {(program, user): number for program, user, number in memberships}
-        any_program = {user: number for _, user, number in memberships}
+        offerings = list(self.service.instructor_offerings(actor=actor))
+        rosters = self.service.instructor_rosters(offerings, actor=actor)
+        student_numbers = self.service.student_numbers_for_offerings(offerings, rosters)
 
         return Response(
             {
@@ -53,21 +45,14 @@ class InstructorWorkspaceController(APIView):
                                 ).strip()
                                 or enrollment.student.username,
                                 "status": enrollment.status,
-                                "student_number": numbers.get(enrollment.student_id),
+                                "student_number": student_numbers.get(
+                                    (offering.program_id, enrollment.student_id)
+                                ),
                             }
-                            for enrollment in roster
+                            for enrollment in rosters.get(offering.pk, [])
                         ],
                     }
                     for offering in offerings
-                    for roster in [rosters[offering.pk]]
-                    for numbers in [
-                        {
-                            e.student_id: by_program.get(
-                                (offering.program_id, e.student_id), any_program.get(e.student_id)
-                            )
-                            for e in roster
-                        }
-                    ]
                 ]
             }
         )

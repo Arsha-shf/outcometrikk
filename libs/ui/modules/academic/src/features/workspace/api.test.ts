@@ -21,7 +21,19 @@ it('parses assigned instructor offerings and roster rows', async () => {
           program: 'Computer Science',
           term: '2026 Fall',
           roster: [
-            { enrollment_id: 'enrollment-1', student_id: 7, name: 'Ada', status: 'enrolled' },
+            {
+              enrollment_id: 'enrollment-1',
+              student_id: 7,
+              student_number: '20260001',
+              name: 'Ada',
+              status: 'enrolled',
+            },
+            {
+              enrollment_id: 'enrollment-2',
+              student_number: null,
+              name: 'Grace',
+              status: 'withdrawn',
+            },
           ],
         },
       ],
@@ -30,7 +42,35 @@ it('parses assigned instructor offerings and roster rows', async () => {
   vi.stubGlobal('fetch', fetcher);
   const result = await getInstructorWorkspace();
   expect(result.offerings[0].roster[0].name).toBe('Ada');
+  expect(result.offerings[0].roster[0].student_number).toBe('20260001');
+  expect(result.offerings[0].roster[1].student_number).toBeNull();
   expect(fetcher.mock.calls[0][0]).toBe('/api/v1/workspaces/instructor/');
+});
+
+it('rejects non-string student_number in instructor workspace payload', async () => {
+  const fetcher = vi.fn().mockResolvedValue(
+    Response.json({
+      offerings: [
+        {
+          id: 'offering-1',
+          label: 'CSE 301 · 01',
+          course: 'Algorithms',
+          program: 'Computer Science',
+          term: '2026 Fall',
+          roster: [
+            {
+              enrollment_id: 'enrollment-1',
+              student_number: 12345,
+              name: 'Ada',
+              status: 'enrolled',
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  await expect(getInstructorWorkspace()).rejects.toBeInstanceOf(ApiError);
 });
 
 it('rejects malformed student course data and preserves cancellation', async () => {

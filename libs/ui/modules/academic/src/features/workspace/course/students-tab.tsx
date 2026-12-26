@@ -2,113 +2,202 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@outcometrik/ui';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  NativeSelect,
+  NativeSelectOption,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@outcometrik/ui';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
 import type { InstructorOffering } from '../api';
 import { RosterCsvImportDialog } from '../roster-import';
-import { summarizeGrades } from './course-data';
+import {
+  formatGradeCell,
+  formatStudentCompleteness,
+  summarizeGrades,
+} from './course-data';
 
 const FILTERS = ['all', 'enrolled', 'exempt', 'withdrawn'] as const;
 
-export function StudentsTab({ offering, assessments, grades }: {
+export function StudentsTab({
+  offering,
+  assessments,
+  grades,
+}: {
   offering: InstructorOffering;
   assessments: ApprovedAssessment[];
   grades: GradeRecord[];
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
-  const [selectedId, setSelectedId] = useState(useSearchParams().get('student'));
+  const selectedId = searchParams.get('student');
+
+  function setSelectedStudent(enrollmentId: string | null) {
+    const next = new URLSearchParams(searchParams.toString());
+    next.set('tab', 'students');
+    if (enrollmentId) {
+      next.set('student', enrollmentId);
+    } else {
+      next.delete('student');
+    }
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }
 
   const rows = offering.roster.map((s) => {
     const own = grades.filter((g) => g.enrollment === s.enrollment_id);
     const summary = summarizeGrades(own);
     const eligibility =
-      s.status === 'withdrawn' ? 'withdrawn' : summary.exempt ? 'exempt' : s.status;
+      s.status === 'withdrawn'
+        ? 'withdrawn'
+        : summary.exempt > 0
+          ? 'exempt'
+          : s.status;
     return { ...s, own, summary, eligibility };
   });
   const needle = search.trim().toLocaleLowerCase('tr');
   const visible = rows.filter(
     (r) =>
       (filter === 'all' || r.eligibility === filter) &&
-      `${r.name} ${r.student_number ?? ''}`.toLocaleLowerCase('tr').includes(needle),
+      `${r.name} ${r.student_number ?? ''}`
+        .toLocaleLowerCase('tr')
+        .includes(needle),
   );
   const selected = rows.find((r) => r.enrollment_id === selectedId);
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <input
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
           aria-label="Search by name or ID"
           placeholder="Search by name or ID"
-          className="rounded-md border bg-background px-3 py-1 text-sm"
+          className="w-full sm:w-64"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <select
+        <NativeSelect
           aria-label="Eligibility"
-          className="rounded-md border bg-background p-1 text-sm capitalize"
+          className="capitalize"
           value={filter}
-          onChange={(e) => setFilter(e.target.value as (typeof FILTERS)[number])}
+          onChange={(e) =>
+            setFilter(e.target.value as (typeof FILTERS)[number])
+          }
         >
-          {FILTERS.map((f) => <option key={f} value={f}>{f}</option>)}
-        </select>
-        <RosterCsvImportDialog offeringId={offering.id} offeringLabel={offering.label} />
+          {FILTERS.map((f) => (
+            <NativeSelectOption key={f} value={f}>
+              {f}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
+        <RosterCsvImportDialog
+          offeringId={offering.id}
+          offeringLabel={offering.label}
+        />
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr>
-              {['Student', 'Eligibility', 'Graded', 'Completeness', 'Action'].map((h) => (
-                <th key={h} className="p-2">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => {
-              const blocked = r.summary.absent + r.summary.incomplete;
-              const open = assessments.length - r.summary.scored - r.summary.exempt;
-              return (
-                <tr key={r.enrollment_id} className="border-t">
-                  <td className="p-2">{r.name}<br /><span className="text-muted-foreground">{r.student_number}</span></td>
-                  <td className="p-2 capitalize">
-                    <span aria-hidden className={`mr-2 inline-block size-2 rounded-full ${r.eligibility === 'enrolled' ? 'bg-primary' : 'bg-muted-foreground'}`} />
-                    {r.eligibility}
-                  </td>
-                  <td className="p-2">{r.summary.scored} of {assessments.length}</td>
-                  <td className="p-2">
-                    {r.eligibility === 'withdrawn' ? 'Not counted' : blocked ? `Blocked (${blocked})` : open > 0 ? `${open} ungraded` : 'Complete'}
-                  </td>
-                  <td className="p-2">
-                    <Button size="sm" variant="outline" onClick={() => setSelectedId(r.enrollment_id)}>Details</Button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {visible.length === 0 && <p className="p-2 text-sm">No students match this search and filter.</p>}
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Student</TableHead>
+              <TableHead>Eligibility</TableHead>
+              <TableHead>Graded</TableHead>
+              <TableHead>Completeness</TableHead>
+              <TableHead className="text-right">Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visible.map((r) => (
+              <TableRow key={r.enrollment_id}>
+                <TableCell>
+                  <div>{r.name}</div>
+                  {r.student_number && (
+                    <div className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {r.student_number}
+                    </div>
+                  )}
+                </TableCell>
+                <TableCell className="capitalize">
+                  <span
+                    aria-hidden
+                    className={`mr-2 inline-block size-2 rounded-full ${r.eligibility === 'enrolled' ? 'bg-primary' : 'bg-muted-foreground'}`}
+                  />
+                  {r.eligibility}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {r.summary.scored} of {assessments.length}
+                </TableCell>
+                <TableCell className="tabular-nums">
+                  {formatStudentCompleteness(
+                    r.eligibility,
+                    assessments.length,
+                    r.summary,
+                  )}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Details for ${r.name}`}
+                    onClick={() => setSelectedStudent(r.enrollment_id)}
+                  >
+                    Details
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {visible.length === 0 && (
+          <p className="p-2 text-sm text-muted-foreground">
+            No students match this search and filter.
+          </p>
+        )}
       </div>
-      <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && setSelectedId(null)}>
+      <Dialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedStudent(null);
+        }}
+      >
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{selected?.name}</DialogTitle>
+            <DialogDescription className="capitalize">
+              Eligibility: {selected?.eligibility}
+              {selected?.student_number ? ` · ${selected.student_number}` : ''}
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-sm capitalize">Status: {selected?.eligibility}</p>
           <ul className="divide-y text-sm">
             {assessments.map((a) => {
               const grade = selected?.own.find((g) => g.assessment === a.id);
               return (
                 <li key={a.id} className="flex justify-between gap-2 py-2">
                   <span>{a.title}</span>
-                  <span>
-                    {!grade ? 'Not graded' : grade.state === 'scored' ? `${grade.points_earned} of ${a.points_possible}` : grade.state === 'missing' ? 'Absent' : grade.state}
+                  <span className="tabular-nums">
+                    {formatGradeCell(grade, a.points_possible)}
                   </span>
                 </li>
               );
             })}
           </ul>
-          <Link className="text-sm underline" href="?tab=gradebook">Edit in Gradebook</Link>
+          <Link className="text-sm underline" href="?tab=gradebook">
+            Edit in Gradebook
+          </Link>
         </DialogContent>
       </Dialog>
     </div>

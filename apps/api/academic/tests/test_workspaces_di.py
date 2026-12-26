@@ -364,3 +364,70 @@ def test_workspace_service_membership_user_data(workspace_world):
     assert data["first_name"] == "Alice"
     assert data["last_name"] == "Smith"
     assert data["email"] == "alice@example.com"
+
+
+def test_instructor_workspace_student_number_scoped_to_offering_program(workspace_world):
+    user_model = get_user_model()
+    instructor = workspace_world["instructor"]
+    offering_a = workspace_world["offering_a"]
+    program_a = workspace_world["program_a"]
+    program_b = workspace_world["program_b"]
+    student1 = workspace_world["student1"]
+
+    # Student 1 also belongs to program_b with a different student number.
+    ProgramMembership.objects.create(
+        program=program_b,
+        user=student1,
+        student_number="MS-999",
+        status=ProgramMembership.Status.ACTIVE,
+    )
+
+    # Cross-program student enrolled in offering_a who only retains a membership in program_b.
+    other_student = user_model.objects.create_user(
+        "ws_other_prog_student", first_name="Cara", last_name="Lee"
+    )
+    ProgramMembership.objects.create(
+        program=program_b,
+        user=other_student,
+        student_number="MS-777",
+        status=ProgramMembership.Status.ACTIVE,
+    )
+    Enrollment.objects.bulk_create(
+        [Enrollment(offering=offering_a, student=other_student, status=Enrollment.Status.ENROLLED)]
+    )
+
+    client = APIClient()
+    client.force_authenticate(instructor)
+    res = client.get("/api/v1/workspaces/instructor/")
+    assert res.status_code == 200
+    assert res["Cache-Control"] == "no-store"
+
+    offering_payload = next(
+        item for item in res.data["offerings"] if item["id"] == str(offering_a.pk)
+    )
+    numbers_by_name = {row["name"]: row["student_number"] for row in offering_payload["roster"]}
+    # Must resolve program_a's number, never program_b's.
+    assert numbers_by_name["Alice Smith"] == "S001"
+    assert numbers_by_name["Bob Jones"] == "S002"
+    # Must NOT leak program_b's student_number when student has no membership in program_a.
+    assert numbers_by_name["Cara Lee"] is None
+    assert program_a.pk != program_b.pk
+
+
+def test_instructor_workspace_controller_delegates_to_injected_service():
+    class StubService:
+        def instructor_offerings(self, actor=None):
+            return []
+
+        def instructor_rosters(self, offerings, actor=None):
+            return {}
+
+        def student_numbers_for_offerings(self, offerings, rosters):
+            return {}
+
+    rf = APIRequestFactory()
+    request = rf.get("/api/v1/workspaces/instructor/")
+    ctrl = InstructorWorkspaceController(service=StubService())
+    response = ctrl.get(request)
+    assert response.status_code == 200
+    assert response.data == {"offerings": []}
