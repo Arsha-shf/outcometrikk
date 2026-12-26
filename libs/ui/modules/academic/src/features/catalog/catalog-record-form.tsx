@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@outcometrik/access';
 import {
@@ -29,6 +29,7 @@ import {
   CATALOG_SELECT_VALUES,
   defaultFor,
   fieldsFor,
+  immutableFieldsFor,
   optionsFor,
   type CatalogData,
 } from './catalog-schema';
@@ -42,12 +43,14 @@ export function CatalogRecordForm({
   data,
   onSaved,
   record,
+  onPendingChange,
 }: {
   resource: CatalogResource;
   institutionId: string;
   data: CatalogData;
   onSaved: () => void;
   record?: CatalogRow;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const [programs, setPrograms] = useState(() =>
@@ -55,34 +58,28 @@ export function CatalogRecordForm({
   );
   // Remembers a course that saved while its links failed, so a retry
   // updates it instead of creating a duplicate.
-  const savedId = useRef(record?.id);
+  const [savedId, setSavedId] = useState(record?.id);
+  const isEditing = Boolean(record || savedId);
   const save = useMutation({
     mutationFn: async (body: Record<string, string | number>) => {
-      const saved = savedId.current
-        ? await updateCatalogRecord(resource, savedId.current, body)
+      const saved = savedId
+        ? await updateCatalogRecord(resource, savedId, body)
         : await createCatalogRecord(resource, body);
-      savedId.current = String(saved.id);
+      const nextId = String(saved.id);
+      setSavedId(nextId);
       if (resource === 'courses') {
-        await syncProgramLinks(
-          savedId.current,
-          programs,
-          data['program-courses'],
-        );
+        await syncProgramLinks(nextId, programs);
       }
     },
+    onMutate: () => onPendingChange?.(true),
     onSuccess: onSaved,
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ['academic-catalog'] }),
+    onSettled: () => {
+      onPendingChange?.(false);
+      void queryClient.invalidateQueries({ queryKey: ['academic-catalog'] });
+    },
   });
   // The API rejects changes to these after creation.
-  const locked: string[] = record
-    ? [
-        'institution',
-        'department',
-        'home_department',
-        ...(resource === 'offerings' ? ['program', 'course', 'term'] : []),
-      ]
-    : [];
+  const locked = isEditing ? immutableFieldsFor(resource) : [];
   const optionFields = optionsFor(resource, data).filter(
     (field) => !locked.includes(field.name),
   );
@@ -98,10 +95,13 @@ export function CatalogRecordForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (save.isPending) return;
     const form = new FormData(event.currentTarget);
     const body: Record<string, string | number> = {};
     for (const [name, value] of form.entries()) {
-      if (typeof value !== 'string' || value === '') continue;
+      if (typeof value !== 'string' || value === '' || locked.includes(name)) {
+        continue;
+      }
       body[name] = [
         'year',
         'ects',
@@ -112,7 +112,7 @@ export function CatalogRecordForm({
         ? Number(value)
         : value;
     }
-    if (!record && ['departments', 'terms'].includes(resource)) {
+    if (!isEditing && ['departments', 'terms'].includes(resource)) {
       body.institution = institutionId;
     }
     save.mutate(body);
@@ -156,6 +156,7 @@ export function CatalogRecordForm({
         {fields.map(([name, label, type]) => {
           const isSelect = type.startsWith('select:');
           const selectKey = type.split(':')[1];
+          const isLocked = locked.includes(name);
           return (
             <Field key={name}>
               <FieldLabel htmlFor={`catalog-${name}`}>{label}</FieldLabel>
@@ -164,6 +165,7 @@ export function CatalogRecordForm({
                   id={`catalog-${name}`}
                   name={name}
                   required
+                  disabled={isLocked}
                   defaultValue={initialValue(name)}
                 >
                   {CATALOG_SELECT_VALUES[selectKey].map((option) => (
@@ -180,6 +182,7 @@ export function CatalogRecordForm({
                   type={type.replace(':optional', '')}
                   min={type === 'number' ? 1 : undefined}
                   required={!type.endsWith(':optional')}
+                  disabled={isLocked}
                 />
               )}
               {(name === 'user' || name === 'student') && (

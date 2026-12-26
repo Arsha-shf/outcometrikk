@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError } from '@outcometrik/api';
-import { createCatalogRecord, getCatalogRows, parseCatalogPage } from './api';
+import {
+  createCatalogRecord,
+  getCatalogRows,
+  parseCatalogPage,
+  updateCatalogRecord,
+} from './api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -74,4 +79,34 @@ it('posts catalog data to the chosen resource endpoint', async () => {
   expect(fetcher.mock.calls[0][1].headers.get('X-CSRFToken')).toBe(
     'test-token',
   );
+});
+
+it('patches a catalog record and rejects unexpected responses', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: 'link-1', status: 'inactive' }))
+    .mockResolvedValueOnce(Response.json({ ok: true }));
+  vi.stubGlobal('document', { cookie: 'csrftoken=patch-token' });
+  vi.stubGlobal('fetch', fetcher);
+
+  await expect(
+    updateCatalogRecord('program-courses', 'link-1', {
+      status: 'inactive',
+      effective_to: null,
+    }),
+  ).resolves.toEqual({ id: 'link-1', status: 'inactive' });
+
+  expect(fetcher.mock.calls[0][0]).toBe('/api/v1/program-courses/link-1/');
+  expect(fetcher.mock.calls[0][1].method).toBe('PATCH');
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({
+    status: 'inactive',
+    effective_to: null,
+  });
+  expect(fetcher.mock.calls[0][1].headers.get('X-CSRFToken')).toBe(
+    'patch-token',
+  );
+
+  await expect(
+    updateCatalogRecord('program-courses', 'link-1', { status: 'approved' }),
+  ).rejects.toThrow(ApiError);
 });

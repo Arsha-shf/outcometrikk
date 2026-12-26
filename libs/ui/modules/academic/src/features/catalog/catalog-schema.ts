@@ -134,6 +134,7 @@ export const CATALOG_SELECT_VALUES: Record<
   association: [
     { value: 'approved', label: 'Approved' },
     { value: 'proposed', label: 'Proposed' },
+    { value: 'inactive', label: 'Inactive' },
   ],
   offering: [
     { value: 'active', label: 'Active' },
@@ -384,6 +385,31 @@ export function fieldsFor(resource: CatalogResource) {
         ['attempt_number', 'Attempt number', 'number'],
         ['status', 'Enrollment status', 'select:enrollment'],
       ];
+  }
+}
+
+export function immutableFieldsFor(
+  resource: CatalogResource,
+): readonly string[] {
+  switch (resource) {
+    case 'departments':
+      return ['institution'];
+    case 'programs':
+      return ['department'];
+    case 'terms':
+      return ['institution', 'year', 'season'];
+    case 'courses':
+      return ['home_department', 'code'];
+    case 'program-courses':
+      return ['program', 'course'];
+    case 'offerings':
+      return ['program', 'course', 'term'];
+    case 'program-memberships':
+      return ['program', 'user'];
+    case 'instructor-assignments':
+      return ['offering', 'user', 'assignment_role'];
+    case 'enrollments':
+      return ['offering', 'student'];
   }
 }
 

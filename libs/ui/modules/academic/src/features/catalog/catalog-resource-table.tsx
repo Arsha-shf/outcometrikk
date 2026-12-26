@@ -51,22 +51,40 @@ function statusTone(value: string) {
   return 'bg-muted-foreground';
 }
 
+type ProgramTag = { id: string; code: string };
+
+function buildCourseProgramsMap(data: CatalogData) {
+  const byId = new Map<string, ProgramTag>(
+    data.programs.map((program) => [
+      program.id,
+      { id: program.id, code: String(program.code) },
+    ]),
+  );
+  const courseIds = new Set(
+    data['program-courses'].map((link) => String(link.course)),
+  );
+  const result = new Map<string, ProgramTag[]>();
+  for (const courseId of courseIds) {
+    const tags = linkedProgramIds(data['program-courses'], courseId)
+      .map((programId) => byId.get(programId))
+      .filter((tag): tag is ProgramTag => Boolean(tag));
+    if (tags.length > 0) result.set(courseId, tags);
+  }
+  return result;
+}
+
 function cellText(
   resource: CatalogResource,
   key: string,
   row: CatalogRow,
   data: CatalogData,
+  coursePrograms: Map<string, ProgramTag[]>,
 ) {
   if (key === 'period') return termPeriod(row);
   if (key === 'programs') {
     const courseId = resource === 'offerings' ? String(row.course) : row.id;
-    const ids = linkedProgramIds(data['program-courses'], courseId);
-    return (
-      data.programs
-        .filter((program) => ids.includes(program.id))
-        .map((program) => String(program.code))
-        .join(', ') || '—'
-    );
+    const tags = coursePrograms.get(courseId) ?? [];
+    return tags.map((tag) => tag.code).join(', ') || '—';
   }
   const value = row[key];
   if (value === undefined || value === null || value === '') return '—';
@@ -122,6 +140,7 @@ export function CatalogResourceTable({
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<CatalogRow>();
+  const [saving, setSaving] = useState(false);
   const [roster, setRoster] = useState<CatalogRow>();
   const editable = ['programs', 'terms', 'courses', 'offerings'].includes(
     resource,
@@ -130,32 +149,45 @@ export function CatalogResourceTable({
   const columns = CATALOG_RESOURCE_COLUMNS[resource];
   const columnCount = columns.length + (editable ? 1 : 0);
   const definition = CATALOG_RESOURCES.find((item) => item.id === resource);
+  const coursePrograms = useMemo(() => buildCourseProgramsMap(data), [data]);
   const filteredRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
       const matchesSearch =
         !query ||
         columns.some((column) =>
-          cellText(resource, column.key, row, data)
+          cellText(resource, column.key, row, data, coursePrograms)
             .toLowerCase()
             .includes(query),
         );
       const matchesFilters = Object.entries(filters).every(
         ([key, value]) =>
           !value ||
-          cellText(resource, key, row, data)
+          cellText(resource, key, row, data, coursePrograms)
             .toLowerCase()
             .includes(value.trim().toLowerCase()),
       );
       return matchesSearch && matchesFilters;
     });
-  }, [columns, data, filters, resource, rows, search]);
+  }, [columns, coursePrograms, data, filters, resource, rows, search]);
   const sortedRows = useMemo(() => {
     if (!sort) return filteredRows;
     const direction = sort.direction === 'asc' ? 1 : -1;
     return [...filteredRows].sort((left, right) => {
-      const leftValue = cellText(resource, sort.key, left, data);
-      const rightValue = cellText(resource, sort.key, right, data);
+      const leftValue = cellText(
+        resource,
+        sort.key,
+        left,
+        data,
+        coursePrograms,
+      );
+      const rightValue = cellText(
+        resource,
+        sort.key,
+        right,
+        data,
+        coursePrograms,
+      );
       const leftNumber = Number(leftValue);
       const rightNumber = Number(rightValue);
       const comparison =
@@ -170,18 +202,12 @@ export function CatalogResourceTable({
             });
       return comparison * direction;
     });
-  }, [data, filteredRows, resource, sort]);
+  }, [coursePrograms, data, filteredRows, resource, sort]);
   const pageRows = sortedRows.slice((page - 1) * pageSize, page * pageSize);
   const activeFilterCount = Object.values(filters).filter(Boolean).length;
 
   return (
-    <Dialog
-      open={createOpen || Boolean(editing)}
-      onOpenChange={(open) => {
-        setCreateOpen(open);
-        if (!open) setEditing(undefined);
-      }}
-    >
+    <>
       <DataTable
         density="compact"
         sort={sort}
@@ -294,67 +320,82 @@ export function CatalogResourceTable({
                     : `No ${definition?.label.toLowerCase()} records match “${search}”.`}
                 </DataTableEmpty>
               ) : (
-                pageRows.map((row) => (
-                  <DataTableRow key={row.id} rowId={row.id}>
-                    {columns.map((column) => {
-                      const value = cellText(resource, column.key, row, data);
-                      return (
-                        <DataTableCell
-                          key={column.key}
-                          numeric={column.numeric}
-                          className={
-                            column.numeric || column.monospace
-                              ? 'font-mono text-xs tabular-nums'
-                              : undefined
-                          }
-                        >
-                          {column.key === 'status' ||
-                          column.key === 'active' ? (
-                            <span className="inline-flex items-center gap-2 text-xs">
-                              <span
-                                aria-hidden="true"
-                                className={`size-1.5 rounded-full ${statusTone(value.toLowerCase())}`}
-                              />
-                              {value}
-                            </span>
-                          ) : column.key === 'programs' && value !== '—' ? (
-                            <span className="flex flex-wrap gap-1">
-                              {value.split(', ').map((code) => (
-                                <Badge key={code} variant="outline">
-                                  {code}
-                                </Badge>
-                              ))}
-                            </span>
-                          ) : (
-                            value
-                          )}
-                        </DataTableCell>
-                      );
-                    })}
-                    {editable && (
-                      <DataTableCell>
-                        <span className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setEditing(row)}
+                pageRows.map((row) => {
+                  const rowLabel = recordLabel(resource, row, data);
+                  const courseId =
+                    resource === 'offerings' ? String(row.course) : row.id;
+                  const programTags = coursePrograms.get(courseId) ?? [];
+                  return (
+                    <DataTableRow key={row.id} rowId={row.id}>
+                      {columns.map((column) => {
+                        const value = cellText(
+                          resource,
+                          column.key,
+                          row,
+                          data,
+                          coursePrograms,
+                        );
+                        return (
+                          <DataTableCell
+                            key={column.key}
+                            numeric={column.numeric}
+                            className={
+                              column.numeric || column.monospace
+                                ? 'font-mono text-xs tabular-nums'
+                                : undefined
+                            }
                           >
-                            Edit
-                          </Button>
-                          {resource === 'offerings' && (
+                            {column.key === 'status' ||
+                            column.key === 'active' ? (
+                              <span className="inline-flex items-center gap-2 text-xs">
+                                <span
+                                  aria-hidden="true"
+                                  className={`size-1.5 rounded-full ${statusTone(value.toLowerCase())}`}
+                                />
+                                {value}
+                              </span>
+                            ) : column.key === 'programs' &&
+                              programTags.length > 0 ? (
+                              <span className="flex flex-wrap gap-1">
+                                {programTags.map((tag) => (
+                                  <Badge key={tag.id} variant="outline">
+                                    {tag.code}
+                                  </Badge>
+                                ))}
+                              </span>
+                            ) : (
+                              value
+                            )}
+                          </DataTableCell>
+                        );
+                      })}
+                      {editable && (
+                        <DataTableCell>
+                          <span className="flex gap-2">
                             <Button
                               size="sm"
-                              variant="outline"
-                              onClick={() => setRoster(row)}
+                              variant="ghost"
+                              aria-label={`Edit ${rowLabel}`}
+                              onClick={() => setEditing(row)}
                             >
-                              Roster
+                              Edit
                             </Button>
-                          )}
-                        </span>
-                      </DataTableCell>
-                    )}
-                  </DataTableRow>
-                ))
+                            {resource === 'offerings' && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                aria-label={`Roster for ${rowLabel}`}
+                                onClick={() => setRoster(row)}
+                              >
+                                Roster
+                              </Button>
+                            )}
+                          </span>
+                        </DataTableCell>
+                      )}
+                    </DataTableRow>
+                  );
+                })
               )}
             </DataTableBody>
           </DataTableContent>
@@ -385,26 +426,37 @@ export function CatalogResourceTable({
         </div>
       </DataTable>
 
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {editing ? 'Edit' : 'Add'} {definition?.label.toLowerCase()}
-          </DialogTitle>
-          <DialogDescription>{definition?.description}</DialogDescription>
-        </DialogHeader>
-        <CatalogRecordForm
-          key={`${institutionId}-${resource}-${editing?.id ?? 'new'}`}
-          record={editing}
-          resource={resource}
-          institutionId={institutionId}
-          data={data}
-          onSaved={() => {
-            onSaved(resource);
+      <Dialog
+        open={createOpen || Boolean(editing)}
+        onOpenChange={(open) => {
+          if (!open && !saving) {
             setCreateOpen(false);
             setEditing(undefined);
-          }}
-        />
-      </DialogContent>
+          }
+        }}
+      >
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? 'Edit' : 'Add'} {definition?.label.toLowerCase()}
+            </DialogTitle>
+            <DialogDescription>{definition?.description}</DialogDescription>
+          </DialogHeader>
+          <CatalogRecordForm
+            key={`${institutionId}-${resource}-${editing?.id ?? 'new'}`}
+            record={editing}
+            resource={resource}
+            institutionId={institutionId}
+            data={data}
+            onPendingChange={setSaving}
+            onSaved={() => {
+              onSaved(resource);
+              setCreateOpen(false);
+              setEditing(undefined);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
       {roster && (
         <OfferingRoster
           offering={roster}
@@ -413,6 +465,6 @@ export function CatalogResourceTable({
           onClose={() => setRoster(undefined)}
         />
       )}
-    </Dialog>
+    </>
   );
 }

@@ -6,18 +6,28 @@ import { CatalogResourceGallery } from './catalog-resource-gallery';
 import { CatalogResourceTable } from './catalog-resource-table';
 import type { CatalogData } from './catalog-schema';
 
-export function CatalogWorkspace(props: {
+export function CatalogWorkspace({
+  data,
+  institutionId,
+  initialResource,
+  onSaved,
+}: {
   data: CatalogData;
   institutionId: string;
   initialResource?: CatalogResource;
   onSaved: (resource: CatalogResource) => void;
 }) {
   const table = (resource: CatalogResource) => (
-    <CatalogResourceTable {...props} resource={resource} />
+    <CatalogResourceTable
+      data={data}
+      institutionId={institutionId}
+      onSaved={onSaved}
+      resource={resource}
+    />
   );
 
   return (
-    <Tabs defaultValue={props.initialResource ? 'all' : 'programs'}>
+    <Tabs defaultValue={initialResource ? 'all' : 'programs'}>
       <TabsList>
         <TabsTrigger value="programs">Programs & terms</TabsTrigger>
         <TabsTrigger value="courses">Course catalog</TabsTrigger>
@@ -25,13 +35,34 @@ export function CatalogWorkspace(props: {
         <TabsTrigger value="all">All records</TabsTrigger>
       </TabsList>
       <TabsContent value="programs" className="flex flex-col gap-6">
-        {table('programs')}
-        {table('terms')}
+        <section
+          className="flex flex-col gap-2"
+          aria-labelledby="catalog-programs-heading"
+        >
+          <h2 id="catalog-programs-heading" className="text-sm font-medium">
+            Programs
+          </h2>
+          {table('programs')}
+        </section>
+        <section
+          className="flex flex-col gap-2"
+          aria-labelledby="catalog-terms-heading"
+        >
+          <h2 id="catalog-terms-heading" className="text-sm font-medium">
+            Academic terms
+          </h2>
+          {table('terms')}
+        </section>
       </TabsContent>
       <TabsContent value="courses">{table('courses')}</TabsContent>
       <TabsContent value="offerings">{table('offerings')}</TabsContent>
       <TabsContent value="all">
-        <CatalogResourceGallery {...props} />
+        <CatalogResourceGallery
+          data={data}
+          institutionId={institutionId}
+          initialResource={initialResource}
+          onSaved={onSaved}
+        />
       </TabsContent>
     </Tabs>
   );

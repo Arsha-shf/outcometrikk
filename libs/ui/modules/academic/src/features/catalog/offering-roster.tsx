@@ -77,6 +77,8 @@ export function OfferingRoster({
           className="flex items-end gap-2"
           onSubmit={(event) => {
             event.preventDefault();
+            if (enroll.isPending) return;
+            setStatus.reset();
             const form = event.currentTarget;
             enroll.mutate(Number(new FormData(form).get('student')), {
               onSuccess: () => form.reset(),
@@ -119,6 +121,7 @@ export function OfferingRoster({
             )}
             {rows.map((row) => {
               const withdrawn = row.status === 'withdrawn';
+              const canToggle = row.status === 'enrolled' || withdrawn;
               return (
                 <TableRow key={row.id}>
                   <TableCell className="font-mono text-xs">
@@ -126,19 +129,23 @@ export function OfferingRoster({
                   </TableCell>
                   <TableCell>{String(row.status)}</TableCell>
                   <TableCell>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={setStatus.isPending}
-                      onClick={() =>
-                        setStatus.mutate({
-                          id: row.id,
-                          status: withdrawn ? 'enrolled' : 'withdrawn',
-                        })
-                      }
-                    >
-                      {withdrawn ? 'Re-enroll' : 'Withdraw'}
-                    </Button>
+                    {canToggle && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={setStatus.isPending}
+                        aria-label={`${withdrawn ? 'Re-enroll' : 'Withdraw'} student ${String(row.student)}`}
+                        onClick={() => {
+                          enroll.reset();
+                          setStatus.mutate({
+                            id: row.id,
+                            status: withdrawn ? 'enrolled' : 'withdrawn',
+                          });
+                        }}
+                      >
+                        {withdrawn ? 'Re-enroll' : 'Withdraw'}
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               );
@@ -148,7 +155,11 @@ export function OfferingRoster({
         <RosterCsvImportPanel
           offeringId={offering.id}
           offeringLabel={label}
-          onImported={refresh}
+          onImported={() => {
+            enroll.reset();
+            setStatus.reset();
+            void refresh();
+          }}
         />
       </DialogContent>
     </Dialog>
