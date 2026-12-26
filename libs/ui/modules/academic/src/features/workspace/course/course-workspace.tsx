@@ -7,6 +7,7 @@ import { Button, Skeleton } from '@outcometrik/ui';
 import { getApprovedAssessments, getGrades } from '../../gradebook/api';
 import { InstructorGradebook } from '../../gradebook/components';
 import { getSyllabi } from '../../syllabus/api';
+import { SyllabusWorkspace } from '../../syllabus/syllabus-workspace';
 import { getInstructorWorkspace } from '../api';
 import { getInstructorHome, instructorHomeQueryKey } from '../instructor-home-api';
 import { resolveTab, TABS } from './course-data';
@@ -115,6 +116,9 @@ export function InstructorCourseWorkspace({ offeringId }: { offeringId: string }
       )}
       {tab === 'overview' && gradeData && <OverviewTab {...gradeData} />}
       {tab === 'students' && gradeData && <StudentsTab {...gradeData} />}
+      {tab === 'syllabus' && (
+        <SyllabusWorkspace offering={offeringId} canDraft canApprove={false} />
+      )}
       {tab === 'gradebook' && <InstructorGradebook embedded defaultOfferingId={offeringId} />}
       {(tab === 'mapping' || tab === 'outcomes') && (
         <p className="text-sm text-muted-foreground">This tab is not part of this change yet.</p>
