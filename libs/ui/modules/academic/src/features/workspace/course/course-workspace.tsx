@@ -11,6 +11,7 @@ import { getInstructorWorkspace } from '../api';
 import { getInstructorHome, instructorHomeQueryKey } from '../instructor-home-api';
 import { resolveTab, TABS } from './course-data';
 import { OverviewTab } from './overview-tab';
+import { StudentsTab } from './students-tab';
 
 export function InstructorCourseWorkspace({ offeringId }: { offeringId: string }) {
   const router = useRouter();
@@ -113,6 +114,7 @@ export function InstructorCourseWorkspace({ offeringId }: { offeringId: string }
         </p>
       )}
       {tab === 'overview' && gradeData && <OverviewTab {...gradeData} />}
+      {tab === 'students' && gradeData && <StudentsTab {...gradeData} />}
       {tab === 'gradebook' && <InstructorGradebook embedded defaultOfferingId={offeringId} />}
       {(tab === 'mapping' || tab === 'outcomes') && (
         <p className="text-sm text-muted-foreground">This tab is not part of this change yet.</p>
