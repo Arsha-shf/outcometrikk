@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Skeleton } from '@outcometrik/ui';
+import { getApprovedAssessments, getGrades } from '../../gradebook/api';
 import { InstructorGradebook } from '../../gradebook/components';
 import { getSyllabi } from '../../syllabus/api';
 import { getInstructorWorkspace } from '../api';
 import { getInstructorHome, instructorHomeQueryKey } from '../instructor-home-api';
 import { resolveTab, TABS } from './course-data';
+import { OverviewTab } from './overview-tab';
 
 export function InstructorCourseWorkspace({ offeringId }: { offeringId: string }) {
   const router = useRouter();
@@ -27,6 +29,21 @@ export function InstructorCourseWorkspace({ offeringId }: { offeringId: string }
     queryFn: ({ signal }) => getSyllabi(offeringId, signal),
     enabled: Boolean(offering),
   });
+  const assessments = useQuery({
+    queryKey: ['course-assessments', offeringId],
+    queryFn: ({ signal }) => getApprovedAssessments(offeringId, signal),
+    enabled: Boolean(offering),
+  });
+  const grades = useQuery({
+    queryKey: ['course-grades', offeringId],
+    queryFn: ({ signal }) => getGrades(offeringId, signal),
+    enabled: Boolean(offering),
+    refetchOnMount: 'always',
+  });
+  const gradeData =
+    assessments.data && grades.data
+      ? { offering: offering!, assessments: assessments.data, grades: grades.data }
+      : null;
 
   if (workspace.isPending) return <Skeleton className="h-72 w-full" />;
   if (workspace.isError)
@@ -88,6 +105,14 @@ export function InstructorCourseWorkspace({ offeringId }: { offeringId: string }
           </Link>
         ))}
       </nav>
+      {(tab === 'overview' || tab === 'students') && !gradeData && (
+        <p role="status" className="text-sm">
+          {assessments.isError || grades.isError
+            ? 'Grades could not be loaded. Reload the page to try again.'
+            : 'Loading grades…'}
+        </p>
+      )}
+      {tab === 'overview' && gradeData && <OverviewTab {...gradeData} />}
       {tab === 'gradebook' && <InstructorGradebook embedded defaultOfferingId={offeringId} />}
       {(tab === 'mapping' || tab === 'outcomes') && (
         <p className="text-sm text-muted-foreground">This tab is not part of this change yet.</p>
