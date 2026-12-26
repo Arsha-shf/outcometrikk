@@ -8,3 +8,8 @@ import { createQueryState } from '@outcometrik/ui';
  * Pre-binds `errorMessage` so query-backed organisms never repeat error formatting boilerplate.
  */
 export const AcademicQuery = createQueryState({ formatError: errorMessage });
+
+export const COORDINATOR_DASHBOARD_QUERY_KEY = [
+  'academic',
+  'coordinator-dashboard',
+] as const;

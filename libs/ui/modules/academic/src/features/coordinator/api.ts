@@ -1,4 +1,5 @@
 import { ApiError, request } from '@outcometrik/api';
+import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../academic-query';
 
 export interface ProgramTag {
   id: string;
@@ -78,10 +79,7 @@ export interface CoordinatorScope {
   termId?: string;
 }
 
-export const COORDINATOR_DASHBOARD_QUERY_KEY = [
-  'academic',
-  'coordinator-dashboard',
-] as const;
+export { COORDINATOR_DASHBOARD_QUERY_KEY };
 
 export function coordinatorDashboardQueryKey({
   programId,

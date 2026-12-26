@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { CheckIcon, EyeIcon, Lock } from 'lucide-react';
 import { errorMessage } from '@outcometrik/access';
-import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../../coordinator/api';
+import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../../academic-query';
 import {
   Alert,
   AlertDescription,

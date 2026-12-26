@@ -101,12 +101,14 @@ def test_endpoint_is_not_cached_and_rejects_bad_ids(seeded):
 
 def test_program_tags_excludes_expired_links(seeded, cse):
     swe = Program.objects.get(code="SWE")
-    offering = CourseOffering.objects.select_related("program", "course").filter(
-        program=cse, course__code="CSE214"
-    ).first()
+    offering = (
+        CourseOffering.objects.select_related("program", "course")
+        .filter(program=cse, course__code="CSE214")
+        .first()
+    )
     assert offering is not None
     ProgramCourse.objects.filter(course=offering.course, program=swe).update(
-        effective_to=dt.date(2020, 1, 1)
+        effective_from=dt.date(2019, 1, 1), effective_to=dt.date(2020, 1, 1)
     )
     tags = program_tags([offering], as_of=TODAY)
     assert [p["code"] for p in tags[offering.course_id]] == ["CSE"]

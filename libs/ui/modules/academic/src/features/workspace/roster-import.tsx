@@ -5,7 +5,7 @@ import type { ChangeEvent } from 'react';
 import { useId, useState } from 'react';
 import { ApiError } from '@outcometrik/api';
 import { errorMessage } from '@outcometrik/access';
-import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../coordinator/api';
+import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../academic-query';
 import {
   Alert,
   AlertDescription,
