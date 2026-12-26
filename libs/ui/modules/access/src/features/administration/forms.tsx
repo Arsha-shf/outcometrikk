@@ -166,6 +166,33 @@ export function AccountForm({
     </form>
   );
 }
+export function resolveScopeForRole(
+  scopes: Dashboard['scopes'],
+  currentScopeId: string,
+  role: Dashboard['roles'][number] | undefined,
+) {
+  if (!role) return currentScopeId;
+  const currentScope = scopes.find((item) => item.id === currentScopeId);
+  if (currentScope?.kind === role.scope_kind) return currentScopeId;
+  return (
+    scopes.find((item) => item.kind === role.scope_kind)?.id ?? currentScopeId
+  );
+}
+
+export function resolveRoleForScope(
+  roles: Dashboard['roles'],
+  currentRoleSlug: string,
+  nextScope: Dashboard['scopes'][number] | undefined,
+) {
+  if (!nextScope) return currentRoleSlug;
+  const currentRole = roles.find((item) => item.slug === currentRoleSlug);
+  if (currentRole?.scope_kind === nextScope.kind) return currentRoleSlug;
+  return (
+    roles.find((item) => item.scope_kind === nextScope.kind)?.slug ??
+    currentRoleSlug
+  );
+}
+
 export function AccessForm({
   data,
   person,
@@ -306,10 +333,9 @@ export function AccessForm({
                   const nextScope = data.scopes.find(
                     (item) => item.id === nextScopeId,
                   );
-                  const compatibleRole = data.roles.find(
-                    (role) => role.scope_kind === nextScope?.kind,
+                  setSelection(
+                    resolveRoleForScope(data.roles, selected, nextScope),
                   );
-                  if (compatibleRole) setSelection(compatibleRole.slug);
                 }
               }}
             >
@@ -341,10 +367,9 @@ export function AccessForm({
               onValueChange={(value) => {
                 setSelection(value);
                 const role = data.roles.find((item) => item.slug === value);
-                const compatibleScope = data.scopes.find(
-                  (item) => item.kind === role?.scope_kind,
+                setScopeId((current) =>
+                  resolveScopeForRole(data.scopes, current, role),
                 );
-                if (compatibleScope) setScopeId(compatibleScope.id);
               }}
             >
               {selectedRole && scope && !canAssign && (
