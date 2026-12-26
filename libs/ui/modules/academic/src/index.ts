@@ -80,3 +80,4 @@ export type {
 export { CoordinatorCommandCenter } from './features/coordinator/command-center';
 export { CoordinatorCourseDirectory } from './features/coordinator/course-directory';
 export type { CoordinatorScope } from './features/coordinator/api';
+export { InstructorCourseWorkspace } from './features/workspace/course/course-workspace';
