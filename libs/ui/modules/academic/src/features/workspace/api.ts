@@ -7,7 +7,7 @@ export interface InstructorOffering {
   program: string;
   term: string;
   input_revision?: number;
-  roster: { enrollment_id: string; student_id?: number; name: string; status: string }[];
+  roster: { enrollment_id: string; student_id?: number; student_number?: string | null; name: string; status: string }[];
 }
 export interface StudentCourse {
   enrollment_id: string;

@@ -31,7 +31,7 @@ export function StudentsTab({ offering, assessments, grades }: {
   const visible = rows.filter(
     (r) =>
       (filter === 'all' || r.eligibility === filter) &&
-      `${r.name} ${r.student_id ?? ''}`.toLocaleLowerCase('tr').includes(needle),
+      `${r.name} ${r.student_number ?? ''}`.toLocaleLowerCase('tr').includes(needle),
   );
   const selected = rows.find((r) => r.enrollment_id === selectedId);
 
@@ -70,7 +70,7 @@ export function StudentsTab({ offering, assessments, grades }: {
               const open = assessments.length - r.summary.scored - r.summary.exempt;
               return (
                 <tr key={r.enrollment_id} className="border-t">
-                  <td className="p-2">{r.name}<br /><span className="text-muted-foreground">{r.student_id}</span></td>
+                  <td className="p-2">{r.name}<br /><span className="text-muted-foreground">{r.student_number}</span></td>
                   <td className="p-2 capitalize">
                     <span aria-hidden className={`mr-2 inline-block size-2 rounded-full ${r.eligibility === 'enrolled' ? 'bg-primary' : 'bg-muted-foreground'}`} />
                     {r.eligibility}
