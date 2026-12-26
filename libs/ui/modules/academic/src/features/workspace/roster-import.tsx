@@ -5,6 +5,7 @@ import type { ChangeEvent } from 'react';
 import { useId, useState } from 'react';
 import { ApiError } from '@outcometrik/api';
 import { errorMessage } from '@outcometrik/access';
+import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../coordinator/api';
 import {
   Alert,
   AlertDescription,
@@ -136,8 +137,13 @@ export function RosterCsvImportPanel({
       setPreviewReport(null);
       setPreviewedCsvText('');
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['academic', 'coordinator'] }),
+        queryClient.invalidateQueries({
+          queryKey: ['academic', 'coordinator'],
+        }),
         queryClient.invalidateQueries({ queryKey: ['academic', 'instructor'] }),
+        queryClient.invalidateQueries({
+          queryKey: COORDINATOR_DASHBOARD_QUERY_KEY,
+        }),
       ]);
       await onImported?.(result);
     },
@@ -201,7 +207,9 @@ export function RosterCsvImportPanel({
       <CardContent className="space-y-4">
         <FieldGroup>
           <Field>
-            <FieldLabel htmlFor={fileInputId}>Upload roster CSV (.csv)</FieldLabel>
+            <FieldLabel htmlFor={fileInputId}>
+              Upload roster CSV (.csv)
+            </FieldLabel>
             <Input
               id={fileInputId}
               type="file"

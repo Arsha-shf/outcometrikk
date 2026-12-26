@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { NativeSelect, NativeSelectOption, Skeleton } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import {
+  coordinatorDashboardQueryKey,
   getCoordinatorDashboard,
   type CoordinatorDashboardData,
   type CoordinatorScope,
@@ -75,7 +76,7 @@ export function CoordinatorDashboardShell({
   children: (data: CoordinatorDashboardData) => ReactNode;
 }) {
   const query = useQuery({
-    queryKey: ['coordinator-dashboard', programId ?? null, termId ?? null],
+    queryKey: coordinatorDashboardQueryKey({ programId, termId }),
     queryFn: ({ signal }) =>
       getCoordinatorDashboard({ programId, termId }, signal),
   });

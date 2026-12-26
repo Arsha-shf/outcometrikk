@@ -56,12 +56,21 @@ def grade_progress(offering_ids: list) -> dict[Any, dict]:
     }
 
 
-def program_tags(offerings: list) -> dict[Any, list[dict]]:
-    """Many-to-many: every approved program link of each course, plus the offering's own."""
+def program_tags(
+    offerings: list, *, as_of: dt.date | None = None
+) -> dict[Any, list[dict]]:
+    """Many-to-many: every currently effective approved program link of each course, plus the offering's own."""
+    reference_date = as_of or dt.date.today()
     by_course: dict[Any, dict] = defaultdict(dict)
-    for link in ProgramCourse.objects.filter(
-        course_id__in={o.course_id for o in offerings}, status=ProgramCourse.Status.APPROVED
-    ).select_related("program"):
+    for link in (
+        ProgramCourse.objects.filter(
+            course_id__in={o.course_id for o in offerings},
+            status=ProgramCourse.Status.APPROVED,
+            effective_from__lte=reference_date,
+        )
+        .exclude(effective_to__lt=reference_date)
+        .select_related("program")
+    ):
         by_course[link.course_id][link.program_id] = link.program
     for offering in offerings:
         by_course[offering.course_id][offering.program_id] = offering.program

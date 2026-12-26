@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
   DataTable,
@@ -29,7 +30,11 @@ import {
 import { NotAssessedText, StaleTag } from '../status-tags';
 import { SyllabusWorkspace } from '../syllabus/components';
 import { RosterCsvImportDialog } from '../workspace/roster-import';
-import type { CoordinatorDashboardData, ReadinessOffering } from './api';
+import {
+  COORDINATOR_DASHBOARD_QUERY_KEY,
+  type CoordinatorDashboardData,
+  type ReadinessOffering,
+} from './api';
 import {
   CoordinatorDashboardShell,
   type CoordinatorViewProps,
@@ -101,6 +106,7 @@ function DirectoryRow({
             onClick={() => onOpenSyllabus(o)}
           >
             Syllabus &amp; mapping
+            <span className="sr-only"> for {o.label}</span>
           </button>
           <Link
             className="underline"
@@ -111,6 +117,7 @@ function DirectoryRow({
             )}
           >
             Weights
+            <span className="sr-only"> for {o.label}</span>
           </Link>
           <Link
             className="underline"
@@ -121,6 +128,7 @@ function DirectoryRow({
             })}
           >
             Analytics
+            <span className="sr-only"> for {o.label}</span>
           </Link>
           <RosterCsvImportDialog offeringId={o.id} offeringLabel={o.label} />
         </div>
@@ -136,6 +144,7 @@ function Directory({
   data: CoordinatorDashboardData;
   initialSearch: string;
 }) {
+  const queryClient = useQueryClient();
   const [sort, setSort] = useState<DataTableSort | null>({
     key: 'course',
     direction: 'asc',
@@ -146,7 +155,9 @@ function Directory({
   const needle = search.trim().toLowerCase();
   const filtered = data.offerings.filter(
     (o) =>
-      (status === 'all' || o.syllabus_status === status) &&
+      (status === 'all' ||
+        o.syllabus_status === status ||
+        (status === 'draft' && Boolean(o.pending_syllabus_id))) &&
       [o.label, o.course_title, ...o.instructors].some((text) =>
         text.toLowerCase().includes(needle),
       ),
@@ -238,7 +249,12 @@ function Directory({
       <Dialog
         open={active !== null}
         onOpenChange={(open) => {
-          if (!open) setActive(null);
+          if (!open) {
+            setActive(null);
+            void queryClient.invalidateQueries({
+              queryKey: COORDINATOR_DASHBOARD_QUERY_KEY,
+            });
+          }
         }}
       >
         <DialogContent

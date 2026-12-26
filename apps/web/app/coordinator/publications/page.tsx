@@ -25,7 +25,10 @@ export default async function CoordinatorPublicationsPage({
           hashes.
         </p>
       </header>
-      <CoordinatorPublicationsManager initialProgramId={program} />
+      <CoordinatorPublicationsManager
+        key={program ?? 'default'}
+        initialProgramId={program}
+      />
     </section>
   );
 }

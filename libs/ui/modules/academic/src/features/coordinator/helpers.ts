@@ -19,7 +19,7 @@ export function scopedHref(
 
 export function describeAction(
   action: CoordinatorAction,
-  data: Pick<CoordinatorDashboardData, 'selected_program'>,
+  data: Pick<CoordinatorDashboardData, 'selected_program' | 'selected_term'>,
 ): { title: string; detail: string; cta: string; href: string } {
   const program = data.selected_program;
   const offering = action.offering_label ?? 'Program publication';
@@ -48,6 +48,7 @@ export function describeAction(
         cta: 'Inspect',
         href: scopedHref('/coordinator/courses', {
           program,
+          term: data.selected_term,
           q: action.offering_label,
         }),
       };

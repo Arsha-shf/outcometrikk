@@ -78,6 +78,22 @@ export interface CoordinatorScope {
   termId?: string;
 }
 
+export const COORDINATOR_DASHBOARD_QUERY_KEY = [
+  'academic',
+  'coordinator-dashboard',
+] as const;
+
+export function coordinatorDashboardQueryKey({
+  programId,
+  termId,
+}: CoordinatorScope) {
+  return [
+    ...COORDINATOR_DASHBOARD_QUERY_KEY,
+    programId ?? null,
+    termId ?? null,
+  ] as const;
+}
+
 function isDashboard(value: unknown): value is CoordinatorDashboardData {
   if (typeof value !== 'object' || value === null) return false;
   const data = value as CoordinatorDashboardData;
