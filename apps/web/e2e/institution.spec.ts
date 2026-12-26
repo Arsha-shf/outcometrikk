@@ -259,6 +259,8 @@ test('institution administrator reviews structure, creates accounts, manages acc
   await expect(
     page.getByRole('heading', { name: 'Coordinator dashboard' }),
   ).toBeVisible();
+  await page.goto('/coordinator/courses');
+  await page.getByText('Roster, PO sets and accounts').click();
   await expect(
     page.getByRole('heading', { name: 'Academic roster' }),
   ).toBeVisible();

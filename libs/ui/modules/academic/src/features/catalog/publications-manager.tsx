@@ -20,7 +20,11 @@ import { PublicationSeriesTable } from './publications/publication-series-table'
 import { ReadinessGatesCard } from './publications/readiness-gates-card';
 import { RunPublishCard } from './publications/run-publish-card';
 
-export function CoordinatorPublicationsManager() {
+export function CoordinatorPublicationsManager({
+  initialProgramId,
+}: {
+  initialProgramId?: string;
+} = {}) {
   const {
     workspaceQuery,
     programs,
@@ -28,7 +32,7 @@ export function CoordinatorPublicationsManager() {
     activeProgramId,
     setSelectedProgramId,
     poSets,
-  } = useCoordinatorProgramScope();
+  } = useCoordinatorProgramScope(initialProgramId);
 
   const activePoSet = useMemo(
     () => poSets.find((s) => s.active) ?? null,
@@ -106,7 +110,8 @@ export function CoordinatorPublicationsManager() {
     () =>
       (termsQuery.data ?? []).map((t) => ({
         id: t.id,
-        label: `${String(t.year ?? '')} ${String(t.season ?? '').replace(/^./, (c) => c.toUpperCase())}`.trim(),
+        label:
+          `${String(t.year ?? '')} ${String(t.season ?? '').replace(/^./, (c) => c.toUpperCase())}`.trim(),
       })),
     [termsQuery.data],
   );
@@ -129,9 +134,7 @@ export function CoordinatorPublicationsManager() {
       <AcademicQuery.Error title="Unable to load publications workspace" />
 
       <AcademicQuery.Empty>
-        <CoordinatorProgramsEmptyState
-          description="No active programs are assigned to your coordinator scope."
-        />
+        <CoordinatorProgramsEmptyState description="No active programs are assigned to your coordinator scope." />
       </AcademicQuery.Empty>
 
       <AcademicQuery.Ready>

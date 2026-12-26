@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import datetime as dt
-import re
 from collections import defaultdict
 from typing import Any
 
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, OuterRef, Subquery
 from django.http import Http404
 from scoring.services.publications import PublicationService
 from wireup import injectable
@@ -17,11 +16,17 @@ from ..models import (
     AcademicTerm,
     CourseOffering,
     Enrollment,
-    Grade,
     GradeBatch,
-    ProgramCourse,
     Publication,
     Syllabus,
+)
+from .offering_metrics import (
+    GRADE_KEYS,
+    course_label,
+    current_term_id,
+    grade_progress,
+    program_tags,
+    term_label,
 )
 
 ACTION_SEVERITY = {"stale_publication": 0, "absent": 1, "syllabus_draft": 2, "unreleased": 3}
@@ -29,25 +34,10 @@ ACTION_SEVERITY = {"stale_publication": 0, "absent": 1, "syllabus_draft": 2, "un
 
 @injectable
 class InstructorDashboardService:
+    term_label = staticmethod(term_label)
+
     def __init__(self, publication_service: PublicationService | None = None):
         self.publication_service = publication_service or PublicationService()
-
-    def term_label(self, term: AcademicTerm) -> str:
-        """Fall Y -> 'Y–Y+1 Fall'; Spring/Summer Y -> 'Y-1–Y Spring'."""
-        span = (
-            f"{term.year}–{term.year + 1}"
-            if term.season == AcademicTerm.Season.FALL
-            else f"{term.year - 1}–{term.year}"
-        )
-        return f"{span} {term.get_season_display()}"
-
-    def course_label(self, course, section: str) -> str:
-        return f"{re.sub(r'^([A-Za-z]+)(\d)', r'\1 \2', course.code)}-{section}"
-
-    def _current_term_id(self, terms: list[AcademicTerm], today: dt.date):
-        active = [t for t in terms if t.starts_at <= today <= t.ends_at]
-        pool = active or [t for t in terms if t.starts_at <= today] or terms
-        return max(pool, key=lambda t: t.starts_at).pk if pool else None
 
     def _assigned_offerings(self, user):
         """Strict isolation: must have an InstructorAssignment AND pass scope_offerings."""
@@ -65,7 +55,7 @@ class InstructorDashboardService:
         terms = list(
             AcademicTerm.objects.filter(institution_id__in=institution_ids).order_by("-starts_at")
         )
-        current_id = self._current_term_id(terms, today)
+        current_id = current_term_id(terms, today)
         if term_id:
             selected = next((t for t in terms if str(t.pk) == str(term_id)), None)
             if selected is None:
@@ -77,7 +67,7 @@ class InstructorDashboardService:
             "terms": [
                 {
                     "id": str(t.pk),
-                    "label": self.term_label(t),
+                    "label": term_label(t),
                     "is_current": t.pk == current_id,
                     "read_only": t.pk != current_id,
                 }
@@ -99,27 +89,7 @@ class InstructorDashboardService:
         if not ids:
             return payload
 
-        # Grade progress: exempt/withdrawn leave the denominator; only MISSING (shown as Absent) blocks.
-        grade_rows = {
-            r["offering_id"]: r
-            for r in Grade.objects.filter(
-                offering_id__in=ids, enrollment__eligible_for_outcomes=True
-            )
-            .exclude(state__in=[Grade.State.EXEMPT, Grade.State.WITHDRAWN])
-            .order_by()
-            .values("offering_id")
-            .annotate(
-                total=Count("id"),
-                scored=Count("id", filter=Q(state=Grade.State.SCORED)),
-                absent=Count("id", filter=Q(state=Grade.State.MISSING)),
-                released=Count(
-                    "id", filter=Q(batch__released_at__isnull=False) & ~Q(state=Grade.State.MISSING)
-                ),
-                unreleased=Count(
-                    "id", filter=Q(batch__released_at__isnull=True) & ~Q(state=Grade.State.MISSING)
-                ),
-            )
-        }
+        grade_rows = grade_progress(ids)
         enrolled = dict(
             Enrollment.objects.filter(offering_id__in=ids, eligible_for_outcomes=True)
             .order_by()
@@ -158,15 +128,7 @@ class InstructorDashboardService:
             latest_pub.setdefault(pub.offering_id, pub)
         stale = self.publication_service.batch_is_stale(publications=list(latest_pub.values()))
 
-        # Many-to-many: every approved program link of the course, not just the offering's program.
-        course_ids = {o.course_id for o in offerings}
-        tags_by_course: dict[Any, dict] = defaultdict(dict)
-        for link in ProgramCourse.objects.filter(
-            course_id__in=course_ids, status=ProgramCourse.Status.APPROVED
-        ).select_related("program"):
-            tags_by_course[link.course_id][link.program_id] = link.program
-        for o in offerings:
-            tags_by_course[o.course_id][o.program_id] = o.program
+        tags_by_course = program_tags(offerings)
 
         # One row per course section (sibling program offerings of the same section are merged).
         groups: dict[tuple, list[CourseOffering]] = defaultdict(list)
@@ -177,7 +139,7 @@ class InstructorDashboardService:
         for members in groups.values():
             primary = members[0]
             member_ids = [m.pk for m in members]
-            totals = {k: 0 for k in ("total", "scored", "released", "unreleased", "absent")}
+            totals = dict.fromkeys(GRADE_KEYS, 0)
             for mid in member_ids:
                 for k in totals:
                     totals[k] += (grade_rows.get(mid) or {}).get(k, 0)
@@ -186,16 +148,11 @@ class InstructorDashboardService:
                 {
                     "id": str(primary.pk),
                     "offering_ids": [str(m) for m in member_ids],
-                    "label": self.course_label(primary.course, primary.section),
+                    "label": course_label(primary.course, primary.section),
                     "course_code": primary.course.code,
                     "course_title": primary.course.title,
                     "section": primary.section,
-                    "programs": [
-                        {"id": str(p.pk), "code": p.code, "title": p.title}
-                        for p in sorted(
-                            tags_by_course[primary.course_id].values(), key=lambda p: p.code
-                        )
-                    ],
+                    "programs": tags_by_course[primary.course_id],
                     "enrolled": sum(enrolled.get(m, 0) for m in member_ids),
                     "grades": {
                         **totals,

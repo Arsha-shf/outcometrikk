@@ -312,6 +312,7 @@ describe('unauthorized redirect and role access', () => {
     const nav = buildDefaultRoleNav('coordinator', '/coordinator/approvals');
     expect(nav.map((item) => item.href)).toEqual([
       '/coordinator',
+      '/coordinator/courses',
       '/coordinator/analytics',
       '/coordinator/approvals',
       '/coordinator/po-sets',
