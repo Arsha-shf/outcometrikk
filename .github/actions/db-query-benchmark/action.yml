@@ -45,6 +45,7 @@ runs:
       run: |
         uv --directory apps/api run pytest \
           config/test_database_settings.py \
+          academic/tests/test_index_plan_guards.py \
           ../../libs/modules/scoring/scoring/tests/test_is_stale_perf_guard.py \
           -q
 

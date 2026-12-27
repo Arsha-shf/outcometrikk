@@ -176,7 +176,12 @@ class Grade(TimestampedModel):
         INCOMPLETE = "incomplete", "Incomplete"
 
     offering = models.ForeignKey(CourseOffering, on_delete=models.PROTECT, related_name="grades")
-    enrollment = models.ForeignKey(Enrollment, on_delete=models.PROTECT, related_name="grades")
+    enrollment = models.ForeignKey(
+        Enrollment,
+        on_delete=models.PROTECT,
+        related_name="grades",
+        db_index=False,
+    )
     assessment = models.ForeignKey(Assessment, on_delete=models.PROTECT, related_name="grades")
     batch = models.ForeignKey(GradeBatch, on_delete=models.PROTECT, related_name="grades")
     state = models.CharField(max_length=16, choices=State.choices)
@@ -210,10 +215,13 @@ class Grade(TimestampedModel):
         ]
         indexes = [
             models.Index(fields=["offering", "batch"], name="grade_offering_batch_idx"),
-            models.Index(fields=["enrollment"], name="grade_enrollment_idx"),
             models.Index(
                 fields=["offering", "enrollment", "assessment"],
                 name="grade_offering_enr_asmt_idx",
+            ),
+            models.Index(
+                fields=["offering", "created_at", "id"],
+                name="grade_offering_created_id_idx",
             ),
         ]
 

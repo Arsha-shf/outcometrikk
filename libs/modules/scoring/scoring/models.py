@@ -152,10 +152,14 @@ class OutcomeScore(TimestampedModel):
         ordering = ["level", "student_id", "outcome_code", "id"]
         indexes = [
             models.Index(fields=["run", "level", "student"], name="outcome_score_run_lvl_stu_idx"),
-            models.Index(fields=["run", "outcome_code"], name="outcome_score_run_code_idx"),
+            models.Index(
+                fields=["run", "student", "level", "outcome_code", "id"],
+                name="outcome_score_run_stu_ord_idx",
+            ),
             models.Index(
                 fields=["run", "level", "outcome_code", "id"],
-                name="outcome_score_run_lvl_code_idx",
+                include=["status", "value", "student", "program_outcome"],
+                name="oscore_run_lvl_code_cov_idx",
             ),
         ]
 
@@ -234,7 +238,6 @@ class Publication(TimestampedModel):
                 fields=["program", "offering", "audience", "series_version"],
                 name="pub_series_lookup_idx",
             ),
-            models.Index(fields=["run"], name="pub_run_idx"),
             models.Index(
                 fields=["program", "-published_at", "-series_version", "id"],
                 name="pub_prog_order_idx",

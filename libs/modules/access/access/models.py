@@ -77,6 +77,7 @@ class RoleAssignment(Assignment):
     role = models.ForeignKey(Role, on_delete=models.PROTECT)
 
     class Meta(Assignment.Meta):
+        indexes = []
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "scope", "role"],
