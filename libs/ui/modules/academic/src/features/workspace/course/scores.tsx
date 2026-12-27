@@ -2,6 +2,8 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, request } from '@outcometrik/api';
+import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from '@outcometrik/ui';
+import { AcademicQuery } from '../../academic-query';
 
 export interface Score {
   id: string;
@@ -15,7 +17,7 @@ export interface Score {
 /** Runs (or replays) the offering calculation and reads its scores. */
 function useCourseScores(offeringId: string) {
   return useQuery({
-    queryKey: ['course-scores', offeringId],
+    queryKey: ['academic', 'course-scores', offeringId],
     queryFn: async ({ signal }) => {
       const run = (await request('/api/v1/calculation-runs/offering/', {
         method: 'POST',
@@ -77,19 +79,38 @@ export function CourseScores({ offeringId, studentId, poOnly }: {
   poOnly?: boolean;
 }) {
   const query = useCourseScores(offeringId);
-  if (query.isPending) return <p role="status" className="text-sm">Calculating provisional scores…</p>;
-  if (query.isError)
-    return (
-      <p role="alert" className="text-sm">
-        Provisional scores could not be calculated. Check that the syllabus is approved and mapped.
-      </p>
-    );
-  const rows = query.data.filter((s) => studentId === undefined || s.student === studentId);
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Provisional. Not published to students.</p>
-      {!poOnly && <Bars title="Learning outcomes" scores={rows.filter((s) => s.level === 'lo')} />}
-      <Bars title="Program outcomes" scores={rows.filter((s) => s.level === 'course_po')} />
-    </div>
+    <AcademicQuery query={query}>
+      <AcademicQuery.Loading>
+        <Skeleton className="h-32 w-full" />
+      </AcademicQuery.Loading>
+      <AcademicQuery.Error title="Provisional scores could not be calculated">
+        {(_error, message) => (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>Provisional scores could not be calculated</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{message}</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()}>
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+      </AcademicQuery.Error>
+      <AcademicQuery.Ready>
+        {() => {
+          const rows = (query.data ?? []).filter(
+            (s) => studentId === undefined || s.student === studentId,
+          );
+          return (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Provisional. Not published to students.</p>
+              {!poOnly && <Bars title="Learning outcomes" scores={rows.filter((s) => s.level === 'lo')} />}
+              <Bars title="Program outcomes" scores={rows.filter((s) => s.level === 'course_po')} />
+            </div>
+          );
+        }}
+      </AcademicQuery.Ready>
+    </AcademicQuery>
   );
 }

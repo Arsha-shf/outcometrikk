@@ -42,6 +42,7 @@ function isInstructorOffering(value: unknown): value is InstructorOffering {
         isRecord(row) &&
         typeof row.enrollment_id === 'string' &&
         (row.student_id === undefined || typeof row.student_id === 'number') &&
+        (row.email === undefined || typeof row.email === 'string') &&
         (row.student_number === undefined ||
           row.student_number === null ||
           typeof row.student_number === 'string') &&

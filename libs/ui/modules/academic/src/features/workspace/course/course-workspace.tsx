@@ -27,9 +27,12 @@ import {
 } from '../instructor-home-api';
 import { resolveTab, TABS } from './course-data';
 import { CourseScores } from './scores';
-import { SyllabusMappingStudio } from '../../syllabus/syllabus-mapping-studio';
 import { OverviewTab } from './overview-tab';
 import { StudentsTab } from './students-tab';
+
+const SyllabusMappingStudio = dynamic(() =>
+  import('../../syllabus/syllabus-mapping-studio').then((m) => m.SyllabusMappingStudio),
+);
 
 const SyllabusWorkspace = dynamic(
   () =>

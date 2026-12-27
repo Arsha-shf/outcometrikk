@@ -44,7 +44,7 @@ export function OutcomeForm({
           {value ? 'Save outcome' : 'Add outcome'}
         </Button>
       </div>
-      <label className="text-xs">Title <input name="title" maxLength={255} defaultValue={value?.title} className="rounded-md border bg-background px-2 py-1" /></label>
+      <label className="text-xs">Title <Input name="title" maxLength={255} defaultValue={value?.title} /></label>
 
       <div className="grid gap-2 sm:grid-cols-12">
         <Field className="sm:col-span-3">
@@ -137,8 +137,8 @@ export function AssessmentForm({
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <label>Name <input name="name" maxLength={255} defaultValue={value?.name} className="rounded-md border bg-background px-2 py-1" /></label>
-        <label>Due date <input type="date" name="due_date" defaultValue={value?.due_date ?? ''} className="rounded-md border bg-background px-2 py-1" /></label>
+        <label>Name <Input name="name" maxLength={255} defaultValue={value?.name} /></label>
+        <label>Due date <Input type="date" name="due_date" defaultValue={value?.due_date ?? ''} /></label>
         <label><input type="checkbox" name="is_released" defaultChecked={value?.is_released} /> Released</label>
       </div>
 
