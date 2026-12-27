@@ -43,6 +43,25 @@ def test_percentile_and_summarize():
         percentile([1.0], 0)
 
 
+def test_summarize_sorts_samples_at_most_once(monkeypatch):
+    """Performance guard: summarize() must sort once (O(n log n)), not per percentile."""
+    from outcometrik_perf import stats as stats_module
+
+    real_sorted = sorted
+    sort_calls = 0
+
+    def counting_sorted(*args, **kwargs):
+        nonlocal sort_calls
+        sort_calls += 1
+        return real_sorted(*args, **kwargs)
+
+    monkeypatch.setattr(stats_module, "sorted", counting_sorted, raising=False)
+    samples = [float((i * 37) % 500) for i in range(200)]
+    summary = summarize(samples)
+    assert summary["n"] == 200
+    assert sort_calls == 1, f"Expected exactly 1 sort in summarize(), got {sort_calls}"
+
+
 def test_fmt_bytes_and_verdict():
     assert fmt_bytes(None) == "-"
     assert fmt_bytes(512) == "512 B"

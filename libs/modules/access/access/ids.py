@@ -24,11 +24,27 @@ _VERSION_7_FLAGS = (0x7 << 76) | (0x2 << 62)
 
 _last_ms: int = -1
 _last_counter: int = 0
+_RAND_CHUNK = 4096
+_rand_buf: bytes = b""
+_rand_pos: int = 0
+
+
+def _next_random_bytes(size: int) -> bytes:
+    """Return *size* CSPRNG bytes from a lock-protected os.urandom buffer."""
+    global _rand_buf, _rand_pos
+    end = _rand_pos + size
+    if end > len(_rand_buf):
+        _rand_buf = os.urandom(_RAND_CHUNK)
+        _rand_pos = 0
+        end = size
+    chunk = _rand_buf[_rand_pos:end]
+    _rand_pos = end
+    return chunk
 
 
 def _seed_counter_and_tail() -> tuple[int, int]:
     """Return a fresh (42-bit counter with MSB=0, 32-bit random tail)."""
-    rand_bytes = os.urandom(10)
+    rand_bytes = _next_random_bytes(10)
     counter = int.from_bytes(rand_bytes[:6], "big") & _COUNTER_INIT_MASK
     tail = int.from_bytes(rand_bytes[6:], "big")
     return counter, tail
@@ -49,7 +65,7 @@ def _uuid7_fallback() -> uuid.UUID:
                 ts_ms += 1
                 counter, tail = _seed_counter_and_tail()
             else:
-                tail = int.from_bytes(os.urandom(4), "big")
+                tail = int.from_bytes(_next_random_bytes(4), "big")
 
         _last_ms = ts_ms
         _last_counter = counter

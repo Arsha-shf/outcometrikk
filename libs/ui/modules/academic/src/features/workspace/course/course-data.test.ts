@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { GradeRecord } from '../../gradebook/api';
 import {
   formatGradeCell,
   formatStudentCompleteness,
+  groupGradesByAssessment,
+  groupGradesByEnrollment,
   isActiveEnrollmentStatus,
   resolveTab,
   summarizeGrades,
@@ -111,5 +115,31 @@ describe('course-data helpers', () => {
     expect(formatGradeCell(makeGrade('exempt'), '100')).toBe('Exempt');
     expect(formatGradeCell(makeGrade('incomplete'), '100')).toBe('Incomplete');
     expect(formatGradeCell(makeGrade('withdrawn'), '100')).toBe('Withdrawn');
+  });
+
+  it('groups grades in O(G) by enrollment and by active assessment', () => {
+    const g1 = { ...makeGrade('scored', '90'), enrollment: 'enr-1', assessment: 'a-1' };
+    const g2 = { ...makeGrade('missing'), enrollment: 'enr-1', assessment: 'a-2' };
+    const g3 = { ...makeGrade('scored', '75'), enrollment: 'enr-2', assessment: 'a-1' };
+
+    const byEnr = groupGradesByEnrollment([g1, g2, g3]);
+    expect(byEnr.get('enr-1')).toEqual([g1, g2]);
+    expect(byEnr.get('enr-2')).toEqual([g3]);
+    expect(byEnr.get('enr-missing')).toBeUndefined();
+
+    const byAsmt = groupGradesByAssessment([g1, g2, g3], new Set(['enr-1']));
+    expect(byAsmt.get('a-1')).toEqual([g1]);
+    expect(byAsmt.get('a-2')).toEqual([g2]);
+  });
+
+  it('bundle guard: @outcometrik/academic barrel omits top-level use client and keeps sideEffects false', () => {
+    const pkgRoot = resolve(__dirname, '../../../..');
+    const barrel = readFileSync(resolve(pkgRoot, 'src/index.ts'), 'utf8').trimStart();
+    const pkg = JSON.parse(readFileSync(resolve(pkgRoot, 'package.json'), 'utf8')) as {
+      sideEffects?: boolean;
+    };
+    expect(barrel.startsWith("'use client'")).toBe(false);
+    expect(barrel.startsWith('"use client"')).toBe(false);
+    expect(pkg.sideEffects).toBe(false);
   });
 });

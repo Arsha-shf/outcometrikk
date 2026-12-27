@@ -3,7 +3,7 @@ from typing import Any
 from access.models import DirectCapabilityGrant, RoleAssignment, Scope
 from access.policy import AuthorizationService
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Count, Q
 from wireup import injectable
 
 from ..models import CourseOffering, Program, ProgramMembership
@@ -62,7 +62,11 @@ class CatalogWorkspaceService:
 
     @staticmethod
     def coordinator_offerings(programs, actor: Any = None):
-        return CourseOffering.objects.filter(program__in=programs).select_related("course", "term")
+        return (
+            CourseOffering.objects.filter(program__in=programs)
+            .select_related("course", "term")
+            .annotate(enrolled_count=Count("enrollments"))
+        )
 
     @staticmethod
     def coordinator_memberships(programs, actor: Any = None):

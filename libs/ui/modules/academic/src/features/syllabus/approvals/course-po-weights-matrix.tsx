@@ -132,51 +132,69 @@ export function CoursePoWeightsMatrix({
     const courseById = new Map(allCourses.map((c) => [c.id, c]));
     const programLabelById = new Map(programs.map((p) => [p.id, p.label]));
 
-    const coursePrograms = new Map<string, string[]>();
+    const courseProgramSets = new Map<string, Set<string>>();
+    const linkedCourseIdSet = new Set<string>();
     for (const link of allLinks) {
       const courseId = String(link.course ?? '');
       const progId = String(link.program ?? '');
       if (!courseId || !progId) continue;
-      const existing = coursePrograms.get(courseId) ?? [];
       const label = programLabelById.get(progId) ?? progId.slice(0, 8);
-      if (!existing.includes(label)) existing.push(label);
-      coursePrograms.set(courseId, existing);
+      let set = courseProgramSets.get(courseId);
+      if (!set) {
+        set = new Set<string>();
+        courseProgramSets.set(courseId, set);
+      }
+      set.add(label);
+      if (progId === programId) {
+        linkedCourseIdSet.add(courseId);
+      }
     }
 
-    const linkedCourseIds = Array.from(
-      new Set(
-        allLinks
-          .filter((link) => String(link.program ?? '') === programId)
-          .map((link) => String(link.course ?? ''))
-          .filter(Boolean),
-      ),
-    );
+    const offeringsByCourse = new Map<string, string[]>();
+    for (const o of rawOfferings) {
+      const courseId = String(o.course ?? '');
+      if (!courseId) continue;
+      const list = offeringsByCourse.get(courseId);
+      if (list) {
+        list.push(o.id);
+      } else {
+        offeringsByCourse.set(courseId, [o.id]);
+      }
+    }
 
     const syllabiByOffering = new Map<string, Syllabus[]>();
     for (const s of programSyllabi) {
-      const list = syllabiByOffering.get(s.offering) ?? [];
-      list.push(s);
-      syllabiByOffering.set(s.offering, list);
+      const list = syllabiByOffering.get(s.offering);
+      if (list) {
+        list.push(s);
+      } else {
+        syllabiByOffering.set(s.offering, [s]);
+      }
     }
 
-    return linkedCourseIds.map((courseId) => {
+    return Array.from(linkedCourseIdSet).map((courseId) => {
       const courseRow = courseById.get(courseId);
       const code = String(courseRow?.code ?? courseId.slice(0, 8));
       const title = String(courseRow?.title ?? 'Untitled course');
 
-      const matchingOfferingIds = rawOfferings
-        .filter((o) => String(o.course ?? '') === courseId)
-        .map((o) => o.id);
+      const matchingOfferingIds = offeringsByCourse.get(courseId) ?? [];
 
       const courseSyllabi = matchingOfferingIds.flatMap(
         (oid) => syllabiByOffering.get(oid) ?? [],
       );
-      const targetSyllabus =
-        courseSyllabi.find((s) => s.status === 'draft') ??
-        courseSyllabi
-          .filter((s) => s.status === 'approved')
-          .sort((a, b) => b.version - a.version)[0] ??
-        null;
+      let draftSyllabus: Syllabus | null = null;
+      let latestApproved: Syllabus | null = null;
+      for (const s of courseSyllabi) {
+        if (s.status === 'draft' && !draftSyllabus) {
+          draftSyllabus = s;
+        } else if (
+          s.status === 'approved' &&
+          (!latestApproved || s.version > latestApproved.version)
+        ) {
+          latestApproved = s;
+        }
+      }
+      const targetSyllabus = draftSyllabus ?? latestApproved;
 
       const contributionsByPo = new Map<string, CoursePOContribution>();
       for (const c of targetSyllabus?.po_contributions ?? []) {
@@ -187,7 +205,7 @@ export function CoursePoWeightsMatrix({
         courseId,
         code,
         title,
-        linkedPrograms: coursePrograms.get(courseId) ?? [],
+        linkedPrograms: Array.from(courseProgramSets.get(courseId) ?? []),
         syllabus: targetSyllabus,
         contributionsByPo,
       };

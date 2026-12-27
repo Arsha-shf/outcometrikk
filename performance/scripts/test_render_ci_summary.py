@@ -307,3 +307,64 @@ def test_cli_writes_markdown_and_step_summary(tmp_path: Path) -> None:
     assert step_summary.exists()
     assert DEFAULT_MARKER in out_md.read_text(encoding="utf-8")
     assert DEFAULT_MARKER in step_summary.read_text(encoding="utf-8")
+
+
+def test_python_summary_normalizes_runner_cpu_variance(tmp_path: Path):
+    """A uniformly slower CI VM (1.6x on stdlib uuid4) must not trigger false regressions."""
+    baseline = {
+        "benchmarks": [
+            {"name": "test_bench_uuid4_generation_10k", "stats": {"mean": 0.008, "median": 0.008}},
+            {"name": "test_bench_program_po_rollup", "stats": {"mean": 0.014, "median": 0.014}},
+            {
+                "name": "test_bench_perf_summarize_and_explain_parse",
+                "stats": {"mean": 0.0036, "median": 0.0036},
+            },
+        ]
+    }
+    # Simulate a 1.6x slower runner where po_rollup is unchanged and summarize is 2x faster.
+    current = {
+        "benchmarks": [
+            {
+                "name": "test_bench_uuid4_generation_10k",
+                "stats": {"mean": 0.0128, "median": 0.0128},
+            },
+            {"name": "test_bench_program_po_rollup", "stats": {"mean": 0.0224, "median": 0.0224}},
+            {
+                "name": "test_bench_perf_summarize_and_explain_parse",
+                "stats": {"mean": 0.00288, "median": 0.00288},
+            },
+        ]
+    }
+
+    report = aggregate_performance_summary(
+        python_json=_write_json(tmp_path / "py-current.json", current),
+        python_baseline_json=_write_json(tmp_path / "py-baseline.json", baseline),
+    )
+    assert report.suites[0].status == "PASS"
+    assert "CPU-normalized via `test_bench_uuid4_generation_10k`" in report.markdown
+    assert "1.60×" in report.markdown
+    assert "REGRESSION" not in report.markdown
+
+
+def test_python_summary_still_catches_real_regression_after_cpu_normalization(tmp_path: Path):
+    """A genuine +40% code regression must still fail even after CPU normalization."""
+    baseline = {
+        "benchmarks": [
+            {"name": "test_bench_uuid4_generation_10k", "stats": {"mean": 0.008, "median": 0.008}},
+            {"name": "test_bench_program_po_rollup", "stats": {"mean": 0.014, "median": 0.014}},
+        ]
+    }
+    # Runner is 1.5x slower (uuid4: 0.012), but po_rollup is 2.1x slower (0.0294 -> +40% real regression).
+    current = {
+        "benchmarks": [
+            {"name": "test_bench_uuid4_generation_10k", "stats": {"mean": 0.012, "median": 0.012}},
+            {"name": "test_bench_program_po_rollup", "stats": {"mean": 0.0294, "median": 0.0294}},
+        ]
+    }
+
+    report = aggregate_performance_summary(
+        python_json=_write_json(tmp_path / "py-current.json", current),
+        python_baseline_json=_write_json(tmp_path / "py-baseline.json", baseline),
+    )
+    assert report.overall_status == "FAIL"
+    assert "REGRESSION" in report.markdown

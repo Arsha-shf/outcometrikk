@@ -81,9 +81,13 @@ runs:
         NEXTJS_STATUS: ${{ inputs.nextjs_status }}
       shell: bash
       run: |
+        PY_BASELINE="performance/results/baseline/python-benchmarks.json"
+        if [ -f "performance/results/python-benchmarks-base.json" ]; then
+          PY_BASELINE="performance/results/python-benchmarks-base.json"
+        fi
         ARGS=(
           --python-json performance/results/python-benchmarks.json
-          --python-baseline-json performance/results/baseline/python-benchmarks.json
+          --python-baseline-json "$PY_BASELINE"
           --db-json performance/results/db-benchmark-results.json
           --k6-json performance/results/k6-smoke-summary.json
           --k6-baseline-json performance/results/baseline/k6-smoke-summary.json

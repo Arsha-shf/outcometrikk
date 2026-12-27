@@ -1,6 +1,7 @@
 {
   "name": "@outcometrik/academic",
   "private": true,
+  "sideEffects": false,
   "version": "0.0.0",
   "exports": {
     ".": "./src/index.ts"

@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -18,9 +19,7 @@ import {
   getGradeBatches,
   getGrades,
 } from '../../gradebook/api';
-import { InstructorGradebook } from '../../gradebook/components';
 import { getSyllabi } from '../../syllabus/api';
-import { SyllabusWorkspace } from '../../syllabus/syllabus-workspace';
 import { getInstructorWorkspace } from '../api';
 import {
   getInstructorHome,
@@ -29,6 +28,22 @@ import {
 import { resolveTab, TABS } from './course-data';
 import { OverviewTab } from './overview-tab';
 import { StudentsTab } from './students-tab';
+
+const SyllabusWorkspace = dynamic(
+  () =>
+    import('../../syllabus/syllabus-workspace').then(
+      (mod) => mod.SyllabusWorkspace,
+    ),
+  { loading: () => <Skeleton className="h-64 w-full" /> },
+);
+
+const InstructorGradebook = dynamic(
+  () =>
+    import('../../gradebook/instructor-gradebook').then(
+      (mod) => mod.InstructorGradebook,
+    ),
+  { loading: () => <Skeleton className="h-64 w-full" /> },
+);
 
 export function InstructorCourseWorkspace({
   offeringId,

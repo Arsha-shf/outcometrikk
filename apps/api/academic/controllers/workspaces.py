@@ -134,7 +134,11 @@ class CoordinatorWorkspaceController(APIView):
                         "label": f"{offering.course.code} · {offering.section}",
                         "course": offering.course.title,
                         "term": f"{offering.term.year} {offering.term.season.title()}",
-                        "enrolled": offering.enrollments.count(),
+                        "enrolled": (
+                            offering.enrolled_count
+                            if hasattr(offering, "enrolled_count")
+                            else offering.enrollments.count()
+                        ),
                     }
                     for offering in offerings
                 ],

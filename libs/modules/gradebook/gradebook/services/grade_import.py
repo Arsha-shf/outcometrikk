@@ -56,7 +56,9 @@ def escape_csv_formula(cell: str) -> str:
 
 def _normalize_csv_text(csv_text: str) -> str:
     csv_text = csv_text.removeprefix("\ufeff")
-    return csv_text.replace("\r\n", "\n").replace("\r", "\n")
+    if "\r" in csv_text:
+        return csv_text.replace("\r\n", "\n").replace("\r", "\n")
+    return csv_text
 
 
 def compute_csv_checksum(csv_text: str) -> str:

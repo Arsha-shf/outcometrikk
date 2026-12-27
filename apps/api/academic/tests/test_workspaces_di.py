@@ -3,7 +3,9 @@ from access.models import DirectCapabilityGrant, Role, RoleAssignment, Scope
 from access.policy import AuthorizationService
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.db import connection
 from django.http import HttpResponse
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient, APIRequestFactory
 from wireup.integration.django import get_app_container
 from wireup.ioc.container.async_container import async_container_force_sync_scope
@@ -431,3 +433,70 @@ def test_instructor_workspace_controller_delegates_to_injected_service():
     response = ctrl.get(request)
     assert response.status_code == 200
     assert response.data == {"offerings": []}
+
+
+def test_coordinator_workspace_avoids_n_plus_one_enrollment_counts(workspace_world):
+    """Coordinator workspace must stay O(1) SQL queries regardless of offering count."""
+    coordinator = workspace_world["coordinator"]
+    program_a = workspace_world["program_a"]
+    term = workspace_world["term"]
+    course_a = workspace_world["offering_a"].course
+
+    client = APIClient()
+    client.force_authenticate(coordinator)
+
+    with CaptureQueriesContext(connection) as baseline_queries:
+        res_one = client.get("/api/v1/workspaces/coordinator/")
+    assert res_one.status_code == 200
+    assert res_one.data["offerings"][0]["enrolled"] == 2
+
+    for section in ("02", "03", "04"):
+        CourseOffering.objects.create(
+            program=program_a,
+            course=course_a,
+            term=term,
+            section=section,
+            status=CourseOffering.Status.ACTIVE,
+        )
+
+    with CaptureQueriesContext(connection) as scaled_queries:
+        res_many = client.get("/api/v1/workspaces/coordinator/")
+    assert res_many.status_code == 200
+    assert len(res_many.data["offerings"]) == 4
+    assert len(scaled_queries) == len(baseline_queries), (
+        f"Expected constant O(1) queries ({len(baseline_queries)}), got {len(scaled_queries)}"
+    )
+
+
+def test_instructor_workspace_avoids_n_plus_one_roster_queries(workspace_world):
+    """Instructor workspace must batch rosters and student numbers in O(1) SQL queries."""
+    instructor = workspace_world["instructor"]
+    program_a = workspace_world["program_a"]
+    term = workspace_world["term"]
+    course_a = workspace_world["offering_a"].course
+
+    client = APIClient()
+    client.force_authenticate(instructor)
+
+    with CaptureQueriesContext(connection) as baseline_queries:
+        res_one = client.get("/api/v1/workspaces/instructor/")
+    assert res_one.status_code == 200
+    assert len(res_one.data["offerings"]) == 1
+
+    for section in ("02", "03"):
+        extra = CourseOffering.objects.create(
+            program=program_a,
+            course=course_a,
+            term=term,
+            section=section,
+            status=CourseOffering.Status.ACTIVE,
+        )
+        grant_role(instructor, extra.pk, "instructor")
+
+    with CaptureQueriesContext(connection) as scaled_queries:
+        res_many = client.get("/api/v1/workspaces/instructor/")
+    assert res_many.status_code == 200
+    assert len(res_many.data["offerings"]) == 3
+    assert len(scaled_queries) == len(baseline_queries), (
+        f"Expected constant O(1) queries ({len(baseline_queries)}), got {len(scaled_queries)}"
+    )

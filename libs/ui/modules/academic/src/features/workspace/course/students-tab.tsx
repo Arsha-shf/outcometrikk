@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -26,6 +26,7 @@ import { RosterCsvImportDialog } from '../roster-import';
 import {
   formatGradeCell,
   formatStudentCompleteness,
+  groupGradesByEnrollment,
   summarizeGrades,
 } from './course-data';
 
@@ -58,26 +59,39 @@ export function StudentsTab({
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
 
-  const rows = offering.roster.map((s) => {
-    const own = grades.filter((g) => g.enrollment === s.enrollment_id);
-    const summary = summarizeGrades(own);
-    const eligibility =
-      s.status === 'withdrawn'
-        ? 'withdrawn'
-        : summary.exempt > 0
-          ? 'exempt'
-          : s.status;
-    return { ...s, own, summary, eligibility };
-  });
-  const needle = search.trim().toLocaleLowerCase('tr');
-  const visible = rows.filter(
-    (r) =>
-      (filter === 'all' || r.eligibility === filter) &&
-      `${r.name} ${r.student_number ?? ''}`
-        .toLocaleLowerCase('tr')
-        .includes(needle),
+  const rows = useMemo(() => {
+    const gradesByEnrollment = groupGradesByEnrollment(grades);
+    return offering.roster.map((s) => {
+      const own = gradesByEnrollment.get(s.enrollment_id) ?? [];
+      const summary = summarizeGrades(own);
+      const eligibility =
+        s.status === 'withdrawn'
+          ? 'withdrawn'
+          : summary.exempt > 0
+            ? 'exempt'
+            : s.status;
+      const searchText = `${s.name} ${s.student_number ?? ''}`.toLocaleLowerCase('tr');
+      return { ...s, own, summary, eligibility, searchText };
+    });
+  }, [offering.roster, grades]);
+
+  const visible = useMemo(() => {
+    const needle = search.trim().toLocaleLowerCase('tr');
+    return rows.filter(
+      (r) =>
+        (filter === 'all' || r.eligibility === filter) &&
+        r.searchText.includes(needle),
+    );
+  }, [rows, filter, search]);
+
+  const selected = useMemo(
+    () => rows.find((r) => r.enrollment_id === selectedId),
+    [rows, selectedId],
   );
-  const selected = rows.find((r) => r.enrollment_id === selectedId);
+  const selectedGradesByAssessment = useMemo(
+    () => new Map((selected?.own ?? []).map((g) => [g.assessment, g])),
+    [selected],
+  );
 
   return (
     <div className="space-y-3">
@@ -184,7 +198,7 @@ export function StudentsTab({
           </DialogHeader>
           <ul className="divide-y text-sm">
             {assessments.map((a) => {
-              const grade = selected?.own.find((g) => g.assessment === a.id);
+              const grade = selectedGradesByAssessment.get(a.id);
               return (
                 <li key={a.id} className="flex justify-between gap-2 py-2">
                   <span>{a.title}</span>

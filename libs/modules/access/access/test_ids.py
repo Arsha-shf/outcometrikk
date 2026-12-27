@@ -109,3 +109,26 @@ def test_uuid7_django_drf_and_json_compatibility():
     rep = drf_field.to_representation(u)
     assert rep == str(u)
     assert drf_field.to_internal_value(rep) == u
+
+
+def test_uuid7_fallback_buffers_csprng_syscalls(monkeypatch):
+    """Performance guard: _uuid7_fallback() must buffer os.urandom bytes, not syscall per UUID."""
+    real_urandom = ids_module.os.urandom
+    urandom_calls = 0
+
+    def counting_urandom(n: int) -> bytes:
+        nonlocal urandom_calls
+        urandom_calls += 1
+        return real_urandom(n)
+
+    monkeypatch.setattr(ids_module, "_rand_buf", b"")
+    monkeypatch.setattr(ids_module, "_rand_pos", 0)
+    monkeypatch.setattr(ids_module.os, "urandom", counting_urandom)
+
+    generated = [_uuid7_fallback() for _ in range(1000)]
+    assert len(set(generated)) == 1000
+    for prev, curr in itertools.pairwise(generated):
+        assert prev < curr
+    assert urandom_calls <= 3, (
+        f"Expected buffered os.urandom (<=3 calls for 1000 UUIDs), got {urandom_calls}"
+    )

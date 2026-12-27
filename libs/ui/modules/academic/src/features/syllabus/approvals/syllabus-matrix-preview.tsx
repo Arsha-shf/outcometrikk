@@ -1,6 +1,6 @@
 'use client';
 
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import {
   Skeleton,
@@ -31,6 +31,27 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
   validation,
   validationPending,
 }: SyllabusMatrixPreviewProps) {
+  const { aLoByCell, aLoRowSum, loPoByCell } = useMemo(() => {
+    const aLoMap = new Map<string, string>();
+    const rowSumMap = new Map<string, number>();
+    for (const m of syllabus.assessment_lo_mappings ?? []) {
+      if (!m.is_active) continue;
+      aLoMap.set(`${m.assessment}:${m.learning_outcome}`, m.weight);
+      rowSumMap.set(
+        m.assessment,
+        (rowSumMap.get(m.assessment) ?? 0) + Number(m.weight || 0),
+      );
+    }
+
+    const loPoMap = new Map<string, number>();
+    for (const m of syllabus.lo_po_mappings ?? []) {
+      if (!m.is_active) continue;
+      loPoMap.set(`${m.learning_outcome}:${m.program_outcome}`, m.weight);
+    }
+
+    return { aLoByCell: aLoMap, aLoRowSum: rowSumMap, loPoByCell: loPoMap };
+  }, [syllabus.assessment_lo_mappings, syllabus.lo_po_mappings]);
+
   return (
     <div className="space-y-5">
       {validationPending ? (
@@ -118,13 +139,7 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
             </TableHeader>
             <TableBody>
               {syllabus.assessments.map((assessment) => {
-                const rowMappings = (
-                  syllabus.assessment_lo_mappings ?? []
-                ).filter((m) => m.assessment === assessment.id && m.is_active);
-                const rowSum = rowMappings.reduce(
-                  (acc, m) => acc + Number(m.weight || 0),
-                  0,
-                );
+                const rowSum = aLoRowSum.get(assessment.id) ?? 0;
                 return (
                   <TableRow key={assessment.id}>
                     <th
@@ -137,15 +152,13 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
                       </span>
                     </th>
                     {syllabus.learning_outcomes.map((lo) => {
-                      const cell = rowMappings.find(
-                        (m) => m.learning_outcome === lo.id,
-                      );
+                      const weight = aLoByCell.get(`${assessment.id}:${lo.id}`);
                       return (
                         <TableCell
                           key={lo.id}
                           className="tabular-mono text-right text-xs"
                         >
-                          {cell ? cell.weight : '—'}
+                          {weight ?? '—'}
                         </TableCell>
                       );
                     })}
@@ -186,43 +199,36 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {syllabus.learning_outcomes.map((lo) => {
-                const rowMappings = (syllabus.lo_po_mappings ?? []).filter(
-                  (m) => m.learning_outcome === lo.id && m.is_active,
-                );
-                return (
-                  <TableRow key={lo.id}>
-                    <th
-                      scope="row"
-                      className="p-2.5 text-left text-xs font-medium"
-                    >
-                      <span className="tabular-mono">{lo.code}</span>
-                      <span className="block max-w-[220px] truncate font-normal text-muted-foreground">
-                        {lo.description}
-                      </span>
-                    </th>
-                    {programOutcomes.map((po) => {
-                      const cell = rowMappings.find(
-                        (m) => m.program_outcome === po.id,
-                      );
-                      return (
-                        <TableCell
-                          key={po.id}
-                          className="tabular-mono text-center text-xs"
-                        >
-                          {cell ? (
-                            <span className="inline-flex size-6 items-center justify-center rounded-[4px] bg-[var(--accent-soft)] font-semibold text-[var(--accent-primary)]">
-                              {cell.weight}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                );
-              })}
+              {syllabus.learning_outcomes.map((lo) => (
+                <TableRow key={lo.id}>
+                  <th
+                    scope="row"
+                    className="p-2.5 text-left text-xs font-medium"
+                  >
+                    <span className="tabular-mono">{lo.code}</span>
+                    <span className="block max-w-[220px] truncate font-normal text-muted-foreground">
+                      {lo.description}
+                    </span>
+                  </th>
+                  {programOutcomes.map((po) => {
+                    const weight = loPoByCell.get(`${lo.id}:${po.id}`);
+                    return (
+                      <TableCell
+                        key={po.id}
+                        className="tabular-mono text-center text-xs"
+                      >
+                        {weight !== undefined ? (
+                          <span className="inline-flex size-6 items-center justify-center rounded-[4px] bg-[var(--accent-soft)] font-semibold text-[var(--accent-primary)]">
+                            {weight}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </div>

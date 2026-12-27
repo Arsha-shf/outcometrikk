@@ -1,7 +1,15 @@
+'use client';
+
+import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
 import type { InstructorOffering } from '../api';
-import { isActiveEnrollmentStatus, summarizeGrades } from './course-data';
+import {
+  groupGradesByAssessment,
+  groupGradesByEnrollment,
+  isActiveEnrollmentStatus,
+  summarizeGrades,
+} from './course-data';
 
 const SEGMENTS = [
   ['scored', 'Graded', 'bg-primary'],
@@ -18,20 +26,34 @@ export function OverviewTab({
   assessments: ApprovedAssessment[];
   grades: GradeRecord[];
 }) {
-  const active = offering.roster.filter((s) =>
-    isActiveEnrollmentStatus(s.status),
-  );
-  const activeIds = new Set(active.map((s) => s.enrollment_id));
-  const attention = active
-    .map((student) => ({
-      student,
-      ...summarizeGrades(
-        grades.filter((g) => g.enrollment === student.enrollment_id),
-      ),
-    }))
-    .filter(
-      (s) => s.absent > 0 || s.exempt > 0 || s.incomplete > 0 || s.zero > 0,
+  const { activeCount, assessmentSummaries, attention } = useMemo(() => {
+    const active = offering.roster.filter((s) =>
+      isActiveEnrollmentStatus(s.status),
     );
+    const activeIds = new Set(active.map((s) => s.enrollment_id));
+    const gradesByEnrollment = groupGradesByEnrollment(grades);
+    const gradesByAssessment = groupGradesByAssessment(grades, activeIds);
+
+    const summaries = assessments.map((assessment) => ({
+      assessment,
+      summary: summarizeGrades(gradesByAssessment.get(assessment.id) ?? []),
+    }));
+
+    const attentionList = active
+      .map((student) => ({
+        student,
+        ...summarizeGrades(gradesByEnrollment.get(student.enrollment_id) ?? []),
+      }))
+      .filter(
+        (s) => s.absent > 0 || s.exempt > 0 || s.incomplete > 0 || s.zero > 0,
+      );
+
+    return {
+      activeCount: active.length,
+      assessmentSummaries: summaries,
+      attention: attentionList,
+    };
+  }, [offering.roster, assessments, grades]);
 
   return (
     <div className="space-y-6">
@@ -39,44 +61,37 @@ export function OverviewTab({
         <h2 className="font-semibold">Assessment completion</h2>
         <p className="text-sm text-muted-foreground tabular-nums">
           {SEGMENTS.map(([, label]) => label).join(', ')} and not yet graded,
-          out of {active.length} students.
+          out of {activeCount} students.
         </p>
         {assessments.length === 0 && (
           <p className="text-sm text-muted-foreground">
             No approved assessments yet.
           </p>
         )}
-        {assessments.map((a) => {
-          const summary = summarizeGrades(
-            grades.filter(
-              (g) => g.assessment === a.id && activeIds.has(g.enrollment),
-            ),
-          );
-          return (
-            <div key={a.id} className="space-y-1">
-              <p className="text-sm tabular-nums">
-                {a.title} ({a.points_possible} pts):{' '}
-                {SEGMENTS.map(
-                  ([key, label]) => `${summary[key]} ${label.toLowerCase()}`,
-                ).join(', ')}
-              </p>
-              <div
-                aria-hidden
-                className="flex h-3 overflow-hidden rounded bg-muted"
-              >
-                {SEGMENTS.map(([key, , color]) => (
-                  <span
-                    key={key}
-                    className={color}
-                    style={{
-                      width: `${Math.min(100, (summary[key] / Math.max(active.length, 1)) * 100)}%`,
-                    }}
-                  />
-                ))}
-              </div>
+        {assessmentSummaries.map(({ assessment: a, summary }) => (
+          <div key={a.id} className="space-y-1">
+            <p className="text-sm tabular-nums">
+              {a.title} ({a.points_possible} pts):{' '}
+              {SEGMENTS.map(
+                ([key, label]) => `${summary[key]} ${label.toLowerCase()}`,
+              ).join(', ')}
+            </p>
+            <div
+              aria-hidden
+              className="flex h-3 overflow-hidden rounded bg-muted"
+            >
+              {SEGMENTS.map(([key, , color]) => (
+                <span
+                  key={key}
+                  className={color}
+                  style={{
+                    width: `${Math.min(100, (summary[key] / Math.max(activeCount, 1)) * 100)}%`,
+                  }}
+                />
+              ))}
             </div>
-          );
-        })}
+          </div>
+        ))}
       </section>
       <section className="space-y-2">
         <h2 className="font-semibold">Students requiring attention</h2>

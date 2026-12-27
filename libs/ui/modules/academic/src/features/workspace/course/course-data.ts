@@ -30,21 +30,67 @@ export function isActiveEnrollmentStatus(status: string): boolean {
 }
 
 export function summarizeGrades(grades: GradeRecord[]): GradeSummary {
-  const count = (state: GradeRecord['state']) =>
-    grades.filter((g) => g.state === state).length;
-  return {
-    scored: count('scored'),
-    absent: count('missing'),
-    exempt: count('exempt'),
-    incomplete: count('incomplete'),
-    withdrawn: count('withdrawn'),
-    zero: grades.filter(
-      (g) =>
-        g.state === 'scored' &&
-        g.points_earned !== null &&
-        Number(g.points_earned) === 0,
-    ).length,
-  };
+  let scored = 0;
+  let absent = 0;
+  let exempt = 0;
+  let incomplete = 0;
+  let withdrawn = 0;
+  let zero = 0;
+  for (const g of grades) {
+    switch (g.state) {
+      case 'scored':
+        scored += 1;
+        if (g.points_earned !== null && Number(g.points_earned) === 0) {
+          zero += 1;
+        }
+        break;
+      case 'missing':
+        absent += 1;
+        break;
+      case 'exempt':
+        exempt += 1;
+        break;
+      case 'incomplete':
+        incomplete += 1;
+        break;
+      case 'withdrawn':
+        withdrawn += 1;
+        break;
+    }
+  }
+  return { scored, absent, exempt, incomplete, withdrawn, zero };
+}
+
+export function groupGradesByEnrollment(
+  grades: GradeRecord[],
+): Map<string, GradeRecord[]> {
+  const byEnrollment = new Map<string, GradeRecord[]>();
+  for (const grade of grades) {
+    const bucket = byEnrollment.get(grade.enrollment);
+    if (bucket) {
+      bucket.push(grade);
+    } else {
+      byEnrollment.set(grade.enrollment, [grade]);
+    }
+  }
+  return byEnrollment;
+}
+
+export function groupGradesByAssessment(
+  grades: GradeRecord[],
+  activeEnrollmentIds: Set<string>,
+): Map<string, GradeRecord[]> {
+  const byAssessment = new Map<string, GradeRecord[]>();
+  for (const grade of grades) {
+    if (!activeEnrollmentIds.has(grade.enrollment)) continue;
+    const bucket = byAssessment.get(grade.assessment);
+    if (bucket) {
+      bucket.push(grade);
+    } else {
+      byAssessment.set(grade.assessment, [grade]);
+    }
+  }
+  return byAssessment;
 }
 
 export function formatStudentCompleteness(

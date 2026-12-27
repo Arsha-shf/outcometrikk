@@ -17,6 +17,37 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_MARKER = "<!-- outcometrik-perf-summary -->"
+PYTHON_CALIBRATION_BENCHMARK = "test_bench_uuid4_generation_10k"
+
+
+def _python_cpu_scale(
+    current: dict[str, Any] | None,
+    baseline: dict[str, Any] | None,
+) -> float:
+    """Compute runner CPU scale factor using the stdlib uuid4 calibration benchmark.
+
+    Returns ``current_ref / baseline_ref`` when both runs contain the calibration
+    benchmark with positive means, otherwise ``1.0`` (no scaling).
+    """
+
+    def _ref_mean(payload: dict[str, Any] | None) -> float | None:
+        for entry in (payload or {}).get("benchmarks", []):
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or entry.get("fullname") or "")
+            if name == PYTHON_CALIBRATION_BENCHMARK:
+                mean_s = (entry.get("stats") or {}).get("mean")
+                if isinstance(mean_s, (int, float)) and mean_s > 0:
+                    return float(mean_s)
+        return None
+
+    cur_ref = _ref_mean(current)
+    base_ref = _ref_mean(baseline)
+    if cur_ref is None or base_ref is None:
+        return 1.0
+    return cur_ref / base_ref
+
+
 DEFAULT_MAX_REGRESSION_PCT = 20.0
 
 
@@ -107,6 +138,7 @@ def _collect_improvements(
     improvements: list[tuple[str, float, str]] = []
     has_baseline = False
 
+    cpu_scale = _python_cpu_scale(python_data, python_baseline)
     python_baselines = {
         str(entry.get("name") or entry.get("fullname") or ""): (entry.get("stats") or {}).get(
             "mean"
@@ -127,13 +159,16 @@ def _collect_improvements(
         ):
             continue
         has_baseline = True
-        if after < before:
-            saved_pct = (before - after) / before * 100.0
+        if name == PYTHON_CALIBRATION_BENCHMARK:
+            continue
+        adjusted_before = before * cpu_scale
+        if after < adjusted_before:
+            saved_pct = (adjusted_before - after) / adjusted_before * 100.0
             improvements.append(
                 (
                     "Python",
                     saved_pct,
-                    f"`{name}` mean improved {_fmt_ms((before - after) * 1000.0)} ms ({saved_pct:.1f}%; {_fmt_ms(before * 1000.0)} → {_fmt_ms(after * 1000.0)} ms).",
+                    f"`{name}` mean improved {_fmt_ms((adjusted_before - after) * 1000.0)} ms ({saved_pct:.1f}%; {_fmt_ms(adjusted_before * 1000.0)} → {_fmt_ms(after * 1000.0)} ms).",
                 )
             )
 
@@ -278,11 +313,31 @@ def _evaluate_python_suite(
                 baseline_by_name[name] = float(mean_s) * 1000.0
 
     has_baseline = bool(baseline_by_name)
+    cpu_scale = _python_cpu_scale(current, baseline) if has_baseline else 1.0
+    calibrated = (
+        has_baseline
+        and PYTHON_CALIBRATION_BENCHMARK in baseline_by_name
+        and any(
+            str(e.get("name") or e.get("fullname") or "") == PYTHON_CALIBRATION_BENCHMARK
+            for e in benchmarks
+            if isinstance(e, dict)
+        )
+    )
     regressions = 0
-    lines: list[str] = [
-        "| Benchmark | Mean (ms) | Median (ms) | Baseline Mean (ms) | Delta | Status |",
-        "|---|---:|---:|---:|---:|---|",
-    ]
+    lines: list[str] = []
+    if calibrated and abs(cpu_scale - 1.0) >= 0.05:
+        lines.extend(
+            [
+                f"_CPU-normalized via `{PYTHON_CALIBRATION_BENCHMARK}` (runner scale: {cpu_scale:.2f}× vs baseline)._",
+                "",
+            ]
+        )
+    lines.extend(
+        [
+            "| Benchmark | Mean (ms) | Median (ms) | Baseline Mean (ms) | Delta | Status |",
+            "|---|---:|---:|---:|---:|---|",
+        ]
+    )
 
     for entry in benchmarks:
         name = str(entry.get("name") or entry.get("fullname") or "unknown")
@@ -300,8 +355,12 @@ def _evaluate_python_suite(
         row_status = "NO_BASELINE"
 
         if base_ms is not None and mean_ms is not None and base_ms > 0:
-            delta_pct = round(((mean_ms - base_ms) / base_ms) * 100.0, 1)
-            if delta_pct > max_regression_pct:
+            adjusted_base_ms = base_ms * cpu_scale
+            delta_pct = round(((mean_ms - adjusted_base_ms) / adjusted_base_ms) * 100.0, 1)
+            if name == PYTHON_CALIBRATION_BENCHMARK:
+                delta_pct = 0.0
+                row_status = "OK"
+            elif delta_pct > max_regression_pct:
                 row_status = "REGRESSION"
                 regressions += 1
             else:

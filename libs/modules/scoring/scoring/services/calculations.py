@@ -499,6 +499,11 @@ def _compute_from_manifest(manifest: dict[str, Any]) -> tuple[list[dict[str, Any
     score_rows: list[dict[str, Any]] = []
     any_incomplete = False
     all_selected_complete = bool(selected_by_student)
+    course_po_contrib_by_key: dict[tuple[str, str], dict[str, Any]] = {
+        (off["id"], c["program_outcome_id"]): c
+        for off in manifest["offerings"]
+        for c in off["course_po_contributions"]
+    }
 
     for student_id in sorted(selected_by_student.keys()):
         selected_attempts = sorted(
@@ -519,14 +524,7 @@ def _compute_from_manifest(manifest: dict[str, Any]) -> tuple[list[dict[str, Any
 
             for chosen_offering, chosen_enr in selected_attempts:
                 off_id = chosen_offering["id"]
-                contrib = next(
-                    (
-                        c
-                        for c in chosen_offering["course_po_contributions"]
-                        if c["program_outcome_id"] == po_id
-                    ),
-                    None,
-                )
+                contrib = course_po_contrib_by_key.get((off_id, po_id))
                 if contrib is None:
                     continue
 

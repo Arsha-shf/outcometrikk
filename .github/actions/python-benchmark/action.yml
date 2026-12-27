@@ -37,16 +37,41 @@ runs:
       env:
         FAIL_ON_REGRESSION: ${{ inputs.fail_on_regression }}
         IS_MAIN_BASELINE_RUN: ${{ inputs.is_main_baseline_run }}
+        EVENT_NAME: ${{ github.event_name }}
+        BASE_REF: ${{ github.base_ref }}
       shell: bash
       run: |
         mkdir -p performance/results
         ARGS=()
+        HAS_SAME_RUNNER_BASE="false"
 
         if [ "$IS_MAIN_BASELINE_RUN" = "true" ]; then
           ARGS+=(--save baseline)
+        elif [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+          BASE_DIR="/tmp/perf-py-base-${GITHUB_RUN_ID:-local}"
+          rm -rf "$BASE_DIR"
+          if git fetch --depth=1 origin "$BASE_REF" && git worktree add --detach "$BASE_DIR" "origin/$BASE_REF"; then
+            trap 'git worktree remove --force "$BASE_DIR" 2>/dev/null || rm -rf "$BASE_DIR"' EXIT
+            if (cd "$BASE_DIR" && ./performance/scripts/run-python-benchmarks.sh --save baseline); then
+              cp "$BASE_DIR/performance/results/python-benchmarks.json" performance/results/python-benchmarks-base.json
+              rm -rf performance/results/.benchmarks
+              cp -R "$BASE_DIR/performance/results/.benchmarks" performance/results/.benchmarks
+              HAS_SAME_RUNNER_BASE="true"
+              echo "Captured same-runner Python baseline from origin/$BASE_REF."
+            else
+              echo "Same-runner base benchmark failed; falling back to main baseline artifact."
+            fi
+            git worktree remove --force "$BASE_DIR" 2>/dev/null || rm -rf "$BASE_DIR"
+            trap - EXIT
+          fi
         fi
 
-        if [ -d performance/results/baseline/.benchmarks ] && [ -n "$(find performance/results/baseline/.benchmarks -name '*_baseline.json' -print -quit)" ]; then
+        if [ "$HAS_SAME_RUNNER_BASE" = "true" ]; then
+          ARGS+=(--compare baseline --fail-pct 20)
+          if [ "$FAIL_ON_REGRESSION" != "true" ]; then
+            ARGS+=(--no-fail)
+          fi
+        elif [ -d performance/results/baseline/.benchmarks ] && [ -n "$(find performance/results/baseline/.benchmarks -name '*_baseline.json' -print -quit)" ]; then
           cp -R performance/results/baseline/.benchmarks performance/results/.benchmarks
           ARGS+=(--compare baseline --fail-pct 20)
           if [ "$FAIL_ON_REGRESSION" != "true" ]; then
@@ -65,6 +90,7 @@ runs:
         name: perf-python-${{ github.run_id }}
         path: |
           performance/results/python-benchmarks.json
+          performance/results/python-benchmarks-base.json
           performance/results/.benchmarks/**
         if-no-files-found: ignore
         retention-days: 1

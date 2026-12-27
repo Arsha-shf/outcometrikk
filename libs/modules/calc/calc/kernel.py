@@ -20,7 +20,6 @@ from decimal import (
     Overflow,
 )
 from enum import Enum
-from itertools import pairwise
 
 KERNEL_VERSION = "1"
 
@@ -214,44 +213,61 @@ def weighted_mean(entries: Iterable[ScoreEntry]) -> ScoreResult:
     Entries are processed in key order, so the caller's order cannot change the result.
     Intermediate values are never rounded to display precision.
     """
-    items = tuple(sorted(entries, key=lambda e: e.key))
+    items = sorted(entries, key=lambda e: e.key)
 
-    for previous, current in pairwise(items):
-        if previous.key == current.key:
-            raise ScoringInputError("DUPLICATE_KEY", current.key)
-
-    eligible = [e for e in items if e.weight > 0]
-    if not eligible:
-        return ScoreResult(ResultStatus.UNMAPPED, None, _ZERO)
-
-    exemptions = tuple(
-        (e.key, e.exempt_reason or "") for e in eligible if e.state is EntryState.EXEMPT
-    )
-    missing = tuple(e.key for e in eligible if e.state is EntryState.MISSING)
-    if missing:
-        return ScoreResult(
-            ResultStatus.INCOMPLETE, None, _ZERO, missing=missing, exemptions=exemptions
-        )
-
-    scored = [e for e in eligible if e.state is EntryState.SCORED]
-    if not scored:
-        all_exempt = all(e.state is EntryState.EXEMPT for e in eligible)
-        status = ResultStatus.ALL_EXEMPT if all_exempt else ResultStatus.NOT_ASSESSED
-        return ScoreResult(status, None, _ZERO, exemptions=exemptions)
-
+    previous_key: str | None = None
+    eligible_count = 0
+    exemptions: list[tuple[str, str]] = []
+    missing: list[str] = []
+    contributions: list[Contribution] = []
     numerator = _ZERO
     denominator = _ZERO
-    for e in scored:
-        assert e.value is not None
-        numerator = CTX.add(numerator, CTX.multiply(e.weight, e.value))
-        denominator = CTX.add(denominator, e.weight)
+
+    for e in items:
+        if e.key == previous_key:
+            raise ScoringInputError("DUPLICATE_KEY", e.key)
+        previous_key = e.key
+        if e.weight <= 0:
+            continue
+        eligible_count += 1
+        state = e.state
+        if state is EntryState.SCORED:
+            assert e.value is not None
+            numerator = CTX.add(numerator, CTX.multiply(e.weight, e.value))
+            denominator = CTX.add(denominator, e.weight)
+            contributions.append(Contribution(e.key, e.weight, e.value))
+        elif state is EntryState.MISSING:
+            missing.append(e.key)
+        elif state is EntryState.EXEMPT:
+            exemptions.append((e.key, e.exempt_reason or ""))
+
+    if eligible_count == 0:
+        return ScoreResult(ResultStatus.UNMAPPED, None, _ZERO)
+
+    exemptions_tuple = tuple(exemptions)
+    if missing:
+        return ScoreResult(
+            ResultStatus.INCOMPLETE,
+            None,
+            _ZERO,
+            missing=tuple(missing),
+            exemptions=exemptions_tuple,
+        )
+
+    if not contributions:
+        status = (
+            ResultStatus.ALL_EXEMPT
+            if len(exemptions) == eligible_count
+            else ResultStatus.NOT_ASSESSED
+        )
+        return ScoreResult(status, None, _ZERO, exemptions=exemptions_tuple)
 
     return ScoreResult(
         ResultStatus.OK,
         CTX.divide(numerator, denominator),
         denominator,
-        contributions=tuple(Contribution(e.key, e.weight, e.value) for e in scored),  # type: ignore[arg-type]
-        exemptions=exemptions,
+        contributions=tuple(contributions),
+        exemptions=exemptions_tuple,
     )
 
 
