@@ -154,7 +154,10 @@ export function DataTableEmpty({
 }: DataTableEmptyProps) {
   return (
     <tr data-slot="data-table-empty" className={className} {...props}>
-      <td colSpan={colSpan} className="p-6 text-center">
+      <td
+        colSpan={colSpan}
+        className="p-10 text-center text-sm text-muted-foreground"
+      >
         {children}
       </td>
     </tr>

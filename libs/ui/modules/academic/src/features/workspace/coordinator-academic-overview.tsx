@@ -10,6 +10,8 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  TableSkeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import { useRoleAccess } from '../role-access';
 import { ProgramOutcomeSets, SyllabusWorkspace } from '../syllabus/components';
@@ -115,27 +117,15 @@ export function CoordinatorAcademicOverview({
 
   if (!allowed) return null;
   if (workspace.isPending) {
-    return (
-      <p
-        className={
-          embedded ? 'text-sm text-muted-foreground' : 'mx-auto max-w-5xl p-8'
-        }
-        role="status"
-      >
-        Loading program roster…
-      </p>
-    );
+    return <TableSkeleton label="Loading program roster…" />;
   }
   if (workspace.isError) {
     return (
-      <p
-        className={
-          embedded ? 'text-sm text-destructive' : 'mx-auto max-w-5xl p-8'
-        }
-        role="alert"
-      >
-        {errorMessage(workspace.error)}
-      </p>
+      <ErrorState
+        title="Unable to load the program roster"
+        message={errorMessage(workspace.error)}
+        onRetry={() => void workspace.refetch()}
+      />
     );
   }
 

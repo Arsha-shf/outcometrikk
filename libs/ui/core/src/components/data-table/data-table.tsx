@@ -76,6 +76,11 @@ export function DataTable({
 
   const totalPages = Math.max(1, Math.ceil(totalCount / Math.max(1, pageSize)));
 
+  // Rows can shrink under the reader (refetch, filter): step back to the last page.
+  React.useEffect(() => {
+    if (totalCount > 0 && page > totalPages) setPage(totalPages);
+  }, [page, totalPages, totalCount, setPage]);
+
   const toggleSort = React.useCallback(
     (key: string) => {
       setSort((prev) => nextSortState(prev, key));

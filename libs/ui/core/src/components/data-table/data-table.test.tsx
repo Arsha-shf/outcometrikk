@@ -175,3 +175,18 @@ describe('DataTable', () => {
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
   });
 });
+
+it('steps back to the last page when the rows shrink', () => {
+  const onPageChange = vi.fn();
+  render(
+    <DataTable
+      page={3}
+      pageSize={10}
+      totalCount={12}
+      onPageChange={onPageChange}
+    >
+      <DataTablePagination />
+    </DataTable>,
+  );
+  expect(onPageChange).toHaveBeenCalledWith(2);
+});

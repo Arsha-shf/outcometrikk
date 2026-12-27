@@ -17,6 +17,8 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  TableSkeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import { RoleAccessGate, RoleMessageFrame } from '../role-access';
 import { CsvGradeImportCard } from './csv-grade-import-card';
@@ -66,7 +68,11 @@ export function InstructorGradebook({
     >
       {gb.workspace.isError ? (
         <RoleMessageFrame title="Could not load your offerings." layout="page">
-          <p role="alert">{errorMessage(gb.workspace.error)}</p>
+          <ErrorState
+            title="Unable to load offerings"
+            message={errorMessage(gb.workspace.error)}
+            onRetry={() => void gb.workspace.refetch()}
+          />
         </RoleMessageFrame>
       ) : (
         <Container
@@ -111,14 +117,14 @@ export function InstructorGradebook({
               />
 
               {gb.board.isPending && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Loading gradebook…
-                </p>
+                <TableSkeleton label="Loading gradebook…" columns={5} />
               )}
               {gb.board.isError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {errorMessage(gb.board.error)}
-                </p>
+                <ErrorState
+                  title="Unable to load the gradebook"
+                  message={errorMessage(gb.board.error)}
+                  onRetry={() => void gb.board.refetch()}
+                />
               )}
               {gb.board.data && gb.assessments.length === 0 && (
                 <Alert>

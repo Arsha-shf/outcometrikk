@@ -28,7 +28,7 @@ function TableHeader({
       data-slot="table-header"
       data-sticky={sticky ? 'true' : undefined}
       className={cn(
-        'bg-[var(--surface-subtle)] [&_tr]:border-b [&_tr]:border-border',
+        'bg-[var(--surface-tray,var(--surface-subtle))] [&_tr]:border-b [&_tr]:border-border',
         sticky && 'sticky top-0 z-10',
         className,
       )}
@@ -83,7 +83,7 @@ function TableHead({
       data-slot="table-head"
       data-numeric={numeric ? 'true' : undefined}
       className={cn(
-        'h-10 px-3.5 text-left align-middle text-[12.5px] font-medium whitespace-nowrap text-[var(--text-secondary)] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
+        'h-10 px-3.5 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         numeric &&
           'text-right font-mono [font-variant-numeric:tabular-nums_slashed-zero]',
         className,

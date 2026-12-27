@@ -12,9 +12,9 @@ export const dialogContentVariants = cva(
         modal:
           'top-1/2 left-1/2 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[var(--radius-modal,14px)] border p-6 data-[state=open]:animate-[ot-dialog-in_180ms_ease-out] data-[state=closed]:animate-[ot-dialog-out_150ms_ease-in]',
         'drawer-left':
-          'inset-y-0 left-0 h-full w-[280px] max-w-[85vw] gap-4 border-r p-5 data-[state=open]:animate-[ot-drawer-left-in_200ms_ease-out] data-[state=closed]:animate-[ot-drawer-left-out_160ms_ease-in]',
+          'content-start overflow-y-auto [&_[data-slot=dialog-header]]:pr-8 [&_[data-slot=dialog-header]]:text-left [&_[data-slot=dialog-header]]:border-b [&_[data-slot=dialog-header]]:pb-3 inset-y-0 left-0 h-full w-[280px] max-w-[85vw] gap-4 border-r p-5 data-[state=open]:animate-[ot-drawer-left-in_200ms_ease-out] data-[state=closed]:animate-[ot-drawer-left-out_160ms_ease-in]',
         'drawer-right':
-          'inset-y-0 right-0 h-full w-[320px] max-w-[85vw] gap-4 border-l p-5 data-[state=open]:animate-[ot-drawer-right-in_200ms_ease-out] data-[state=closed]:animate-[ot-drawer-right-out_160ms_ease-in]',
+          'content-start overflow-y-auto [&_[data-slot=dialog-header]]:pr-8 [&_[data-slot=dialog-header]]:text-left [&_[data-slot=dialog-header]]:border-b [&_[data-slot=dialog-header]]:pb-3 inset-y-0 right-0 h-full w-[320px] max-w-[85vw] gap-4 border-l p-5 data-[state=open]:animate-[ot-drawer-right-in_200ms_ease-out] data-[state=closed]:animate-[ot-drawer-right-out_160ms_ease-in]',
       },
       size: {
         sm: '',

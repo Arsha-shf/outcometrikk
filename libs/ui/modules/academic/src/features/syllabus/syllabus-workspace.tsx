@@ -11,6 +11,8 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  TableSkeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import { changeSyllabus, getSyllabi, type Syllabus } from './api';
 import { CoursePOContributionSection } from './course-po-contribution';
@@ -115,14 +117,14 @@ export function SyllabusWorkspace({
       </div>
 
       {query.isPending && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Loading syllabus versions…
-        </p>
+        <TableSkeleton label="Loading syllabus versions…" columns={3} />
       )}
       {query.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          {errorMessage(query.error)}
-        </p>
+        <ErrorState
+          title="Unable to load syllabus versions"
+          message={errorMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
       )}
       {mutation.isError && (
         <p role="alert" className="text-xs text-destructive">

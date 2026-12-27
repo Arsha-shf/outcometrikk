@@ -3,3 +3,4 @@
 @import '../src/styles/animations.css';
 
 @source '../src';
+@source '../../modules';

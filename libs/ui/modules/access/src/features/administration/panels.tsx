@@ -98,6 +98,11 @@ export function PeoplePanel({
                   : 'Create student and instructor accounts to get started.'}
               </EmptyDescription>
             </EmptyHeader>
+            {search && (
+              <Button variant="outline" onClick={() => setSearch('')}>
+                Clear search
+              </Button>
+            )}
             {!search && (
               <EmptyContent>
                 <Button variant="outline" onClick={onCreate}>

@@ -4,9 +4,6 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { BookOpenIcon } from 'lucide-react';
 import { errorMessage } from '@outcometrik/access';
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
   Badge,
   DataTable,
   DataTableBody,
@@ -21,6 +18,9 @@ import {
   EmptyHeader,
   EmptyTitle,
   Skeleton,
+  ErrorState,
+  RecordStateBadge,
+  TableSkeleton,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import {
@@ -70,13 +70,19 @@ function CourseGrades({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant={
-              course.enrollment_status === 'enrolled' ? 'success' : 'secondary'
-            }
-          >
-            {course.enrollment_status}
-          </Badge>
+          {course.enrollment_status === 'withdrawn' ? (
+            <RecordStateBadge state="withdrawn" />
+          ) : (
+            <Badge
+              variant={
+                course.enrollment_status === 'enrolled'
+                  ? 'success'
+                  : 'secondary'
+              }
+            >
+              {course.enrollment_status}
+            </Badge>
+          )}
           {eligible !== undefined && (
             <Badge variant={eligible ? 'outline' : 'destructive'}>
               {eligible ? 'Counts toward outcomes' : 'Excluded from outcomes'}
@@ -92,7 +98,9 @@ function CourseGrades({
       ) : (
         <DataTable density="comfortable" totalCount={rows.length}>
           <DataTableContainer>
-            <DataTableContent aria-label={`Assessments for ${course.course_code}`}>
+            <DataTableContent
+              aria-label={`Assessments for ${course.course_code}`}
+            >
               <DataTableHeader>
                 <DataTableRow interactive={false}>
                   <DataTableHead>Assessment</DataTableHead>
@@ -107,11 +115,19 @@ function CourseGrades({
                     <DataTableCell numeric>
                       {row.kind === 'pending' ? (
                         <Badge variant="outline">{row.result}</Badge>
+                      ) : row.result === 'Absent' ? (
+                        <RecordStateBadge state="absent" />
+                      ) : row.result === 'Exempt' ? (
+                        <RecordStateBadge state="exempt" />
+                      ) : row.result === 'Withdrawn' ? (
+                        <RecordStateBadge state="withdrawn" />
                       ) : (
                         row.result
                       )}
                     </DataTableCell>
-                    <DataTableCell numeric>{row.normalized ?? '—'}</DataTableCell>
+                    <DataTableCell numeric>
+                      {row.normalized ?? '—'}
+                    </DataTableCell>
                   </DataTableRow>
                 ))}
               </DataTableBody>
@@ -174,7 +190,9 @@ export function StudentCoursesPanel() {
     >
       <div className="flex flex-col gap-6">
         <AcademicQuery query={workspace}>
-          <AcademicQuery.Loading label="Loading your courses…" />
+          <AcademicQuery.Loading>
+            <TableSkeleton label="Loading your courses…" columns={3} />
+          </AcademicQuery.Loading>
           <AcademicQuery.Error title="Unable to load your courses" />
           <AcademicQuery.Ready<{
             courses: StudentCourse[];
@@ -191,14 +209,16 @@ export function StudentCoursesPanel() {
                   </EmptyHeader>
                 </Empty>
               ) : grades.isPending ? (
-                <p role="status">Loading your released grades…</p>
+                <TableSkeleton
+                  label="Loading your released grades…"
+                  columns={3}
+                />
               ) : grades.isError ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertTitle>Unable to load released grades</AlertTitle>
-                  <AlertDescription>
-                    {errorMessage(grades.error)}
-                  </AlertDescription>
-                </Alert>
+                <ErrorState
+                  title="Unable to load released grades"
+                  message={errorMessage(grades.error)}
+                  onRetry={() => void grades.refetch()}
+                />
               ) : (
                 <div className="flex flex-col gap-4">
                   {data.courses.map((course, index) => (

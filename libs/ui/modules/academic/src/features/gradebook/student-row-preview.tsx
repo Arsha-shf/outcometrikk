@@ -1,6 +1,17 @@
 'use client';
 
-import { ArrowUpRightIcon } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  CircleDotIcon,
+  LogOutIcon,
+  PencilIcon,
+  ShieldCheckIcon,
+  UserXIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
@@ -8,6 +19,7 @@ import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
+  RecordStateBadge,
 } from '@outcometrik/ui';
 import type { InstructorOffering } from '../workspace/api';
 import type { ApprovedAssessment, GradeRecord } from './api';
@@ -27,22 +39,29 @@ function shortKey(enrollmentId: string) {
   return `ENR-${compact.toUpperCase() || '000'}`;
 }
 
-function statusDotClass(
-  grade: GradeRecord | undefined,
-  dirty: boolean,
-): string {
-  if (dirty) return 'bg-amber-500';
-  if (!grade) return 'bg-muted-foreground/35';
-  if (grade.state === 'scored') {
-    return Number(grade.points_earned) === 0
-      ? 'bg-amber-500'
-      : 'bg-emerald-500';
-  }
-  if (grade.state === 'exempt') return 'bg-sky-500';
-  if (grade.state === 'missing' || grade.state === 'incomplete') {
-    return 'bg-rose-500/75';
-  }
-  return 'bg-muted-foreground/50';
+function StateIcon({
+  grade,
+  dirty,
+}: {
+  grade: GradeRecord | undefined;
+  dirty: boolean;
+}) {
+  const [Icon, tone]: [LucideIcon, string] = dirty
+    ? [PencilIcon, 'text-amber-600 dark:text-amber-400']
+    : !grade
+      ? [CircleDashedIcon, 'text-muted-foreground']
+      : grade.state === 'scored'
+        ? Number(grade.points_earned) === 0
+          ? [CircleDotIcon, 'text-foreground']
+          : [CircleCheckIcon, 'text-emerald-600 dark:text-emerald-400']
+        : grade.state === 'exempt'
+          ? [ShieldCheckIcon, 'text-sky-600 dark:text-sky-400']
+          : grade.state === 'missing'
+            ? [UserXIcon, 'text-destructive']
+            : grade.state === 'withdrawn'
+              ? [LogOutIcon, 'text-muted-foreground']
+              : [CircleAlertIcon, 'text-destructive'];
+  return <Icon className={`size-3 shrink-0 ${tone}`} aria-hidden="true" />;
 }
 
 function assessmentReadout(grade: GradeRecord | undefined): string {
@@ -162,12 +181,18 @@ export function StudentRowPreview({
                 </p>
               </div>
             </div>
-            <Badge
-              variant={student.status === 'enrolled' ? 'success' : 'secondary'}
-              className="shrink-0"
-            >
-              {student.status}
-            </Badge>
+            {student.status === 'withdrawn' ? (
+              <RecordStateBadge state="withdrawn" className="shrink-0" />
+            ) : (
+              <Badge
+                variant={
+                  student.status === 'enrolled' ? 'success' : 'secondary'
+                }
+                className="shrink-0"
+              >
+                {student.status}
+              </Badge>
+            )}
           </div>
 
           {/* Progress summary */}
@@ -211,10 +236,7 @@ export function StudentRowPreview({
                   className="group/link flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--surface-tray,var(--muted))]/75 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={`size-2 shrink-0 rounded-full ${statusDotClass(grade, dirty)}`}
-                      aria-hidden="true"
-                    />
+                    <StateIcon grade={grade} dirty={dirty} />
                     <span className="truncate font-medium text-foreground">
                       {asmt.title}
                     </span>

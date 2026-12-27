@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRightIcon } from 'lucide-react';
 import { errorMessage, SavedNotice } from '@outcometrik/access';
 import {
   Alert,
@@ -73,7 +74,13 @@ export function AcademicCatalogDashboard({
           <EmptyHeader>
             <EmptyTitle>Sign in to manage academic structure</EmptyTitle>
             <EmptyDescription>
-              <a href="/login">Go to sign in →</a>
+              <a href="/login">
+                Go to sign in
+                <ArrowRightIcon
+                  className="ml-1 inline size-3.5"
+                  aria-hidden="true"
+                />
+              </a>
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

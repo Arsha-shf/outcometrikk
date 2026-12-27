@@ -158,3 +158,19 @@ type Story = StoryObj<typeof DataTable>;
 export const Interactive: Story = {
   render: () => <DemoTableStory />,
 };
+
+export const NoMatches: Story = {
+  render: () => (
+    <DataTable>
+      <DataTableContainer>
+        <DataTableContent aria-label="Outcomes">
+          <DataTableBody>
+            <DataTableEmpty colSpan={1}>
+              No outcomes match these filters.
+            </DataTableEmpty>
+          </DataTableBody>
+        </DataTableContent>
+      </DataTableContainer>
+    </DataTable>
+  ),
+};

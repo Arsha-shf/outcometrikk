@@ -26,6 +26,8 @@ import {
   NativeSelectOption,
   sortDataRows,
   type DataTableSort,
+  Button,
+  FilterSummary,
 } from '@outcometrik/ui';
 import { NotAssessedText, StaleTag } from '../status-tags';
 import { SyllabusWorkspace } from '../syllabus/components';
@@ -192,6 +194,15 @@ function Directory({
               <NativeSelectOption value="none">No syllabus</NativeSelectOption>
             </NativeSelect>
           </label>
+          <FilterSummary
+            shown={rows.length}
+            total={data.offerings.length}
+            itemLabel="offerings"
+            onClear={() => {
+              setSearch('');
+              setStatus('all');
+            }}
+          />
         </DataTableToolbar>
         <DataTableContainer>
           <DataTableContent>
@@ -211,7 +222,24 @@ function Directory({
             <DataTableBody>
               {rows.length === 0 ? (
                 <DataTableEmpty colSpan={6}>
-                  No offerings match these filters.
+                  {data.offerings.length === 0 ? (
+                    'No offerings for this program in the selected term.'
+                  ) : (
+                    <div className="flex flex-col items-center gap-2">
+                      <p>No offerings match these filters.</p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSearch('');
+                          setStatus('all');
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    </div>
+                  )}
                 </DataTableEmpty>
               ) : (
                 rows.map((o) => (

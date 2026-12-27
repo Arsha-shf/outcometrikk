@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRightIcon } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { Button, Skeleton } from '@outcometrik/ui';
@@ -60,7 +61,13 @@ export function InstitutionsStoreProvider({
       <Gate title="Sign in to continue.">
         <p>Your institution workspace requires an administrator account.</p>
         <Button asChild className="mt-4">
-          <a href="/login">Go to sign in →</a>
+          <a href="/login">
+            Go to sign in
+            <ArrowRightIcon
+              className="ml-1 inline size-3.5"
+              aria-hidden="true"
+            />
+          </a>
         </Button>
       </Gate>
     );

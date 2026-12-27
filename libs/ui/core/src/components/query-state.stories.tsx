@@ -67,6 +67,7 @@ export const ErrorState: Story = {
         isPending: false,
         isError: true,
         error: new Error('Request timed out after 5000ms.'),
+        refetch: () => undefined,
       }}
     />
   ),

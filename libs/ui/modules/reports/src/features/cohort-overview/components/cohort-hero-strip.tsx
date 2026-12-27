@@ -212,7 +212,7 @@ export const CohortHeroStrip = memo(function CohortHeroStrip({
             <LayerCardTitle>
               {analytics.publication_status === 'stale' ? (
                 <>
-                  <StaleTag label="STALE" />
+                  <StaleTag />
                   <span className="sr-only">Stale</span>
                 </>
               ) : (

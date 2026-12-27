@@ -13,9 +13,11 @@ import {
   DataTableHead,
   DataTableHeader,
   DataTableRow,
+  RecordStateBadge,
 } from '@outcometrik/ui';
 import type { StudentPOProfileItem } from '../types';
 import { statusBadgeVariant } from './student-evidence-drilldown';
+import { NotAssessedText } from '../../status-tags';
 
 export const StudentPOProfileTable = memo(function StudentPOProfileTable({
   items,
@@ -49,7 +51,10 @@ export const StudentPOProfileTable = memo(function StudentPOProfileTable({
           <DataTableBody>
             {items.map((item) => (
               <DataTableRow key={item.code}>
-                <th scope="row" className="p-2 text-left align-middle font-medium">
+                <th
+                  scope="row"
+                  className="p-2 text-left align-middle font-medium"
+                >
                   <div className="font-mono font-semibold">{item.code}</div>
                   {item.label && (
                     <div className="text-xs font-normal text-muted-foreground">
@@ -58,9 +63,16 @@ export const StudentPOProfileTable = memo(function StudentPOProfileTable({
                   )}
                 </th>
                 <DataTableCell numeric className="font-medium">
-                  {item.value === null
-                    ? `— ${item.statusLabel}`
-                    : item.displayValue}
+                  {item.value !== null ? (
+                    item.displayValue
+                  ) : item.status === 'ALL_EXEMPT' ? (
+                    <RecordStateBadge
+                      state="exempt"
+                      label={`— ${item.statusLabel}`}
+                    />
+                  ) : (
+                    <NotAssessedText label={`— ${item.statusLabel}`} />
+                  )}
                 </DataTableCell>
                 <DataTableCell numeric>{item.coverageDisplay}</DataTableCell>
                 <DataTableCell>
@@ -75,7 +87,9 @@ export const StudentPOProfileTable = memo(function StudentPOProfileTable({
                     size="sm"
                     aria-haspopup="dialog"
                     aria-label={`Inspect evidence for ${item.code}`}
-                    onClick={(event) => onInspect(item.code, event.currentTarget)}
+                    onClick={(event) =>
+                      onInspect(item.code, event.currentTarget)
+                    }
                   >
                     Inspect evidence
                   </Button>

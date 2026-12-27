@@ -1,5 +1,6 @@
 'use client';
 
+import { RecordStateBadge } from '@outcometrik/ui';
 import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
@@ -67,14 +68,23 @@ export function OverviewTab({
         {!syllabus && <p className="text-sm">No approved syllabus to show.</p>}
         <ul className="divide-y">
           {syllabus?.assessments.map((a) => (
-            <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+            <li
+              key={a.id}
+              className="flex flex-wrap justify-between gap-2 py-2 text-sm"
+            >
               <span>
-                <span aria-hidden className={`mr-2 inline-block size-2 rounded-full ${a.is_released ? 'bg-primary' : 'bg-muted-foreground'}`} />
+                <span
+                  aria-hidden
+                  className={`mr-2 inline-block size-2 rounded-full ${a.is_released ? 'bg-primary' : 'bg-muted-foreground'}`}
+                />
                 {a.name || a.code}
-                <span className="sr-only">{a.is_released ? ' (released)' : ' (not released)'}</span>
+                <span className="sr-only">
+                  {a.is_released ? ' (released)' : ' (not released)'}
+                </span>
               </span>
               <span className="text-muted-foreground">
-                {a.kind}, {a.max_points} points, {a.due_date ? `due ${a.due_date}` : 'no due date'}
+                {a.kind}, {a.max_points} points,{' '}
+                {a.due_date ? `due ${a.due_date}` : 'no due date'}
               </span>
             </li>
           ))}
@@ -130,10 +140,27 @@ export function OverviewTab({
                 key={student.enrollment_id}
                 className="flex flex-wrap justify-between gap-2 py-2 text-sm"
               >
-                <span className="tabular-nums">
-                  {student.name}: {absent} absent, {exempt} exempt
-                  {incomplete > 0 && `, ${incomplete} incomplete`}, {zero}{' '}
-                  scored zero
+                <span className="flex flex-wrap items-center gap-2 tabular-nums">
+                  <span>{student.name}</span>
+                  {absent > 0 && (
+                    <RecordStateBadge
+                      state="absent"
+                      label={`${absent} absent`}
+                    />
+                  )}
+                  {exempt > 0 && (
+                    <RecordStateBadge
+                      state="exempt"
+                      label={`${exempt} exempt`}
+                    />
+                  )}
+                  {zero > 0 && (
+                    <RecordStateBadge
+                      state="zero"
+                      label={`${zero} scored zero`}
+                    />
+                  )}
+                  {incomplete > 0 && <span>{incomplete} incomplete</span>}
                 </span>
                 <Link
                   className="underline"

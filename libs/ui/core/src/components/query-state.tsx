@@ -1,13 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import {
-  createContext,
-  useContext,
-  useMemo,
-  type ReactNode,
-} from 'react';
-import { Alert, AlertDescription, AlertTitle } from './alert';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { ErrorState } from './data-states';
 import { Skeleton } from './skeleton';
 
 /**
@@ -19,6 +14,7 @@ export interface QueryLike<T> {
   isPending: boolean;
   isError: boolean;
   error: unknown;
+  refetch?: () => unknown;
 }
 
 export type QueryPhase = 'loading' | 'error' | 'empty' | 'ready';
@@ -28,6 +24,7 @@ interface QueryStateContextValue<T> {
   data: T | undefined;
   error: unknown;
   formatError: (error: unknown) => string;
+  refetch?: () => unknown;
 }
 
 const QueryStateContext = createContext<QueryStateContextValue<unknown> | null>(
@@ -96,8 +93,9 @@ function QueryStateRoot<T>({
       data: resolvedData,
       error: query.error,
       formatError,
+      refetch: query.refetch,
     }),
-    [phase, resolvedData, query.error, formatError],
+    [phase, resolvedData, query.error, formatError, query.refetch],
   );
 
   return (
@@ -137,7 +135,7 @@ function QueryStateError({
   format,
   children,
 }: QueryStateErrorProps) {
-  const { phase, error, formatError } = useQueryStateContext('Error');
+  const { phase, error, formatError, refetch } = useQueryStateContext('Error');
   if (phase !== 'error') return null;
   const message = (format ?? formatError)(error);
   if (typeof children === 'function') {
@@ -147,10 +145,11 @@ function QueryStateError({
     return <>{children}</>;
   }
   return (
-    <Alert variant="destructive">
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
+    <ErrorState
+      title={title}
+      message={message}
+      onRetry={refetch && (() => void refetch())}
+    />
   );
 }
 

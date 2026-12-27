@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { ArrowDownIcon } from 'lucide-react';
 import { NotAssessedText, StaleTag } from '../status-tags';
 import type { AttainmentOutcome, CoordinatorDashboardData } from './api';
 import { formatCoverage } from './helpers';
@@ -56,7 +57,8 @@ function OutcomeRow({
         )}
         {outcome.below_target && (
           <span className="ml-2 text-xs font-medium text-destructive">
-            ▼ Below target
+            <ArrowDownIcon className="mr-1 inline size-3" aria-hidden="true" />
+            Below target
           </span>
         )}
         {!outcome.mapped && (

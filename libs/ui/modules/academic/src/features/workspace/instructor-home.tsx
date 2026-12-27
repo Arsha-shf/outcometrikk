@@ -1,5 +1,14 @@
 'use client';
 
+import {
+  ArrowRightIcon,
+  CircleCheckIcon,
+  CircleDashedIcon,
+  ClockIcon,
+  EyeOffIcon,
+  FilePenIcon,
+  UserXIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -27,6 +36,9 @@ import {
   sortDataRows,
   type DataTableSort,
   PageHeader,
+  ErrorState,
+  RecordStateBadge,
+  FilterSummary,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import { SyllabusWorkspace } from '../syllabus/components';
@@ -70,22 +82,6 @@ function TermFilter({
         ))}
       </NativeSelect>
     </label>
-  );
-}
-
-function ErrorBanner({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="flex items-center justify-between rounded-md border border-red-300 p-3 text-sm"
-    >
-      <span>
-        Could not load your courses. Check your connection and try again.
-      </span>
-      <button type="button" className="underline" onClick={onRetry}>
-        Retry
-      </button>
-    </div>
   );
 }
 
@@ -166,7 +162,12 @@ function ReadinessChart({ rows }: { rows: InstructorCourseRow[] }) {
               </div>
               <span className="font-mono text-xs tabular-nums">
                 {g.released} released · {g.unreleased} unreleased ·{' '}
-                {g.absent > 0 ? '⚠ ' : ''}
+                {g.absent > 0 && (
+                  <UserXIcon
+                    className="mr-1 inline size-3"
+                    aria-hidden="true"
+                  />
+                )}
                 {g.absent} absent
               </span>
             </li>
@@ -192,12 +193,12 @@ const ACTION_COPY: Record<
   unreleased: (a) =>
     `${a.count} grade batch${a.count === 1 ? '' : 'es'} not released to students`,
 };
-const ACTION_GLYPH: Record<InstructorAction['kind'], string> = {
-  stale_publication: '↻',
-  absent: '⚠',
-  syllabus_draft: '✎',
-  unreleased: '◔',
-};
+const ACTION_ICONS = {
+  stale_publication: ClockIcon,
+  absent: UserXIcon,
+  syllabus_draft: FilePenIcon,
+  unreleased: EyeOffIcon,
+} satisfies Record<InstructorAction['kind'], unknown>;
 
 function ActionFeed({ actions }: { actions: InstructorAction[] }) {
   return (
@@ -209,18 +210,21 @@ function ActionFeed({ actions }: { actions: InstructorAction[] }) {
         <p className="text-sm opacity-70">Nothing is blocking you right now.</p>
       ) : (
         <ul className="divide-y rounded-md border">
-          {actions.map((a) => (
-            <li key={`${a.kind}-${a.offering_id}`}>
-              <Link
-                href={`/instructor/courses/${a.offering_id}?tab=${a.tab}`}
-                className="flex items-center gap-3 p-3 text-sm hover:bg-[var(--surface-subtle)] focus-visible:outline focus-visible:outline-2"
-              >
-                <span aria-hidden="true">{ACTION_GLYPH[a.kind]}</span>
-                <span className="font-medium">{a.offering_label}</span>
-                <span className="opacity-80">{ACTION_COPY[a.kind](a)}</span>
-              </Link>
-            </li>
-          ))}
+          {actions.map((a) => {
+            const Icon = ACTION_ICONS[a.kind];
+            return (
+              <li key={`${a.kind}-${a.offering_id}`}>
+                <Link
+                  href={`/instructor/courses/${a.offering_id}?tab=${a.tab}`}
+                  className="flex items-center gap-3 p-3 text-sm hover:bg-[var(--surface-subtle)] focus-visible:outline focus-visible:outline-2"
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="font-medium">{a.offering_label}</span>
+                  <span className="opacity-80">{ACTION_COPY[a.kind](a)}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -236,15 +240,16 @@ function SyllabusDot({ row }: { row: InstructorCourseRow }) {
       : row.syllabus_status === 'draft'
         ? 'Draft'
         : 'No syllabus';
-  const glyph =
+  const Icon =
     row.syllabus_status === 'approved'
-      ? '●'
+      ? CircleCheckIcon
       : row.syllabus_status === 'draft'
-        ? '◐'
-        : '○';
+        ? FilePenIcon
+        : CircleDashedIcon;
   return (
-    <span className="whitespace-nowrap">
-      <span aria-hidden="true">{glyph}</span> {text}
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      {text}
     </span>
   );
 }
@@ -283,12 +288,17 @@ function CourseDirectoryRow({
       </DataTableCell>
       <DataTableCell numeric>{r.grades.graded_pct}%</DataTableCell>
       <DataTableCell numeric>
-        {r.grades.absent > 0 ? `⚠ ${r.grades.absent}` : '0'}
+        {r.grades.absent > 0 ? (
+          <RecordStateBadge state="absent" label={`${r.grades.absent}`} />
+        ) : (
+          '0'
+        )}
       </DataTableCell>
       <DataTableCell className="whitespace-normal">
         <div className="flex flex-wrap gap-x-3 gap-y-1">
           <Link className="underline" href={base}>
-            Open course →
+            Open course
+            <ArrowRightIcon className="ml-1 inline size-3" aria-hidden="true" />
           </Link>
           <Link className="underline" href={`${base}?tab=students`}>
             Students
@@ -349,6 +359,12 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
           label="Search my courses"
           placeholder="Filter by code or title…"
         />
+        <FilterSummary
+          shown={rows.length}
+          total={data.offerings.length}
+          itemLabel="courses"
+          onClear={() => setSearch('')}
+        />
       </DataTableToolbar>
       <DataTableContainer>
         <DataTableContent>
@@ -372,7 +388,9 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
           <DataTableBody>
             {rows.length === 0 ? (
               <DataTableEmpty colSpan={6}>
-                No courses match your search.
+                {data.offerings.length === 0
+                  ? 'No courses are assigned to you in this term.'
+                  : 'No courses match your search.'}
               </DataTableEmpty>
             ) : (
               rows.map((r) => (
@@ -476,7 +494,11 @@ function InstructorHomeState({
       >
         <AcademicQuery.Loading>{loading}</AcademicQuery.Loading>
         <AcademicQuery.Error>
-          <ErrorBanner onRetry={() => void query.refetch()} />
+          <ErrorState
+            title="Could not load your courses"
+            message="Check your connection and try again."
+            onRetry={() => void query.refetch()}
+          />
         </AcademicQuery.Error>
         <AcademicQuery.Empty>
           {data && <EmptyTerm data={data} onChange={onTermChange} />}

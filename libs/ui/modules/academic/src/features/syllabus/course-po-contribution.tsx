@@ -3,7 +3,13 @@
 import { memo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { errorMessage } from '@outcometrik/access';
-import { Badge, Button, NativeSelect } from '@outcometrik/ui';
+import {
+  Badge,
+  Button,
+  NativeSelect,
+  TableSkeleton,
+  ErrorState,
+} from '@outcometrik/ui';
 import {
   deleteSyllabusPOContribution,
   getProgramOutcomes,
@@ -97,10 +103,14 @@ export const CoursePOContributionSection = memo(
           <p role="alert">{errorMessage(deleteMutation.error)}</p>
         )}
         {outcomesQuery.isPending && boundSet && (
-          <p role="status">Loading bound program outcomes…</p>
+          <TableSkeleton label="Loading bound program outcomes…" columns={2} />
         )}
         {outcomesQuery.isError && (
-          <p role="alert">{errorMessage(outcomesQuery.error)}</p>
+          <ErrorState
+            title="Unable to load program outcomes"
+            message={errorMessage(outcomesQuery.error)}
+            onRetry={() => void outcomesQuery.refetch()}
+          />
         )}
         {outcomesQuery.data ? (
           <ul className="flex flex-col gap-2">
