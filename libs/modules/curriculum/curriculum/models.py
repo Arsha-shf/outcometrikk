@@ -131,6 +131,7 @@ class LearningOutcome(DraftOnlyModel):
         Syllabus, on_delete=models.PROTECT, related_name="learning_outcomes"
     )
     code = models.CharField(max_length=32)
+    title = models.CharField(max_length=255, blank=True)
     description = models.TextField()
     order = models.PositiveSmallIntegerField()
 
@@ -159,6 +160,9 @@ class SyllabusAssessment(DraftOnlyModel):
     syllabus = models.ForeignKey(Syllabus, on_delete=models.PROTECT, related_name="assessments")
     code = models.CharField(max_length=32)
     kind = models.CharField(max_length=16, choices=Kind.choices)
+    name = models.CharField(max_length=255, blank=True)
+    due_date = models.DateField(null=True, blank=True)
+    is_released = models.BooleanField(default=False)
     order = models.PositiveSmallIntegerField()
     is_required = models.BooleanField(default=True)
     is_active = models.BooleanField(default=True)

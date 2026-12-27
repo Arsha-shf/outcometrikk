@@ -3,6 +3,7 @@ import { ApiError, request } from '@outcometrik/api';
 export interface Outcome {
   id: string;
   code: string;
+  title?: string;
   description: string;
   order: number;
 }
@@ -10,6 +11,9 @@ export interface Assessment {
   id: string;
   code: string;
   kind: string;
+  name?: string;
+  due_date?: string | null;
+  is_released?: boolean;
   order: number;
   is_required: boolean;
   is_active: boolean;

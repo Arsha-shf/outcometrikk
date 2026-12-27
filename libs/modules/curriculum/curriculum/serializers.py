@@ -53,7 +53,7 @@ class StrictWeightIntegerField(serializers.Field):
 class LearningOutcomeSerializer(serializers.ModelSerializer):
     class Meta:
         model = LearningOutcome
-        fields = ["id", "code", "description", "order", "created_at", "updated_at"]
+        fields = ["id", "code", "title", "description", "order", "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
@@ -63,6 +63,9 @@ class SyllabusAssessmentSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "code",
+            "name",
+            "due_date",
+            "is_released",
             "kind",
             "order",
             "is_required",
