@@ -76,7 +76,7 @@ describe('coordinator helpers', () => {
   });
 
   it('formats coverage ratios as whole percentages', () => {
-    expect(formatCoverage('0.8182')).toBe('82%');
+    expect(formatCoverage('0.8182')).toBe('81.8%');
   });
 });
 

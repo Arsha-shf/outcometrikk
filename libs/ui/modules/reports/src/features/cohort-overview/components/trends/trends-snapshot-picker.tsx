@@ -35,9 +35,9 @@ export const TrendsSnapshotPicker = memo(function TrendsSnapshotPicker() {
             Compatible PO-set trend comparison
           </h3>
           <p className="text-xs text-muted-foreground">
-            Only publications sharing the same PO-set version can be compared
-            chronologically. Including a snapshot from a different PO-set
-            triggers the server compatibility guard.
+            Listed snapshots share the selected snapshot’s scope and audience.
+            Only the same PO-set version can be compared. Including a snapshot
+            from a different PO-set triggers the server compatibility guard.
           </p>
         </div>
         {isCustomSelection && (

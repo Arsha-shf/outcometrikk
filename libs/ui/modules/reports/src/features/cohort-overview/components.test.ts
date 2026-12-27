@@ -9,9 +9,24 @@ import type {
 } from './types';
 
 const mockQueries = vi.hoisted(() => ({
-  programs: { data: [] as unknown[], isPending: false, isError: false, error: null as unknown },
-  terms: { data: [] as unknown[], isPending: false, isError: false, error: null as unknown },
-  courses: { data: [] as unknown[], isPending: false, isError: false, error: null as unknown },
+  programs: {
+    data: [] as unknown[],
+    isPending: false,
+    isError: false,
+    error: null as unknown,
+  },
+  terms: {
+    data: [] as unknown[],
+    isPending: false,
+    isError: false,
+    error: null as unknown,
+  },
+  courses: {
+    data: [] as unknown[],
+    isPending: false,
+    isError: false,
+    error: null as unknown,
+  },
   publications: {
     data: [] as CoordinatorPublication[],
     isPending: false,
@@ -120,17 +135,42 @@ const ZERO_AND_UNASSESSED_ANALYTICS: CohortAnalyticsResponse = {
 };
 
 beforeEach(() => {
-  mockQueries.programs = { data: PROGRAMS, isPending: false, isError: false, error: null };
-  mockQueries.terms = { data: TERMS, isPending: false, isError: false, error: null };
-  mockQueries.courses = { data: COURSES, isPending: false, isError: false, error: null };
-  mockQueries.publications = { data: [PUB_V1], isPending: false, isError: false, error: null };
+  mockQueries.programs = {
+    data: PROGRAMS,
+    isPending: false,
+    isError: false,
+    error: null,
+  };
+  mockQueries.terms = {
+    data: TERMS,
+    isPending: false,
+    isError: false,
+    error: null,
+  };
+  mockQueries.courses = {
+    data: COURSES,
+    isPending: false,
+    isError: false,
+    error: null,
+  };
+  mockQueries.publications = {
+    data: [PUB_V1],
+    isPending: false,
+    isError: false,
+    error: null,
+  };
   mockQueries.analytics = {
     data: ZERO_AND_UNASSESSED_ANALYTICS,
     isPending: false,
     isError: false,
     error: null,
   };
-  mockQueries.trends = { data: undefined, isPending: false, isError: false, error: null };
+  mockQueries.trends = {
+    data: undefined,
+    isPending: false,
+    isError: false,
+    error: null,
+  };
 });
 
 describe('CohortOverview component', () => {
@@ -152,7 +192,8 @@ describe('CohortOverview component', () => {
     expect(markup).toContain('Published');
 
     // Acceptance scenario: measured zero 0.0 for n = 1 (1 / 2, 50% coverage) + 1 unassessed exclusion
-    expect(markup).toContain('Load interactive chart');
+    expect(markup).not.toContain('Load interactive chart');
+    expect(markup).toContain('PO-1: 0.0 out of 100');
     expect(markup).not.toContain('Mean: 0.0');
     expect(markup).toContain('1 / 2');
     expect(markup).toContain('50%');
@@ -360,7 +401,7 @@ describe('CohortOverview component', () => {
     expect(filteredMarkup).toContain('var(--status-danger-fg)');
   });
 
-  it('keeps the trends table available before the interactive chart is requested', () => {
+  it('draws trend charts and the table without an extra click', () => {
     mockQueries.trends = {
       data: {
         program_id: PROGRAM_ID,
@@ -369,7 +410,12 @@ describe('CohortOverview component', () => {
           {
             publication_id: PUBLICATION_ID,
             run_id: RUN_ID,
-            term: { id: 'term-1', year: 2025, season: 'fall', label: '2025 Fall' },
+            term: {
+              id: 'term-1',
+              year: 2025,
+              season: 'fall',
+              label: '2025 Fall',
+            },
             term_id: 'term-1',
             po_set_version: 2,
             series_version: 1,
@@ -379,7 +425,12 @@ describe('CohortOverview component', () => {
             sample_size: 40,
             population_size: 42,
             coverage: '0.9524',
-            exclusions: { NOT_ASSESSED: 2, INCOMPLETE: 0, ALL_EXEMPT: 0, UNMAPPED: 0 },
+            exclusions: {
+              NOT_ASSESSED: 2,
+              INCOMPLETE: 0,
+              ALL_EXEMPT: 0,
+              UNMAPPED: 0,
+            },
             outcomes: [
               {
                 program_outcome_id: 'po-1',
@@ -390,7 +441,12 @@ describe('CohortOverview component', () => {
                 n: 40,
                 population_size: 42,
                 coverage: '0.9524',
-                exclusions: { NOT_ASSESSED: 2, INCOMPLETE: 0, ALL_EXEMPT: 0, UNMAPPED: 0 },
+                exclusions: {
+                  NOT_ASSESSED: 2,
+                  INCOMPLETE: 0,
+                  ALL_EXEMPT: 0,
+                  UNMAPPED: 0,
+                },
               },
             ],
           },
@@ -410,8 +466,9 @@ describe('CohortOverview component', () => {
       }),
     );
 
-    expect(markup).toContain('Load interactive trend chart');
-    expect(markup).not.toContain('PO1 attainment trend (0–100 scale)');
+    expect(markup).not.toContain('Load interactive');
+    expect(markup).toContain('PO1 over time');
+    expect(markup).toContain('PO1 cohort mean by snapshot');
     expect(markup).toContain('78.4');
     expect(markup).toContain('2025 Fall');
   });

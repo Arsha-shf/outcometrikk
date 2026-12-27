@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import type {
   CohortCourseOption,
   CohortProgramOption,
@@ -23,6 +19,7 @@ export interface CohortOverviewContextValue {
   selectedTermId: string;
   selectedCourseId: string;
   activePoSetVersion: number | undefined;
+  threshold: number | null;
   hasActiveFilters: boolean;
   onProgramChange: (programId: string) => void;
   onPublicationChange: (publicationId: string) => void;
@@ -31,8 +28,9 @@ export interface CohortOverviewContextValue {
   onResetFilters: () => void;
 }
 
-const CohortOverviewContext =
-  createContext<CohortOverviewContextValue | null>(null);
+const CohortOverviewContext = createContext<CohortOverviewContextValue | null>(
+  null,
+);
 
 export function CohortOverviewProvider({
   value,

@@ -333,3 +333,4 @@ export {
   FilterSummary,
   type FilterSummaryProps,
 } from './components/filter-summary';
+export * from './components/attainment';

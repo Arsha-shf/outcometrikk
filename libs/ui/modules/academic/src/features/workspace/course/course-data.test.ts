@@ -10,6 +10,7 @@ import {
   isActiveEnrollmentStatus,
   resolveTab,
   summarizeGrades,
+  gradeDistribution,
 } from './course-data';
 
 function makeGrade(
@@ -118,9 +119,21 @@ describe('course-data helpers', () => {
   });
 
   it('groups grades in O(G) by enrollment and by active assessment', () => {
-    const g1 = { ...makeGrade('scored', '90'), enrollment: 'enr-1', assessment: 'a-1' };
-    const g2 = { ...makeGrade('missing'), enrollment: 'enr-1', assessment: 'a-2' };
-    const g3 = { ...makeGrade('scored', '75'), enrollment: 'enr-2', assessment: 'a-1' };
+    const g1 = {
+      ...makeGrade('scored', '90'),
+      enrollment: 'enr-1',
+      assessment: 'a-1',
+    };
+    const g2 = {
+      ...makeGrade('missing'),
+      enrollment: 'enr-1',
+      assessment: 'a-2',
+    };
+    const g3 = {
+      ...makeGrade('scored', '75'),
+      enrollment: 'enr-2',
+      assessment: 'a-1',
+    };
 
     const byEnr = groupGradesByEnrollment([g1, g2, g3]);
     expect(byEnr.get('enr-1')).toEqual([g1, g2]);
@@ -134,12 +147,47 @@ describe('course-data helpers', () => {
 
   it('bundle guard: @outcometrik/academic barrel omits top-level use client and keeps sideEffects false', () => {
     const pkgRoot = resolve(__dirname, '../../../..');
-    const barrel = readFileSync(resolve(pkgRoot, 'src/index.ts'), 'utf8').trimStart();
-    const pkg = JSON.parse(readFileSync(resolve(pkgRoot, 'package.json'), 'utf8')) as {
+    const barrel = readFileSync(
+      resolve(pkgRoot, 'src/index.ts'),
+      'utf8',
+    ).trimStart();
+    const pkg = JSON.parse(
+      readFileSync(resolve(pkgRoot, 'package.json'), 'utf8'),
+    ) as {
       sideEffects?: boolean;
     };
     expect(barrel.startsWith("'use client'")).toBe(false);
     expect(barrel.startsWith('"use client"')).toBe(false);
     expect(pkg.sideEffects).toBe(false);
+  });
+});
+
+describe('gradeDistribution', () => {
+  const grade = (enrollment: string, state: string, points: string | null) =>
+    ({
+      assessment: 'a',
+      enrollment,
+      state,
+      points_earned: points,
+    }) as never;
+
+  it('bands scored grades and keeps unscored ones out of every band', () => {
+    const { counts, excluded } = gradeDistribution(
+      { id: 'a', points_possible: '50' },
+      [
+        grade('1', 'scored', '0'),
+        grade('2', 'scored', '45'),
+        grade('3', 'missing', null),
+      ],
+      new Set(['1', '2', '3', '4']),
+    );
+    expect(counts).toEqual({
+      '<50': 1,
+      '50-69.9': 0,
+      '70-84.9': 0,
+      '85-100': 1,
+    });
+    expect(excluded).toContainEqual({ label: 'Absent', count: 1 });
+    expect(excluded).toContainEqual({ label: 'Not graded', count: 1 });
   });
 });
