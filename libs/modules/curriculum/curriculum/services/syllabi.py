@@ -39,7 +39,17 @@ class SyllabusService:
     model = Syllabus
     immutable_fields = ("offering", "version", "status")
     MANAGED_FIELDS = ("code", "title", "description", "order")
-    ASSESSMENT_FIELDS = ("code", "name", "due_date", "is_released", "kind", "order", "is_required", "is_active", "max_points")
+    ASSESSMENT_FIELDS = (
+        "code",
+        "name",
+        "due_date",
+        "is_released",
+        "kind",
+        "order",
+        "is_required",
+        "is_active",
+        "max_points",
+    )
 
     def __init__(self, auth_service: AuthorizationService | None = None, *, actor: Any = None):
         self.auth_service = auth_service or AuthorizationService()
@@ -213,7 +223,11 @@ class SyllabusService:
         lo_by_code: dict[str, LearningOutcome] = {}
         for lo in syllabus.learning_outcomes.all().order_by("order"):
             cloned_lo = LearningOutcome.objects.create(
-                syllabus=revision, code=lo.code, title=lo.title, description=lo.description, order=lo.order
+                syllabus=revision,
+                code=lo.code,
+                title=lo.title,
+                description=lo.description,
+                order=lo.order,
             )
             lo_by_code[lo.code] = cloned_lo
 
