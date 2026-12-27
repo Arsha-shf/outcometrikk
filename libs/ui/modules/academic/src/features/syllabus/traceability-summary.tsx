@@ -1,16 +1,7 @@
 'use client';
 
 import { memo } from 'react';
-import {
-  Badge,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@outcometrik/ui';
+import { Badge, RecordDataTable } from '@outcometrik/ui';
 import type { SyllabusMappingValidation } from './api';
 import {
   formatWeightNumber,
@@ -36,62 +27,69 @@ export const TraceabilitySummarySection = memo(
             <h5 className="text-sm font-medium">
               3. Equivalent Assessment → LO → PO traceability summary
             </h5>
-            <Table>
-              <TableCaption>
-                Equivalent textual summary of active Assessment to Learning
-                Outcome to Program Outcome traceability paths
-              </TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Learning Outcome</TableHead>
-                  <TableHead scope="col">A→LO Relative Shares</TableHead>
-                  <TableHead scope="col">LO→PO Weights</TableHead>
-                  <TableHead scope="col">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {liveDiagnostics.traceabilityRows.map((row) => (
-                  <TableRow key={row.loId}>
-                    <th
-                      scope="row"
-                      className="p-2 text-left align-middle font-medium whitespace-nowrap"
-                    >
-                      {row.loCode}
-                    </th>
-                    <TableCell>
-                      {row.assessmentShares.length > 0
-                        ? row.assessmentShares
-                            .map((share) => share.shareLabel)
-                            .join(' + ')
-                        : 'None (UNMAPPED)'}
-                    </TableCell>
-                    <TableCell>
-                      {row.poLinks.length > 0
-                        ? row.poLinks
-                            .map((link) => link.poShareLabel)
-                            .join(', ')
-                        : 'None (NOT_ASSESSED)'}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        <Badge
-                          variant={
-                            row.loStatus === 'MAPPED' ? 'outline' : 'secondary'
-                          }
-                        >
-                          {row.loStatus === 'MAPPED'
-                            ? `MAPPED (Σ=${formatWeightNumber(row.totalAssessmentWeight)})`
-                            : 'UNMAPPED'}
-                        </Badge>
-                        {row.isOrphan && (
-                          <Badge variant="secondary">ORPHAN</Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <RecordDataTable
+              rows={liveDiagnostics.traceabilityRows}
+              itemLabel="paths"
+              caption="Equivalent textual summary of active Assessment to Learning Outcome to Program Outcome traceability paths"
+              getRowId={(r) => r.loId}
+              getSearchText={(r) =>
+                [
+                  r.loCode,
+                  r.loStatus,
+                  ...r.assessmentShares.map((s) => s.shareLabel),
+                  ...r.poLinks.map((s) => s.poShareLabel),
+                ].join(' ')
+              }
+              filters={[
+                { key: 'status', label: 'Status', value: (r) => r.loStatus },
+              ]}
+              columns={[
+                {
+                  key: 'lo',
+                  header: 'Learning Outcome',
+                  rowHeader: true,
+                  value: (r) => r.loCode,
+                  cell: (r) => r.loCode,
+                },
+                {
+                  key: 'share',
+                  header: 'A→LO Relative Shares',
+                  value: (r) => r.totalAssessmentWeight,
+                  cell: (r) =>
+                    r.assessmentShares.map((s) => s.shareLabel).join(' + ') ||
+                    'None (UNMAPPED)',
+                },
+                {
+                  key: 'weight',
+                  header: 'LO→PO Weights',
+                  value: (r) => r.poLinks.length,
+                  cell: (r) =>
+                    r.poLinks.map((s) => s.poShareLabel).join(', ') ||
+                    'None (NOT_ASSESSED)',
+                },
+                {
+                  key: 'status',
+                  header: 'Status',
+                  value: (r) => r.loStatus,
+                  cell: (row) => (
+                    <div className="flex flex-wrap gap-1">
+                      <Badge
+                        variant={
+                          row.loStatus === 'MAPPED' ? 'outline' : 'secondary'
+                        }
+                      >
+                        {row.loStatus === 'MAPPED'
+                          ? `MAPPED (Σ=${formatWeightNumber(row.totalAssessmentWeight)})`
+                          : 'UNMAPPED'}
+                      </Badge>
+                      {row.isOrphan && (
+                        <Badge variant="secondary">ORPHAN</Badge>
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
           </div>
         )}
 

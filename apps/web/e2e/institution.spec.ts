@@ -1,4 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function manageAccess(page: Page, username: string) {
+  await page
+    .getByRole('button', { name: `Actions for ${username}`, exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Manage access', exact: true })
+    .click();
+}
 
 test('institution administrator reviews structure, creates accounts, manages access, and signs out', async ({
   page,
@@ -60,7 +69,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     await expect(dialog).toHaveCount(0);
     await expect(
       page.getByRole('button', {
-        name: `Manage access for ${person.username}`,
+        name: `Actions for ${person.username}`,
       }),
     ).toBeVisible();
   }
@@ -89,13 +98,11 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .getByRole('button', { name: 'Create account', exact: true })
     .click();
   await expect(coordinatorDialog).toHaveCount(0);
-  const search = page.getByRole('textbox', {
+  const search = page.getByRole('searchbox', {
     name: 'Search by name, email, or username',
   });
   await search.fill('casey.coordinator');
-  await page
-    .getByRole('button', { name: 'Manage access for casey.coordinator' })
-    .click();
+  await manageAccess(page, 'casey.coordinator');
   const coordinatorAccess = page.getByRole('dialog');
   await coordinatorAccess
     .getByRole('combobox', { name: 'Role', exact: true })
@@ -104,9 +111,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .getByRole('button', { name: 'Assign access', exact: true })
     .click();
   await expect(coordinatorAccess).toHaveCount(0);
-  await page
-    .getByRole('button', { name: 'Manage access for casey.coordinator' })
-    .click();
+  await manageAccess(page, 'casey.coordinator');
   const coordinatorGrant = page.getByRole('dialog');
   await coordinatorGrant
     .getByRole('combobox', { name: 'Access type', exact: true })
@@ -130,25 +135,21 @@ test('institution administrator reviews structure, creates accounts, manages acc
   await expect(coordinatorGrant).toHaveCount(0);
   await search.fill('ada.student');
   await expect(
-    page.getByRole('button', { name: 'Manage access for grace.instructor' }),
+    page.getByRole('button', { name: 'Actions for grace.instructor' }),
   ).toHaveCount(0);
   await expect(search).toBeFocused();
   await search.fill('');
   await expect(
-    page.getByRole('button', { name: 'Manage access for grace.instructor' }),
+    page.getByRole('button', { name: 'Actions for grace.instructor' }),
   ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Manage access for ada.student' })
-    .click();
+  await manageAccess(page, 'ada.student');
   await page
     .getByRole('dialog')
     .getByRole('button', { name: /Revoke student/ })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // Account membership persists after its last role is revoked, so access can be restored.
-  await page
-    .getByRole('button', { name: 'Manage access for ada.student' })
-    .click();
+  await manageAccess(page, 'ada.student');
   await page
     .getByRole('dialog')
     .getByRole('combobox', { name: 'Role', exact: true })
@@ -157,9 +158,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .getByRole('button', { name: 'Assign access', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page
-    .getByRole('button', { name: 'Manage access for grace.instructor' })
-    .click();
+  await manageAccess(page, 'grace.instructor');
   await page
     .getByRole('combobox', { name: 'Access type', exact: true })
     .selectOption('capability');

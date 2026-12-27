@@ -15,12 +15,8 @@ import {
   Field,
   FieldLabel,
   Input,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  RecordDataTable,
+  DataTableRowActions,
   RecordStateBadge,
 } from '@outcometrik/ui';
 import { RosterCsvImportPanel } from '../workspace/roster-import';
@@ -67,7 +63,10 @@ export function OfferingRoster({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent
+        variant="drawer-right"
+        className="max-h-dvh overflow-y-auto sm:max-w-3xl"
+      >
         <DialogHeader>
           <DialogTitle>Roster · {label}</DialogTitle>
           <DialogDescription>
@@ -106,59 +105,70 @@ export function OfferingRoster({
             <AlertDescription>{errorMessage(error)}</AlertDescription>
           </Alert>
         )}
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Account ID</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={3}>No students enrolled yet.</TableCell>
-              </TableRow>
-            )}
-            {rows.map((row) => {
-              const withdrawn = row.status === 'withdrawn';
-              const canToggle = row.status === 'enrolled' || withdrawn;
-              return (
-                <TableRow key={row.id}>
-                  <TableCell className="font-mono text-xs">
-                    {String(row.student)}
-                  </TableCell>
-                  <TableCell>
-                    {withdrawn ? (
-                      <RecordStateBadge state="withdrawn" />
-                    ) : (
-                      String(row.status)
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {canToggle && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={setStatus.isPending}
-                        aria-label={`${withdrawn ? 'Re-enroll' : 'Withdraw'} student ${String(row.student)}`}
-                        onClick={() => {
+        <RecordDataTable
+          rows={rows}
+          caption={`Roster for ${label}`}
+          itemLabel="students"
+          emptyMessage={
+            rows.length ? 'No matching students.' : 'No students enrolled yet.'
+          }
+          getRowId={(row) => row.id}
+          getSearchText={(row) => [row.student, row.status].join(' ')}
+          filters={[
+            {
+              key: 'status',
+              label: 'Status',
+              value: (row) => String(row.status),
+            },
+          ]}
+          columns={[
+            {
+              key: 'student',
+              header: 'Account ID',
+              value: (row) => Number(row.student),
+              cell: (row) => String(row.student),
+              rowHeader: true,
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              value: (row) => String(row.status),
+              cell: (row) =>
+                row.status === 'withdrawn' ? (
+                  <RecordStateBadge state="withdrawn" />
+                ) : (
+                  String(row.status)
+                ),
+            },
+            {
+              key: 'actions',
+              header: 'Actions',
+              cell: (row) => {
+                const withdrawn = row.status === 'withdrawn';
+                if (!withdrawn && row.status !== 'enrolled') return null;
+                const action = withdrawn ? 'Re-enroll' : 'Withdraw';
+                return (
+                  <DataTableRowActions
+                    label={`Actions for student ${String(row.student)}`}
+                    actions={[
+                      {
+                        label: action,
+                        disabled: setStatus.isPending,
+                        onSelect: () => {
                           enroll.reset();
                           setStatus.mutate({
                             id: row.id,
                             status: withdrawn ? 'enrolled' : 'withdrawn',
                           });
-                        }}
-                      >
-                        {withdrawn ? 'Re-enroll' : 'Withdraw'}
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+                        },
+                      },
+                    ]}
+                  />
+                );
+              },
+            },
+          ]}
+        />
         <RosterCsvImportPanel
           offeringId={offering.id}
           offeringLabel={label}

@@ -27,12 +27,7 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  RecordDataTable,
 } from '@outcometrik/ui';
 import {
   applyRosterImport,
@@ -333,38 +328,59 @@ export function RosterCsvImportPanel({
                 duplicate rows and preview again.
               </p>
             )}
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Row</TableHead>
-                  <TableHead>Student identifier</TableHead>
-                  <TableHead>Action</TableHead>
-                  <TableHead>Details</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {previewReport.rows.map((row) => (
-                  <TableRow key={row.row_number}>
-                    <TableCell>{row.row_number}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {row.student_identifier || '—'}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={actionBadgeVariant(row.action)}>
-                        {row.action}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {row.errors.length > 0
-                        ? row.errors
-                            .map((err) => `${err.code}: ${err.message}`)
-                            .join('; ')
-                        : 'Ready to enroll'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <RecordDataTable
+              rows={previewReport.rows}
+              itemLabel="import rows"
+              caption="CSV import preview"
+              getRowId={(r) => r.row_number}
+              getSearchText={(r) =>
+                [
+                  r.row_number,
+                  r.student_identifier,
+                  r.action,
+                  ...r.errors.map((e) => e.message),
+                ].join(' ')
+              }
+              filters={[
+                { key: 'action', label: 'Action', value: (r) => r.action },
+              ]}
+              columns={[
+                {
+                  key: 'row',
+                  header: 'Row',
+                  numeric: true,
+                  value: (r) => r.row_number,
+                  cell: (r) => r.row_number,
+                },
+                {
+                  key: 'student',
+                  header: 'Student identifier',
+                  value: (r) => r.student_identifier,
+                  cell: (r) => r.student_identifier || '—',
+                },
+                {
+                  key: 'action',
+                  header: 'Action',
+                  value: (r) => r.action,
+                  cell: (r) => (
+                    <Badge variant={actionBadgeVariant(r.action)}>
+                      {r.action}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'details',
+                  header: 'Details',
+                  value: (r) => r.errors.map((e) => e.message).join(' '),
+                  cell: (r) =>
+                    r.errors.length
+                      ? r.errors
+                          .map((e) => `${e.code}: ${e.message}`)
+                          .join('; ')
+                      : 'Ready to enroll',
+                },
+              ]}
+            />
           </div>
         )}
       </CardContent>

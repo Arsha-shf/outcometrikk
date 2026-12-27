@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -51,21 +52,24 @@ const SyllabusWorkspace = dynamic(
   { loading: () => <Skeleton className="h-64 w-full" /> },
 );
 
-const InstructorGradebook = dynamic(
-  () =>
-    import('../../gradebook/instructor-gradebook').then(
-      (mod) => mod.InstructorGradebook,
-    ),
-  { loading: () => <Skeleton className="h-64 w-full" /> },
-);
-
 export function InstructorCourseWorkspace({
   offeringId,
 }: {
   offeringId: string;
 }) {
   const router = useRouter();
-  const tab = resolveTab(useSearchParams().get('tab'));
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const legacyGradebookTab = requestedTab === 'gradebook';
+  const tab = resolveTab(requestedTab);
+
+  useEffect(() => {
+    if (legacyGradebookTab) {
+      router.replace(
+        `/instructor/gradebook?offering=${encodeURIComponent(offeringId)}`,
+      );
+    }
+  }, [offeringId, router, legacyGradebookTab]);
 
   const workspace = useQuery({
     queryKey: ['academic', 'instructor'],
@@ -244,9 +248,6 @@ export function InstructorCourseWorkspace({
                   canDraft={canDraft}
                   canApprove={false}
                 />
-              )}
-              {tab === 'gradebook' && (
-                <InstructorGradebook embedded defaultOfferingId={offeringId} />
               )}
               {tab === 'mapping' &&
                 (mappingVersion ? (

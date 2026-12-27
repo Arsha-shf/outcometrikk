@@ -1,7 +1,6 @@
 'use client';
 
 import {
-  ArrowRightIcon,
   CircleCheckIcon,
   CircleDashedIcon,
   ClockIcon,
@@ -10,21 +9,13 @@ import {
   UserXIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  DataTable,
-  DataTableBody,
-  DataTableCaption,
-  DataTableCell,
-  DataTableContainer,
-  DataTableContent,
-  DataTableEmpty,
-  DataTableHead,
-  DataTableHeader,
-  DataTableRow,
-  DataTableSearch,
-  DataTableToolbar,
+  Button,
+  DataTableRowActions,
+  RecordDataTable,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -33,12 +24,9 @@ import {
   NativeSelect,
   NativeSelectOption,
   Skeleton,
-  sortDataRows,
-  type DataTableSort,
   PageHeader,
   ErrorState,
   RecordStateBadge,
-  FilterSummary,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import { SyllabusWorkspace } from '../syllabus/components';
@@ -254,192 +242,177 @@ function SyllabusDot({ row }: { row: InstructorCourseRow }) {
   );
 }
 
-function CourseDirectoryRow({
-  r,
-  readOnly,
-  onOpenSyllabus,
-}: {
-  r: InstructorCourseRow;
-  readOnly: boolean;
-  onOpenSyllabus: (row: InstructorCourseRow) => void;
-}) {
-  const base = `/instructor/courses/${r.id}`;
-  return (
-    <DataTableRow>
-      <DataTableCell className="whitespace-normal">
-        <div className="font-medium">{r.label}</div>
-        <div className="text-xs text-muted-foreground">{r.course_title}</div>
-      </DataTableCell>
-      <DataTableCell className="whitespace-normal">
+function CourseDirectory({ data }: { data: InstructorHomeData }) {
+  const router = useRouter();
+  const [activeSyllabus, setActiveSyllabus] = useState<InstructorCourseRow | null>(null);
+  const [activeCourse, setActiveCourse] = useState<InstructorCourseRow | null>(null);
+  const columns = [
+    {
+      key: 'course',
+      header: 'Course',
+      rowHeader: true,
+      value: (row: InstructorCourseRow) => row.label,
+      cell: (row: InstructorCourseRow) => (
+        <div>
+          <div className="font-medium">{row.label}</div>
+          <div className="text-xs text-muted-foreground">{row.course_title}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'programs',
+      header: 'Programs',
+      cell: (row: InstructorCourseRow) => (
         <ul className="flex flex-wrap gap-1">
-          {r.programs.map((p) => (
-            <li
-              key={p.id}
-              title={p.title}
-              className="rounded border px-1.5 py-0.5 text-xs"
-            >
-              {p.code}
+          {row.programs.map((program) => (
+            <li key={program.id} title={program.title} className="rounded border px-1.5 py-0.5 text-xs">
+              {program.code}
             </li>
           ))}
         </ul>
-      </DataTableCell>
-      <DataTableCell>
-        <SyllabusDot row={r} />
-      </DataTableCell>
-      <DataTableCell numeric>{r.grades.graded_pct}%</DataTableCell>
-      <DataTableCell numeric>
-        {r.grades.absent > 0 ? (
-          <RecordStateBadge state="absent" label={`${r.grades.absent}`} />
-        ) : (
-          '0'
-        )}
-      </DataTableCell>
-      <DataTableCell className="whitespace-normal">
-        <div className="flex flex-wrap gap-x-3 gap-y-1">
-          <Link className="underline" href={base}>
-            Open course
-            <ArrowRightIcon className="ml-1 inline size-3" aria-hidden="true" />
-          </Link>
-          <Link className="underline" href={`${base}?tab=students`}>
-            Students
-          </Link>
-          <Link className="underline" href={`${base}?tab=mapping`}>
-            Mapping studio
-          </Link>
-          <Link className="underline" href={`${base}?tab=gradebook`}>
-            Gradebook
-          </Link>
-          <button
-            className="underline"
-            type="button"
-            onClick={() => onOpenSyllabus(r)}
-          >
-            Syllabus &amp; mapping
-          </button>
-        </div>
-        {readOnly && (
-          <div className="mt-1 text-xs text-muted-foreground">
-            Read-only term
-          </div>
-        )}
-      </DataTableCell>
-    </DataTableRow>
-  );
-}
+      ),
+    },
+    {
+      key: 'syllabus',
+      header: 'Syllabus',
+      cell: (row: InstructorCourseRow) => <SyllabusDot row={row} />,
+    },
+    {
+      key: 'graded',
+      header: 'Graded',
+      numeric: true,
+      value: (row: InstructorCourseRow) => row.grades.graded_pct,
+      cell: (row: InstructorCourseRow) => `${row.grades.graded_pct}%`,
+    },
+    {
+      key: 'absent',
+      header: 'Absent',
+      numeric: true,
+      value: (row: InstructorCourseRow) => row.grades.absent,
+      cell: (row: InstructorCourseRow) => row.grades.absent > 0
+        ? <RecordStateBadge state="absent" label={`${row.grades.absent}`} />
+        : '0',
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      cell: (row: InstructorCourseRow) => (
+        <DataTableRowActions
+          label={`Actions for ${row.label}`}
+          actions={[
+            { label: 'Preview course', onSelect: () => setActiveCourse(row) },
+            { label: 'Open course', separatorBefore: true, onSelect: () => router.push(`/instructor/courses/${row.id}`) },
+            { label: 'Students', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=students`) },
+            { label: 'Mapping studio', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=mapping`) },
+            { label: 'Gradebook', onSelect: () => router.push(`/instructor/gradebook?offering=${encodeURIComponent(row.id)}`) },
+            { label: 'Syllabus & mapping', separatorBefore: true, onSelect: () => setActiveSyllabus(row) },
+          ]}
+        />
+      ),
+    },
+  ];
 
-function CourseDirectory({ data }: { data: InstructorHomeData }) {
-  const [sort, setSort] = useState<DataTableSort | null>({
-    key: 'course',
-    direction: 'asc',
-  });
-  const [search, setSearch] = useState('');
-  const [activeSyllabus, setActiveSyllabus] =
-    useState<InstructorCourseRow | null>(null);
-  const needle = search.trim().toLowerCase();
-  const filtered = data.offerings.filter(
-    (r) =>
-      !needle ||
-      r.label.toLowerCase().includes(needle) ||
-      r.course_title.toLowerCase().includes(needle),
-  );
-  const rows = sortDataRows(filtered, sort, {
-    course: (r) => r.label,
-    graded: (r) => r.grades.graded_pct,
-    absent: (r) => r.grades.absent,
-  });
   return (
-    <DataTable
-      sort={sort}
-      onSortChange={setSort}
-      search={search}
-      onSearchChange={setSearch}
-    >
-      <DataTableToolbar>
-        <DataTableSearch
-          label="Search my courses"
-          placeholder="Filter by code or title…"
-        />
-        <FilterSummary
-          shown={rows.length}
-          total={data.offerings.length}
-          itemLabel="courses"
-          onClear={() => setSearch('')}
-        />
-      </DataTableToolbar>
-      <DataTableContainer>
-        <DataTableContent>
-          <DataTableCaption className="sr-only">
-            Offerings assigned to you
-          </DataTableCaption>
-          <DataTableHeader>
-            <DataTableRow interactive={false}>
-              <DataTableHead sortKey="course">Course</DataTableHead>
-              <DataTableHead>Programs</DataTableHead>
-              <DataTableHead>Syllabus</DataTableHead>
-              <DataTableHead sortKey="graded" numeric>
-                Graded
-              </DataTableHead>
-              <DataTableHead sortKey="absent" numeric>
-                Absent
-              </DataTableHead>
-              <DataTableHead>Links</DataTableHead>
-            </DataTableRow>
-          </DataTableHeader>
-          <DataTableBody>
-            {rows.length === 0 ? (
-              <DataTableEmpty colSpan={6}>
-                {data.offerings.length === 0
-                  ? 'No courses are assigned to you in this term.'
-                  : 'No courses match your search.'}
-              </DataTableEmpty>
-            ) : (
-              rows.map((r) => (
-                <CourseDirectoryRow
-                  key={r.id}
-                  r={r}
-                  readOnly={data.read_only}
-                  onOpenSyllabus={setActiveSyllabus}
-                />
-              ))
-            )}
-          </DataTableBody>
-        </DataTableContent>
-      </DataTableContainer>
-      <Dialog
-        open={activeSyllabus !== null}
-        onOpenChange={(open) => {
-          if (!open) setActiveSyllabus(null);
-        }}
-      >
-        <DialogContent
-          variant="drawer-right"
-          className="w-full max-w-3xl overflow-y-auto sm:max-w-3xl"
-        >
+    <div className="space-y-3">
+      <RecordDataTable
+        rows={data.offerings}
+        columns={columns}
+        getRowId={(row) => row.id}
+        getSearchText={(row) => `${row.label} ${row.course_title} ${row.programs.map((program) => program.code).join(' ')}`}
+        filters={[
+          {
+            key: 'syllabus',
+            label: 'Syllabus',
+            value: (row) => row.syllabus_status ?? 'missing',
+            options: [
+              { value: 'approved', label: 'Approved' },
+              { value: 'draft', label: 'Draft' },
+              { value: 'missing', label: 'No syllabus' },
+            ],
+          },
+        ]}
+        itemLabel="courses"
+        searchLabel="Search my courses"
+        defaultSort={{ key: 'course', direction: 'asc' }}
+        emptyMessage={data.offerings.length === 0
+          ? 'No courses are assigned to you in this term.'
+          : 'No courses match your search and filters.'}
+      />
+      <CoursePreviewDrawer row={activeCourse} readOnly={data.read_only} onClose={() => setActiveCourse(null)} />
+      <Dialog open={activeSyllabus !== null} onOpenChange={(open) => !open && setActiveSyllabus(null)}>
+        <DialogContent variant="drawer-right" className="w-full max-w-3xl overflow-y-auto sm:max-w-3xl">
           {activeSyllabus && (
             <>
               <DialogHeader>
-                <DialogTitle>
-                  {activeSyllabus.label} · Syllabus &amp; mapping
-                </DialogTitle>
+                <DialogTitle>{activeSyllabus.label} · Syllabus &amp; mapping</DialogTitle>
                 <DialogDescription>
-                  {activeSyllabus.course_title} ·{' '}
-                  {activeSyllabus.programs
-                    .map((program) => program.code)
-                    .join(', ')}
+                  {activeSyllabus.course_title} · {activeSyllabus.programs.map((program) => program.code).join(', ')}
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-4">
-                <SyllabusWorkspace
-                  offering={activeSyllabus.id}
-                  canDraft={!data.read_only}
-                  canApprove={false}
-                />
+                <SyllabusWorkspace offering={activeSyllabus.id} canDraft={!data.read_only} canApprove={false} />
               </div>
             </>
           )}
         </DialogContent>
       </Dialog>
-    </DataTable>
+    </div>
+  );
+}
+
+function CoursePreviewDrawer({
+  row,
+  readOnly,
+  onClose,
+}: {
+  row: InstructorCourseRow | null;
+  readOnly: boolean;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent variant="drawer-right" className="max-h-dvh overflow-y-auto sm:max-w-lg">
+        {row && (
+          <>
+            <DialogHeader>
+              <DialogTitle>Course preview</DialogTitle>
+              <DialogDescription>{row.label} · {row.course_title}</DialogDescription>
+            </DialogHeader>
+            <section className="rounded-xl border bg-card p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-semibold">{row.course_title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{row.label}</p>
+                </div>
+                <SyllabusDot row={row} />
+              </div>
+              <ul className="mt-3 flex flex-wrap gap-1.5">
+                {row.programs.map((program) => <li key={program.id} className="rounded-full border px-2 py-0.5 text-xs">{program.code}</li>)}
+              </ul>
+              {readOnly && <p className="mt-3 text-xs text-muted-foreground">Read-only term</p>}
+            </section>
+            <section className="grid grid-cols-2 gap-2">
+              <PreviewMetric label="Graded" value={`${row.grades.graded_pct}%`} />
+              <PreviewMetric label="Absent" value={String(row.grades.absent)} />
+            </section>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm"><Link href={`/instructor/courses/${row.id}`}>Open full course</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link href={`/instructor/courses/${row.id}?tab=students`}>View students</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link href={`/instructor/gradebook?offering=${encodeURIComponent(row.id)}`}>Open gradebook</Link></Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PreviewMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border bg-muted/20 p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 font-mono text-lg font-semibold tabular-nums">{value}</p>
+    </div>
   );
 }
 

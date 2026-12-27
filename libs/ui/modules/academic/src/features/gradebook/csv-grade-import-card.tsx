@@ -19,12 +19,7 @@ import {
   Input,
   NativeSelect,
   NativeSelectOption,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  RecordDataTable,
 } from '@outcometrik/ui';
 import {
   applyGradeImport,
@@ -394,47 +389,78 @@ export const CsvGradeImportCard = memo(function CsvGradeImportCard({
             )}
 
             <div className="overflow-x-auto">
-              <Table aria-label="CSV grade import dry-run preview">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">Row</TableHead>
-                    <TableHead scope="col">Student</TableHead>
-                    <TableHead scope="col">Assessment</TableHead>
-                    <TableHead scope="col">State</TableHead>
-                    <TableHead scope="col">Points</TableHead>
-                    <TableHead scope="col">Action</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {dryRunReport.rows.slice(0, 50).map((row) => (
-                    <TableRow key={row.row_number}>
-                      <TableCell>{row.row_number}</TableCell>
-                      <TableCell>{row.student_identifier || '—'}</TableCell>
-                      <TableCell>{row.assessment_identifier || '—'}</TableCell>
-                      <TableCell>{row.state || '—'}</TableCell>
-                      <TableCell>{row.points_earned ?? '—'}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            row.action === 'invalid'
-                              ? 'destructive'
-                              : row.action === 'unchanged'
-                                ? 'outline'
-                                : 'secondary'
-                          }
-                        >
-                          {row.action}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              {dryRunReport.rows.length > 50 && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Showing first 50 of {dryRunReport.rows.length} rows.
-                </p>
-              )}
+              <RecordDataTable
+                rows={dryRunReport.rows}
+                itemLabel="import rows"
+                caption="CSV import preview"
+                getRowId={(r) => r.row_number}
+                getSearchText={(r) =>
+                  [
+                    r.row_number,
+                    r.student_identifier,
+                    r.assessment_identifier,
+                    r.state,
+                    r.points_earned,
+                    r.action,
+                  ].join(' ')
+                }
+                filters={[
+                  { key: 'action', label: 'Action', value: (r) => r.action },
+                ]}
+                columns={[
+                  {
+                    key: 'row',
+                    header: 'Row',
+                    numeric: true,
+                    value: (r) => r.row_number,
+                    cell: (r) => r.row_number,
+                  },
+                  {
+                    key: 'student',
+                    header: 'Student',
+                    value: (r) => r.student_identifier,
+                    cell: (r) => r.student_identifier || '—',
+                  },
+                  {
+                    key: 'assessment',
+                    header: 'Assessment',
+                    value: (r) => r.assessment_identifier,
+                    cell: (r) => r.assessment_identifier || '—',
+                  },
+                  {
+                    key: 'state',
+                    header: 'State',
+                    value: (r) => r.state,
+                    cell: (r) => r.state || '—',
+                  },
+                  {
+                    key: 'points',
+                    header: 'Points',
+                    numeric: true,
+                    value: (r) =>
+                      r.points_earned == null ? null : Number(r.points_earned),
+                    cell: (r) => r.points_earned ?? '—',
+                  },
+                  {
+                    key: 'action',
+                    header: 'Action',
+                    value: (r) => r.action,
+                    cell: (r) => (
+                      <Badge
+                        variant={
+                          r.action === 'invalid'
+                            ? 'destructive'
+                            : r.action === 'unchanged'
+                              ? 'outline'
+                              : 'secondary'
+                        }
+                      >
+                        {r.action}
+                      </Badge>
+                    ),
+                  },
+                ]}
+              />
             </div>
           </div>
         )}

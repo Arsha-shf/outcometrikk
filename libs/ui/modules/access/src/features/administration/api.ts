@@ -1,3 +1,5 @@
+import type { DataTableSort } from '@outcometrik/ui';
+import { appendTableOrdering } from './table-ordering';
 import { ApiError, request } from '@outcometrik/api';
 import { isRecord, isUser } from '../session/api';
 import { parseDashboard } from './dashboard-parser';
@@ -8,8 +10,10 @@ export async function getDashboard(
   page: number,
   signal?: AbortSignal,
   role = '',
+  sort?: DataTableSort | null,
 ) {
   const params = new URLSearchParams({ scope, search, page: String(page) });
+  appendTableOrdering(params, sort);
   if (role) params.set('role', role);
   return parseDashboard(
     await request(`/api/access/dashboard/?${params}`, {
@@ -45,8 +49,11 @@ export async function assignAccess(body: {
   });
   if (
     !isRecord(data) ||
-    !(typeof data.id === 'string' ||
-      (Array.isArray(data.ids) && data.ids.every((id) => typeof id === 'string')))
+    !(
+      typeof data.id === 'string' ||
+      (Array.isArray(data.ids) &&
+        data.ids.every((id) => typeof id === 'string'))
+    )
   )
     throw new ApiError('unexpected', 201);
 }

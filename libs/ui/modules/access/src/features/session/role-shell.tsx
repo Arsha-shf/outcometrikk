@@ -120,12 +120,20 @@ export function buildDefaultRoleNav(
   if (role === 'instructor') {
     return [
       {
-        id: 'courses',
+        id: 'overview',
         section: 'Teaching',
-        label: 'My courses & mapping',
+        label: 'Overview',
         href: '/instructor',
         icon: <BookOpenIcon />,
         active: currentPath === '/instructor' || currentPath === '',
+      },
+      {
+        id: 'courses',
+        section: 'Teaching',
+        label: 'My courses',
+        href: '/instructor/courses',
+        icon: <BookOpenIcon />,
+        active: currentPath.startsWith('/instructor/courses'),
       },
       {
         id: 'gradebook',

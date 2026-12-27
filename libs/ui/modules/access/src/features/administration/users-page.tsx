@@ -10,6 +10,7 @@ import {
   Button,
   Skeleton,
   PageHeader,
+  type DataTableSort,
 } from '@outcometrik/ui';
 import { errorMessage } from '../session/api';
 import { useSelectedInstitution } from '../institutions';
@@ -45,15 +46,16 @@ function UsersWorkspace({ initialRole }: { initialRole: string }) {
   const client = useQueryClient();
   const institution = useSelectedInstitution();
   const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<DataTableSort | null>(null);
   const [role, setRole] = useState(initialRole);
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState('');
   const query = useDebouncedValue(search.trim(), 300);
   const dashboard = useQuery({
-    queryKey: ['institution-admin', institution.id, query, page, role],
+    queryKey: ['institution-admin', institution.id, query, page, role, sort],
     queryFn: ({ signal }) =>
-      getDashboard(institution.id, query, page, signal, role),
+      getDashboard(institution.id, query, page, signal, role, sort),
     staleTime: 0,
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === institution.id ? previous : undefined,
@@ -141,6 +143,11 @@ function UsersWorkspace({ initialRole }: { initialRole: string }) {
           }}
           onRoleFilter={(slug) => {
             setRole(slug);
+            setPage(1);
+          }}
+          sort={sort}
+          onSort={(next) => {
+            setSort(next);
             setPage(1);
           }}
           onPage={setPage}

@@ -1,39 +1,51 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Button,
+  StatusDot,
+  DataTable,
+  DataTableBody,
+  DataTableCell,
+  DataTableClearFilters,
+  DataTableContainer,
+  DataTableContent,
+  DataTableEmpty,
+  DataTableFilter,
+  DataTableHead,
+  DataTableHeader,
+  DataTablePagination,
+  DataTableRow,
+  DataTableRowActions,
+  DataTableSearch,
+  DataTableToolbar,
+  useDataTableRows,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  Input,
-  NativeSelect,
-  NativeSelectOption,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  RecordStateBadge,
-  FilterSummary,
 } from '@outcometrik/ui';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
 import type { InstructorOffering } from '../api';
 import { RosterCsvImportDialog } from '../roster-import';
 import { CourseScores } from './scores';
+import { StudentPreviewCard } from './student-preview-card';
 import {
   formatGradeCell,
   formatStudentCompleteness,
   groupGradesByEnrollment,
+  recentGradeActivity,
   summarizeGrades,
 } from './course-data';
 
-const FILTERS = ['all', 'enrolled', 'exempt', 'withdrawn'] as const;
+const ELIGIBILITY_OPTIONS = [
+  { value: 'enrolled', label: 'Enrolled' },
+  { value: 'exempt', label: 'Exempt' },
+  { value: 'withdrawn', label: 'Withdrawn' },
+] as const;
 
 export function StudentsTab({
   offering,
@@ -47,213 +59,274 @@ export function StudentsTab({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const selectedId = searchParams.get('student');
 
   function setSelectedStudent(enrollmentId: string | null) {
     const next = new URLSearchParams(searchParams.toString());
     next.set('tab', 'students');
-    if (enrollmentId) {
-      next.set('student', enrollmentId);
-    } else {
-      next.delete('student');
-    }
+    if (enrollmentId) next.set('student', enrollmentId);
+    else next.delete('student');
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   }
 
   const rows = useMemo(() => {
     const gradesByEnrollment = groupGradesByEnrollment(grades);
-    return offering.roster.map((s) => {
-      const own = gradesByEnrollment.get(s.enrollment_id) ?? [];
+    return offering.roster.map((student) => {
+      const own = gradesByEnrollment.get(student.enrollment_id) ?? [];
       const summary = summarizeGrades(own);
       const eligibility =
-        s.status === 'withdrawn'
+        student.status === 'withdrawn'
           ? 'withdrawn'
           : summary.exempt > 0
             ? 'exempt'
-            : s.status;
-      const searchText =
-        `${s.name} ${s.student_number ?? ''}`.toLocaleLowerCase('tr');
-      return { ...s, own, summary, eligibility, searchText };
+            : student.status;
+      return { ...student, own, summary, eligibility };
     });
   }, [offering.roster, grades]);
 
-  const visible = useMemo(() => {
-    const needle = search.trim().toLocaleLowerCase('tr');
-    return rows.filter(
-      (r) =>
-        (filter === 'all' || r.eligibility === filter) &&
-        r.searchText.includes(needle),
-    );
-  }, [rows, filter, search]);
-
   const selected = useMemo(
-    () => rows.find((r) => r.enrollment_id === selectedId),
+    () => rows.find((row) => row.enrollment_id === selectedId),
     [rows, selectedId],
   );
   const selectedGradesByAssessment = useMemo(
-    () => new Map((selected?.own ?? []).map((g) => [g.assessment, g])),
+    () =>
+      new Map((selected?.own ?? []).map((grade) => [grade.assessment, grade])),
+    [selected],
+  );
+  const latestResults = useMemo(
+    () => recentGradeActivity(selected?.own ?? []),
     [selected],
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          aria-label="Search by name or ID"
-          placeholder="Search by name or ID"
-          className="w-full sm:w-64"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <NativeSelect
-          aria-label="Eligibility"
-          className="capitalize"
-          value={filter}
-          onChange={(e) =>
-            setFilter(e.target.value as (typeof FILTERS)[number])
-          }
-        >
-          {FILTERS.map((f) => (
-            <NativeSelectOption key={f} value={f}>
-              {f}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-        <FilterSummary
-          shown={visible.length}
-          total={rows.length}
-          itemLabel="students"
-          onClear={() => {
-            setSearch('');
-            setFilter('all');
-          }}
-        />
-        <RosterCsvImportDialog
-          offeringId={offering.id}
-          offeringLabel={offering.label}
-        />
-      </div>
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Student</TableHead>
-              <TableHead>Eligibility</TableHead>
-              <TableHead>Graded</TableHead>
-              <TableHead>Completeness</TableHead>
-              <TableHead className="text-right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.map((r) => (
-              <TableRow key={r.enrollment_id}>
-                <TableCell>
-                  <div>{r.name}</div>
-                  <div className="text-xs text-muted-foreground">{r.email}</div>
-                  {r.student_number && (
-                    <div className="font-mono text-xs text-muted-foreground tabular-nums">
-                      {r.student_number}
-                    </div>
-                  )}
-                </TableCell>
-                <TableCell className="capitalize">
-                  {r.eligibility === 'exempt' ||
-                  r.eligibility === 'withdrawn' ? (
-                    <RecordStateBadge state={r.eligibility} />
-                  ) : (
-                    r.eligibility
-                  )}
-                </TableCell>
-                <TableCell className="tabular-nums">
-                  {r.summary.scored} of {assessments.length}
-                </TableCell>
-                <TableCell className="tabular-nums">
-                  {formatStudentCompleteness(
-                    r.eligibility,
-                    assessments.length,
-                    r.summary,
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    aria-label={`Details for ${r.name}`}
-                    onClick={() => setSelectedStudent(r.enrollment_id)}
-                  >
-                    Details
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {visible.length === 0 && (
-          <div className="flex flex-wrap items-center gap-3 p-3 text-sm text-muted-foreground">
-            {rows.length === 0 ? (
-              <p>
-                No students are on this roster yet. Import a CSV to add them.
-              </p>
-            ) : (
-              <>
-                <p>No students match this search and filter.</p>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setSearch('');
-                    setFilter('all');
-                  }}
-                >
-                  Clear filters
-                </Button>
-              </>
-            )}
-          </div>
-        )}
-      </div>
+    <DataTable
+      density="compact"
+      pageSize={10}
+      totalCount={rows.length}
+      className="space-y-3"
+    >
+      <StudentTableRows
+        rows={rows}
+        assessmentCount={assessments.length}
+        offeringId={offering.id}
+        offeringLabel={offering.label}
+        onSelectStudent={setSelectedStudent}
+      />
+
       <Dialog
         open={Boolean(selected)}
         onOpenChange={(open) => {
           if (!open) setSelectedStudent(null);
         }}
       >
-        <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogContent
+          variant="drawer-right"
+          size="lg"
+          className="w-full max-w-full content-start overflow-y-auto sm:max-w-lg"
+        >
           <DialogHeader>
-            <DialogTitle>{selected?.name}</DialogTitle>
-            <DialogDescription className="capitalize">
-              Eligibility: {selected?.eligibility}
-              {selected?.student_number ? ` · ${selected.student_number}` : ''}
+            <DialogTitle>Student preview</DialogTitle>
+            <DialogDescription>
+              Student details and recent grade activity for {offering.label}.
             </DialogDescription>
           </DialogHeader>
-          <ul className="divide-y text-sm">
-            {assessments.map((a) => {
-              const grade = selectedGradesByAssessment.get(a.id);
-              return (
-                <li key={a.id} className="flex justify-between gap-2 py-2">
-                  <span>{a.title}</span>
-                  <span className="tabular-nums">
-                    {formatGradeCell(grade, a.points_possible)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {selected?.student_id !== undefined && (
-            <CourseScores
-              offeringId={offering.id}
-              studentId={selected.student_id}
-            />
+          {selected && (
+            <div className="space-y-4">
+              <StudentPreviewCard
+                name={selected.name}
+                email={selected.email}
+                studentNumber={selected.student_number}
+                eligibility={selected.eligibility}
+                summary={selected.summary}
+                assessmentCount={assessments.length}
+                latestResults={latestResults}
+              />
+              <section aria-labelledby="student-all-grades">
+                <h3
+                  id="student-all-grades"
+                  className="mb-2 text-sm font-semibold"
+                >
+                  All assessment results
+                </h3>
+                <ul className="divide-y rounded-lg border text-sm">
+                  {assessments.map((assessment) => {
+                    const grade = selectedGradesByAssessment.get(assessment.id);
+                    return (
+                      <li
+                        key={assessment.id}
+                        className="flex justify-between gap-3 px-3 py-2"
+                      >
+                        <span>{assessment.title}</span>
+                        <span className="shrink-0 font-mono tabular-nums">
+                          {formatGradeCell(grade, assessment.points_possible)}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+              {selected.student_id !== undefined && (
+                <CourseScores
+                  offeringId={offering.id}
+                  studentId={selected.student_id}
+                />
+              )}
+              <Button asChild size="sm">
+                <Link
+                  href={`/instructor/gradebook?offering=${encodeURIComponent(offering.id)}`}
+                >
+                  Open full gradebook
+                </Link>
+              </Button>
+            </div>
           )}
-          <Link className="text-sm underline" href="?tab=gradebook">
-            Edit in Gradebook
-          </Link>
         </DialogContent>
       </Dialog>
-    </div>
+    </DataTable>
+  );
+}
+
+type StudentRow = InstructorOffering['roster'][number] & {
+  own: GradeRecord[];
+  summary: ReturnType<typeof summarizeGrades>;
+  eligibility: string;
+};
+
+function StudentTableRows({
+  rows,
+  assessmentCount,
+  offeringId,
+  offeringLabel,
+  onSelectStudent,
+}: {
+  rows: StudentRow[];
+  assessmentCount: number;
+  offeringId: string;
+  offeringLabel: string;
+  onSelectStudent: (enrollmentId: string) => void;
+}) {
+  const model = useDataTableRows({
+    rows,
+    getSearchText: (student) =>
+      `${student.name} ${student.email ?? ''} ${student.student_number ?? ''}`,
+    filterAccessors: { eligibility: (student) => student.eligibility },
+    sortAccessors: {
+      name: (student) => student.name,
+      eligibility: (student) => student.eligibility,
+      scored: (student) => student.summary.scored,
+      completeness: (student) =>
+        formatStudentCompleteness(
+          student.eligibility,
+          assessmentCount,
+          student.summary,
+        ),
+    },
+  });
+
+  return (
+    <>
+      <DataTableToolbar className="items-start">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <DataTableSearch
+            label="Search students"
+            placeholder="Search name, email, or ID"
+          />
+          <DataTableFilter
+            filterKey="eligibility"
+            label="Eligibility"
+            options={ELIGIBILITY_OPTIONS}
+          />
+          <DataTableClearFilters />
+        </div>
+        <RosterCsvImportDialog
+          offeringId={offeringId}
+          offeringLabel={offeringLabel}
+        />
+      </DataTableToolbar>
+      <DataTableContainer>
+        <DataTableContent>
+          <DataTableHeader sticky>
+            <DataTableRow>
+              <DataTableHead sortKey="name">Student</DataTableHead>
+              <DataTableHead sortKey="eligibility">Eligibility</DataTableHead>
+              <DataTableHead sortKey="scored">Graded</DataTableHead>
+              <DataTableHead sortKey="completeness">Completeness</DataTableHead>
+              <DataTableHead className="w-12 text-right">Actions</DataTableHead>
+            </DataTableRow>
+          </DataTableHeader>
+          <DataTableBody>
+            {model.totalCount === 0 ? (
+              <DataTableEmpty colSpan={5}>
+                {rows.length
+                  ? 'No students match this search and filter.'
+                  : 'No students are enrolled in this course.'}
+              </DataTableEmpty>
+            ) : (
+              model.rows.map((student) => (
+                <DataTableRow key={student.enrollment_id}>
+                  <DataTableCell>
+                    <button
+                      type="button"
+                      className="block max-w-full text-left focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+                      onClick={() => onSelectStudent(student.enrollment_id)}
+                    >
+                      <span className="block truncate font-medium">
+                        {student.name}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {student.email}
+                      </span>
+                      {student.student_number && (
+                        <span className="block font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {student.student_number}
+                        </span>
+                      )}
+                    </button>
+                  </DataTableCell>
+                  <DataTableCell>
+                    <StatusDot
+                      className="capitalize"
+                      label={student.eligibility}
+                      variant={
+                        student.eligibility === 'enrolled'
+                          ? 'success'
+                          : 'neutral'
+                      }
+                    />
+                  </DataTableCell>
+                  <DataTableCell numeric>
+                    {student.summary.scored} of {assessmentCount}
+                  </DataTableCell>
+                  <DataTableCell numeric>
+                    {formatStudentCompleteness(
+                      student.eligibility,
+                      assessmentCount,
+                      student.summary,
+                    )}
+                  </DataTableCell>
+                  <DataTableCell className="text-right">
+                    <DataTableRowActions
+                      label={`Actions for ${student.name}`}
+                      actions={[
+                        {
+                          label: 'Preview student',
+                          onSelect: () =>
+                            onSelectStudent(student.enrollment_id),
+                        },
+                      ]}
+                    />
+                  </DataTableCell>
+                </DataTableRow>
+              ))
+            )}
+          </DataTableBody>
+        </DataTableContent>
+      </DataTableContainer>
+      <DataTablePagination
+        itemLabel="students"
+        totalCount={model.totalCount}
+        page={model.page}
+      />
+    </>
   );
 }

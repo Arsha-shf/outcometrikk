@@ -1,29 +1,15 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowRightIcon,
-  BookOpenIcon,
-  SlidersHorizontalIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { UsersIcon } from 'lucide-react';
 import {
   Avatar,
   AvatarFallback,
   Badge,
   Button,
-  DataTable,
-  DataTableBody,
-  DataTableCell,
-  DataTableContainer,
-  DataTableContent,
-  DataTableEmpty,
-  DataTableHead,
-  DataTableHeader,
-  DataTableRow,
-  DataTableSearch,
-  DataTableToolbar,
+  RecordDataTable,
+  DataTableRowActions,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -42,8 +28,6 @@ import {
   StatCardHeader,
   StatCardLabel,
   StatCardValue,
-  sortDataRows,
-  type DataTableSort,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import { RoleAccessGate, useRoleAccess } from '../role-access';
@@ -175,8 +159,6 @@ function InstructorOfferingsSection({
 }: {
   offerings: InstructorOffering[];
 }) {
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<DataTableSort | null>(null);
   const [activeSyllabusOffering, setActiveSyllabusOffering] =
     useState<InstructorOffering | null>(null);
 
@@ -190,25 +172,6 @@ function InstructorOfferingsSection({
     (total, offering) => total + offering.roster.length,
     0,
   );
-
-  const visibleOfferings = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const filtered = query
-      ? offerings.filter(
-          (item) =>
-            item.label.toLowerCase().includes(query) ||
-            item.course.toLowerCase().includes(query) ||
-            item.program.toLowerCase().includes(query) ||
-            item.term.toLowerCase().includes(query),
-        )
-      : offerings;
-
-    return sortDataRows(filtered, sort, {
-      course: (row) => `${row.label} ${row.course}`.toLowerCase(),
-      term: (row) => `${row.term} ${row.program}`.toLowerCase(),
-      roster: (row) => row.roster.length,
-    });
-  }, [offerings, search, sort]);
 
   return (
     <>
@@ -250,151 +213,74 @@ function InstructorOfferingsSection({
           aria-labelledby="assigned-offerings-title"
           className="space-y-3"
         >
-          <DataTable
-            density="comfortable"
-            search={search}
-            onSearchChange={setSearch}
-            sort={sort}
-            onSortChange={setSort}
-            totalCount={visibleOfferings.length}
-          >
-            <DataTableToolbar>
-              <div>
-                <h2
-                  id="assigned-offerings-title"
-                  className="text-section-title text-foreground"
-                >
-                  Assigned offerings
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Open syllabus &amp; LO/PO mapping in a drawer or jump straight
-                  into a section&apos;s gradebook.
-                </p>
-              </div>
-              <DataTableSearch
-                label="Search assigned offerings"
-                placeholder="Search course, program, or term…"
-              />
-            </DataTableToolbar>
-
-            <DataTableContainer>
-              <DataTableContent aria-label="Assigned course offerings">
-                <DataTableHeader>
-                  <DataTableRow interactive={false}>
-                    <DataTableHead sortKey="course" className="w-full min-w-64">
-                      Course &amp; section
-                    </DataTableHead>
-                    <DataTableHead sortKey="term" className="whitespace-nowrap">
-                      Term &amp; program
-                    </DataTableHead>
-                    <DataTableHead
-                      sortKey="roster"
-                      className="whitespace-nowrap"
-                    >
-                      Roster
-                    </DataTableHead>
-                    <DataTableHead className="text-right whitespace-nowrap">
-                      Actions
-                    </DataTableHead>
-                  </DataTableRow>
-                </DataTableHeader>
-                <DataTableBody>
-                  {visibleOfferings.length === 0 ? (
-                    <DataTableEmpty colSpan={4}>
-                      <p className="text-xs text-muted-foreground">
-                        No offerings match &ldquo;{search}&rdquo;.
-                      </p>
-                    </DataTableEmpty>
-                  ) : (
-                    visibleOfferings.map((offering) => {
-                      const activeStudents = offering.roster.filter(
-                        (student) => student.status === 'enrolled',
-                      ).length;
-                      return (
-                        <DataTableRow key={offering.id} rowId={offering.id}>
-                          <DataTableCell className="py-3.5">
-                            <div className="flex items-center gap-3.5">
-                              <span
-                                aria-hidden="true"
-                                className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-[var(--hairline,var(--border))] bg-[var(--surface-tray,var(--muted))]/65 text-[var(--accent-primary)] shadow-2xs"
-                              >
-                                <BookOpenIcon className="size-4" />
-                              </span>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="truncate text-sm font-semibold text-foreground">
-                                    {offering.label}
-                                  </span>
-                                  <Badge
-                                    variant={
-                                      activeStudents > 0
-                                        ? 'success'
-                                        : 'secondary'
-                                    }
-                                    className="shrink-0"
-                                  >
-                                    {activeStudents > 0
-                                      ? `${activeStudents} active`
-                                      : 'No roster'}
-                                  </Badge>
-                                </div>
-                                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                                  {offering.course}
-                                </p>
-                              </div>
-                            </div>
-                          </DataTableCell>
-
-                          <DataTableCell className="py-3.5 whitespace-nowrap">
-                            <p className="text-xs font-medium text-foreground">
-                              {offering.term}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-muted-foreground">
-                              {offering.program}
-                            </p>
-                          </DataTableCell>
-
-                          <DataTableCell className="py-3.5 whitespace-nowrap">
-                            <RosterPreviewCell offering={offering} />
-                          </DataTableCell>
-
-                          <DataTableCell className="py-3.5 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-2">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  setActiveSyllabusOffering(offering)
-                                }
-                              >
-                                <SlidersHorizontalIcon
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
-                                Syllabus &amp; mapping
-                              </Button>
-                              <Button asChild size="sm">
-                                <a
-                                  href={`/instructor/gradebook?offering=${encodeURIComponent(offering.id)}`}
-                                >
-                                  Open gradebook
-                                  <ArrowRightIcon
-                                    className="size-3.5"
-                                    aria-hidden="true"
-                                  />
-                                </a>
-                              </Button>
-                            </div>
-                          </DataTableCell>
-                        </DataTableRow>
-                      );
-                    })
-                  )}
-                </DataTableBody>
-              </DataTableContent>
-            </DataTableContainer>
-          </DataTable>
+          <h2 id="assigned-offerings-title" className="text-section-title">
+            Assigned offerings
+          </h2>
+          <RecordDataTable
+            rows={offerings}
+            caption="Assigned course offerings"
+            itemLabel="offerings"
+            searchLabel="Search assigned offerings"
+            getRowId={(o) => o.id}
+            getSearchText={(o) =>
+              [o.label, o.course, o.program, o.term].join(' ')
+            }
+            filters={[
+              { key: 'term', label: 'Term', value: (o) => o.term },
+              { key: 'program', label: 'Program', value: (o) => o.program },
+            ]}
+            columns={[
+              {
+                key: 'course',
+                header: 'Course & section',
+                rowHeader: true,
+                value: (o) => o.label,
+                cell: (o) => (
+                  <div>
+                    <span className="font-semibold">{o.label}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {o.course}
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'term',
+                header: 'Term & program',
+                value: (o) => o.term,
+                cell: (o) => (
+                  <div>
+                    {o.term}
+                    <span className="block text-xs text-muted-foreground">
+                      {o.program}
+                    </span>
+                  </div>
+                ),
+              },
+              {
+                key: 'roster',
+                header: 'Roster',
+                numeric: true,
+                value: (o) => o.roster.length,
+                cell: (o) => <RosterPreviewCell offering={o} />,
+              },
+              {
+                key: 'actions',
+                header: 'Actions',
+                cell: (o) => (
+                  <DataTableRowActions
+                    label={`Actions for ${o.label}`}
+                    actions={[
+                      {
+                        label: 'Syllabus & mapping',
+                        onSelect: () => setActiveSyllabusOffering(o),
+                      },
+                    ]}
+                  />
+                ),
+              },
+            ]}
+          />
 
           {/* Dedicated slide-over dialog for Syllabus & LO/PO Mapping */}
           <Dialog
@@ -420,6 +306,13 @@ function InstructorOfferingsSection({
                     </DialogDescription>
                   </DialogHeader>
                   <div className="mt-4">
+                    <Button asChild variant="outline" size="sm">
+                      <a
+                        href={`/instructor/gradebook?offering=${encodeURIComponent(activeSyllabusOffering.id)}`}
+                      >
+                        Open gradebook
+                      </a>
+                    </Button>
                     <SyllabusWorkspace
                       offering={activeSyllabusOffering.id}
                       canDraft

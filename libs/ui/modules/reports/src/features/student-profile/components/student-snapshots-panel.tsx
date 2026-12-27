@@ -5,7 +5,6 @@ import {
   AlertDescription,
   AlertTitle,
   Badge,
-  Button,
   Card,
   CardContent,
   CardDescription,
@@ -15,13 +14,9 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   createQueryState,
+  RecordDataTable,
+  DataTableRowActions,
 } from '@outcometrik/ui';
 import { exportErrorMessage, useExportReport } from '../../exports';
 import type { ExportFormat } from '../../exports';
@@ -40,18 +35,9 @@ const StudentPublicationsQuery = createQueryState({
   formatError: studentProfileErrorMessage,
 });
 
-/** Newest first. */
-function sortArchive(publications: StudentPublication[]): StudentPublication[] {
-  return [...publications].sort(
-    (a, b) =>
-      new Date(b.published_at).getTime() - new Date(a.published_at).getTime(),
-  );
-}
-
 export function StudentSnapshotsPanel() {
   const publicationsQuery = useStudentPublications();
   const exportReport = useExportReport();
-  const pending = exportReport.isPending ? exportReport.variables : undefined;
 
   const status = exportReport.isPending
     ? 'Preparing your report…'
@@ -92,88 +78,100 @@ export function StudentSnapshotsPanel() {
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
-              <div className="overflow-x-auto rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead scope="col">Snapshot</TableHead>
-                      <TableHead scope="col">PO set</TableHead>
-                      <TableHead scope="col">Published at</TableHead>
-                      <TableHead scope="col">Manifest hash</TableHead>
-                      <TableHead scope="col">Status</TableHead>
-                      <TableHead scope="col" className="text-right">
-                        Export
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sortArchive(publications).map((pub) => {
-                      const label = `${formatScopeLabel(pub)}, series v${pub.series_version}`;
-                      return (
-                        <TableRow key={pub.id}>
-                          <TableCell>
-                            <div className="font-medium">
-                              {formatScopeLabel(pub)}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              {[
-                                formatAcademicTerm(pub.term_label),
-                                `Series v${pub.series_version}`,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </div>
-                          </TableCell>
-                          <TableCell>{`v${pub.po_set_version}`}</TableCell>
-                          <TableCell>
-                            {formatPublishedTimestamp(pub.published_at)}
-                          </TableCell>
-                          <TableCell
-                            className="font-mono text-xs"
-                            title={pub.input_hash ?? undefined}
-                          >
-                            {shortHash(pub.input_hash)}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={pub.stale ? 'destructive' : 'outline'}
-                            >
-                              {freshnessLabel(pub)}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex justify-end gap-2">
-                              {(['csv', 'pdf'] as const).map((format) => {
-                                const busy =
-                                  pending?.publicationId === pub.id &&
-                                  pending.format === format;
-                                return (
-                                  <Button
-                                    key={format}
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={exportReport.isPending}
-                                    aria-busy={busy}
-                                    aria-label={`Export ${format.toUpperCase()} for ${label}`}
-                                    onClick={() => download(pub.id, format)}
-                                  >
-                                    {busy
-                                      ? 'Preparing…'
-                                      : `Export ${format.toUpperCase()}`}
-                                  </Button>
-                                );
-                              })}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+              <RecordDataTable
+                rows={publications}
+                itemLabel="snapshots"
+                getRowId={(pub) => pub.id}
+                getSearchText={(pub) =>
+                  [
+                    formatScopeLabel(pub),
+                    formatAcademicTerm(pub.term_label),
+                    pub.input_hash,
+                    freshnessLabel(pub),
+                  ].join(' ')
+                }
+                filters={[
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    value: (pub) => freshnessLabel(pub),
+                  },
+                ]}
+                columns={[
+                  {
+                    key: 'snapshot',
+                    header: 'Snapshot',
+                    value: (pub) => formatScopeLabel(pub),
+                    cell: (pub) => (
+                      <>
+                        <div className="font-medium">
+                          {formatScopeLabel(pub)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {[
+                            formatAcademicTerm(pub.term_label),
+                            `Series v${pub.series_version}`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      </>
+                    ),
+                  },
+                  {
+                    key: 'set',
+                    header: 'PO set',
+                    value: (pub) => pub.po_set_version,
+                    cell: (pub) => `v${pub.po_set_version}`,
+                  },
+                  {
+                    key: 'published',
+                    header: 'Published at',
+                    value: (pub) => Date.parse(pub.published_at),
+                    cell: (pub) => formatPublishedTimestamp(pub.published_at),
+                  },
+                  {
+                    key: 'hash',
+                    header: 'Manifest hash',
+                    value: (pub) => pub.input_hash,
+                    cell: (pub) => (
+                      <code title={pub.input_hash ?? undefined}>
+                        {shortHash(pub.input_hash)}
+                      </code>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    header: 'Status',
+                    value: (pub) => freshnessLabel(pub),
+                    cell: (pub) => (
+                      <Badge variant={pub.stale ? 'destructive' : 'outline'}>
+                        {freshnessLabel(pub)}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    key: 'actions',
+                    header: 'Actions',
+                    cell: (pub) => (
+                      <DataTableRowActions
+                        label={`Export actions for ${formatScopeLabel(pub)}, series v${pub.series_version}`}
+                        actions={(['csv', 'pdf'] as const).map((format) => ({
+                          label: `Export ${format.toUpperCase()}`,
+                          disabled: exportReport.isPending,
+                          onSelect: () => download(pub.id, format),
+                        }))}
+                      />
+                    ),
+                  },
+                ]}
+                defaultSort={{ key: 'published', direction: 'desc' }}
+              />
               {/* Always rendered so assistive technology announces changes. */}
-              <p role="status" className="min-h-5 text-sm text-muted-foreground">
+              <p
+                role="status"
+                className="min-h-5 text-sm text-muted-foreground"
+              >
                 {status}
               </p>
               {exportReport.isError && (

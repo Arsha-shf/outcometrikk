@@ -45,7 +45,25 @@ class DashboardInput(serializers.Serializer):
     page = serializers.IntegerField(required=False, default=1, min_value=1)
 
 
+def ordering_field(fields):
+    return serializers.ChoiceField(
+        choices=[direction + key for key in fields for direction in ("", "-")], required=False
+    )
+
+
+def sort_fields(ordering, fields, default):
+    if not ordering:
+        return default
+    direction = "-" if ordering.startswith("-") else ""
+    return [direction + field for field in fields[ordering.lstrip("-")]]
+
+
+PEOPLE_SORT_FIELDS = {"person": ("first_name", "last_name", "username"), "status": ("is_active",)}
+
+
 class DashboardQuery(DashboardInput):
+    ordering = ordering_field(PEOPLE_SORT_FIELDS)
+
     role = serializers.SlugRelatedField(
         slug_field="slug", queryset=Role.objects.all(), required=False, allow_null=True
     )
@@ -95,9 +113,8 @@ class DashboardView(APIView):
         if data.get("role"):
             users = users.filter(pk__in=roles.filter(role=data["role"]).values("user_id"))
         total = users.count()
-        page_users = list(
-            users.order_by("username", "pk")[(data["page"] - 1) * 20 : data["page"] * 20]
-        )
+        order = sort_fields(data.get("ordering"), PEOPLE_SORT_FIELDS, ["username"])
+        page_users = list(users.order_by(*order, "pk")[(data["page"] - 1) * 20 : data["page"] * 20])
         ids = [u.pk for u in page_users]
         role_rows = list(
             roles.filter(user_id__in=ids).values("id", "user_id", "scope_id", "role_id")
@@ -160,7 +177,18 @@ AUDIT_CATEGORIES = {
 AUDIT_PAGE_SIZE = 20
 
 
+AUDIT_SORT_FIELDS = {
+    "occurred": ("occurred_at",),
+    "event": ("action",),
+    "actor": ("actor__username",),
+    "subject": ("subject__username",),
+    "scope": ("scope__label",),
+}
+
+
 class AuditFeedInput(DashboardInput):
+    ordering = ordering_field(AUDIT_SORT_FIELDS)
+
     actor = serializers.CharField(required=False, default="", allow_blank=True, max_length=150)
     category = serializers.ChoiceField(
         choices=list(AUDIT_CATEGORIES), required=False, default="", allow_blank=True
@@ -190,9 +218,18 @@ class AuditFeedView(APIView):
             events = events.filter(occurred_at__date__gte=data["date_from"])
         if data["date_to"]:
             events = events.filter(occurred_at__date__lte=data["date_to"])
+        if data["search"]:
+            term = data["search"]
+            events = events.filter(
+                Q(action__icontains=term)
+                | Q(actor__username__icontains=term)
+                | Q(subject__username__icontains=term)
+                | Q(scope__label__icontains=term)
+            )
+        order = sort_fields(data.get("ordering"), AUDIT_SORT_FIELDS, ["-occurred_at"])
         page = data["page"]
         rows = list(
-            events.select_related("actor", "subject", "scope").order_by("-occurred_at", "-id")[
+            events.select_related("actor", "subject", "scope").order_by(*order, "-id")[
                 (page - 1) * AUDIT_PAGE_SIZE : page * AUDIT_PAGE_SIZE
             ]
         )

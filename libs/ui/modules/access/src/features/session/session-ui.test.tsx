@@ -308,6 +308,19 @@ describe('unauthorized redirect and role access', () => {
     expect(studentHtml).not.toContain('<select');
   });
 
+  it('shows instructor courses in the sidebar for the course directory route', () => {
+    const nav = buildDefaultRoleNav('instructor', '/instructor/courses');
+    expect(nav.map((item) => item.href)).toEqual([
+      '/instructor',
+      '/instructor/courses',
+      '/instructor/gradebook',
+    ]);
+    expect(nav.find((item) => item.href === '/instructor/courses')).toMatchObject({
+      label: 'My courses',
+      active: true,
+    });
+  });
+
   it('builds coordinator governance nav items and marks active route', () => {
     const nav = buildDefaultRoleNav('coordinator', '/coordinator/approvals');
     expect(nav.map((item) => item.href)).toEqual([

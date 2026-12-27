@@ -202,10 +202,7 @@ describe('CatalogResourceTable', () => {
       }),
     );
     expect(html).toContain(
-      'aria-label="Edit CSE214 · Algorithms · 01 · 2026 · fall"',
-    );
-    expect(html).toContain(
-      'aria-label="Roster for CSE214 · Algorithms · 01 · 2026 · fall"',
+      'aria-label="Actions for CSE214 · Algorithms · 01 · 2026 · fall"',
     );
     expect(html).toContain('>CSE<');
   });
@@ -221,10 +218,9 @@ describe('OfferingRoster', () => {
         onClose: vi.fn(),
       }),
     );
-    expect(html).toContain('aria-label="Withdraw student 101"');
-    expect(html).toContain('aria-label="Re-enroll student 102"');
-    expect(html).not.toContain('Withdraw student 103');
-    expect(html).not.toContain('Re-enroll student 103');
+    expect(html).toContain('aria-label="Actions for student 101"');
+    expect(html).toContain('aria-label="Actions for student 102"');
+    expect(html).not.toContain('Actions for student 103');
   });
 
   it('shows empty state and error alerts when a roster mutation fails', () => {

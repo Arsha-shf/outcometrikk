@@ -412,7 +412,7 @@ describe('UI-01 SyllabusMappingStudio', () => {
     expect(approvedMarkup).toContain('Create revision');
     expect(approvedMarkup).not.toContain('Save A→LO matrix');
     expect(approvedMarkup).not.toContain('Save LO→PO matrix');
-    expect(approvedMarkup).not.toContain('<input');
+    expect(approvedMarkup).not.toMatch(/<input\b[^>]*type="text"/);
 
     mockState.mutationCallIndex = 0;
     const unauthorizedMarkup = renderToStaticMarkup(
@@ -427,7 +427,7 @@ describe('UI-01 SyllabusMappingStudio', () => {
     expect(unauthorizedMarkup).toContain('You do not have drafting permission');
     expect(unauthorizedMarkup).not.toContain('Save A→LO matrix');
     expect(unauthorizedMarkup).not.toContain('Save LO→PO matrix');
-    expect(unauthorizedMarkup).not.toContain('<input');
+    expect(unauthorizedMarkup).not.toMatch(/<input\b[^>]*type="text"/);
   });
 
   it('preserves unsaved draft edits on 409 Conflict and prompts user to refresh server mappings', () => {

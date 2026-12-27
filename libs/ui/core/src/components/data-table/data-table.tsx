@@ -36,6 +36,9 @@ export function DataTable({
   sort: sortProp,
   defaultSort = null,
   onSortChange,
+  filters: filtersProp,
+  defaultFilters = {},
+  onFiltersChange,
   search: searchProp,
   defaultSearch = '',
   onSearchChange,
@@ -54,6 +57,12 @@ export function DataTable({
     prop: sortProp,
     defaultProp: defaultSort,
     onChange: onSortChange,
+  });
+
+  const [filters, setFilters] = useControllableState({
+    prop: filtersProp,
+    defaultProp: defaultFilters,
+    onChange: onFiltersChange,
   });
 
   const [search, setSearchState] = useControllableState<string>({
@@ -87,6 +96,22 @@ export function DataTable({
     },
     [setSort],
   );
+
+  const setFilter = React.useCallback((key: string, value: string) => {
+    setFilters((current) => {
+      if ((current[key] ?? '') === value) return current;
+      const next = { ...current };
+      if (value) next[key] = value;
+      else delete next[key];
+      return next;
+    });
+    setPage(1);
+  }, [setFilters, setPage]);
+
+  const clearFilters = React.useCallback(() => {
+    setFilters({});
+    setPage(1);
+  }, [setFilters, setPage]);
 
   const setSearch = React.useCallback(
     (value: string) => {
@@ -139,6 +164,9 @@ export function DataTable({
       density: density ?? 'default',
       sort,
       toggleSort,
+      filters,
+      setFilter,
+      clearFilters,
       search,
       setSearch,
       selectedIds,
@@ -156,6 +184,9 @@ export function DataTable({
       density,
       sort,
       toggleSort,
+      filters,
+      setFilter,
+      clearFilters,
       search,
       setSearch,
       selectedIds,

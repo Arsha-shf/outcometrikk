@@ -7,7 +7,6 @@ export const TABS = [
   ['syllabus', 'Syllabus & assessments'],
   ['mapping', 'Mapping studio'],
   ['map', 'Outcome map'],
-  ['gradebook', 'Gradebook'],
   ['outcomes', 'Provisional outcomes'],
 ] as const;
 
@@ -132,6 +131,20 @@ export function formatGradeCell(
     case 'withdrawn':
       return 'Withdrawn';
   }
+}
+
+export function recentGradeActivity(grades: readonly GradeRecord[]) {
+  return [...grades]
+    .sort(
+      (first, second) =>
+        Date.parse(second.updated_at) - Date.parse(first.updated_at),
+    )
+    .slice(0, 3)
+    .map((grade) => ({
+      id: grade.id,
+      assessmentTitle: grade.assessment_title,
+      result: formatGradeCell(grade, grade.points_possible),
+    }));
 }
 
 /** Bands one assessment's scored grades; every other state is counted apart. */

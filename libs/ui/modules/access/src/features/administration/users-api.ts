@@ -1,3 +1,5 @@
+import type { DataTableSort } from '@outcometrik/ui';
+import { appendTableOrdering } from './table-ordering';
 import { ApiError, request } from '@outcometrik/api';
 import {
   isRecord,
@@ -76,12 +78,19 @@ export async function getGrants(
   scope: string,
   page: number,
   signal?: AbortSignal,
+  search = '',
+  kind = '',
+  sort?: DataTableSort | null,
 ) {
+  const params = new URLSearchParams({ scope, page: String(page) });
+  if (search) params.set('search', search);
+  if (kind) params.set('kind', kind);
+  appendTableOrdering(params, sort);
   return parseGrantList(
-    await request(
-      `/api/access/grants/?${new URLSearchParams({ scope, page: String(page) })}`,
-      { signal, cache: 'no-store' },
-    ),
+    await request(`/api/access/grants/?${params}`, {
+      signal,
+      cache: 'no-store',
+    }),
   );
 }
 

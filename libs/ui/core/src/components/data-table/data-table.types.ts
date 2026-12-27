@@ -13,6 +13,25 @@ export interface DataTableSort {
   direction: SortDirection;
 }
 
+export type DataTableFilters = Record<string, string>;
+export type DataTableFilterValue = string | number | boolean | readonly string[] | null | undefined;
+export type DataTableRowAccessor<T> = (row: T) => DataTableFilterValue;
+
+export interface DataTableFilterOption { value: string; label: string }
+export interface DataTableFilterProps extends Omit<React.ComponentProps<'div'>, 'children'> {
+  filterKey: string;
+  label: string;
+  options: readonly DataTableFilterOption[];
+  allLabel?: string;
+}
+export interface DataTableRowsOptions<T> {
+  rows: readonly T[];
+  getSearchText: (row: T) => string;
+  sortAccessors?: Record<string, (row: T) => string | number | null | undefined>;
+  filterAccessors?: Record<string, DataTableRowAccessor<T>>;
+}
+export interface DataTableRowsResult<T> { rows: T[]; filteredRows: T[]; totalCount: number; page: number }
+
 export type DataTableDensity = NonNullable<
   VariantProps<typeof dataTableVariants>['density']
 >;
@@ -21,6 +40,9 @@ export interface DataTableContextValue {
   density: DataTableDensity;
   sort: DataTableSort | null;
   toggleSort: (key: string) => void;
+  filters: DataTableFilters;
+  setFilter: (key: string, value: string) => void;
+  clearFilters: () => void;
   search: string;
   setSearch: (value: string) => void;
   selectedIds: string[];
@@ -40,6 +62,9 @@ export interface DataTableProps
   sort?: DataTableSort | null;
   defaultSort?: DataTableSort | null;
   onSortChange?: (sort: DataTableSort | null) => void;
+  filters?: DataTableFilters;
+  defaultFilters?: DataTableFilters;
+  onFiltersChange?: (filters: DataTableFilters) => void;
   search?: string;
   defaultSearch?: string;
   onSearchChange?: (search: string) => void;
@@ -119,4 +144,6 @@ export interface DataTableEmptyProps extends React.ComponentProps<'tr'> {
 
 export interface DataTablePaginationProps extends React.ComponentProps<'div'> {
   itemLabel?: string;
+  totalCount?: number;
+  page?: number;
 }

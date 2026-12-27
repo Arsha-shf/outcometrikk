@@ -1,11 +1,4 @@
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@outcometrik/ui';
+import { Button, RecordDataTable } from '@outcometrik/ui';
 import { nodeName, type MapEdge, type MapNode } from './graph';
 import type { MapViewProps } from './view-props';
 
@@ -61,64 +54,78 @@ export function chainRows({
   );
 }
 
-const HEADINGS = [
-  'Course',
-  'Assessment',
-  'Share of LO',
-  'Learning outcome',
-  'Weight to PO',
-  'Program outcome',
-];
-
 export default function TableView(props: MapViewProps) {
-  const { onSelect, selected } = props;
+  const rows = chainRows(props);
+  const course = (row: Row) => row.lo?.course || row.a?.node.course || 'None';
+  const name = (node?: MapNode) => (node ? nodeName(node) : 'Not mapped');
+  const cell = (node?: MapNode) =>
+    node ? (
+      <Button
+        type="button"
+        size="sm"
+        variant="link"
+        aria-pressed={props.selected === node.id}
+        onClick={() => props.onSelect(node.id)}
+      >
+        {nodeName(node)}
+      </Button>
+    ) : (
+      'Not mapped'
+    );
   return (
     <div className="h-full overflow-auto">
-      <Table>
-        <caption className="sr-only">
-          How assessments reach program outcomes
-        </caption>
-        <TableHeader>
-          <TableRow>
-            {HEADINGS.map((h) => (
-              <TableHead key={h}>{h}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {chainRows(props).map((r, index) => {
-            const cell = (n?: MapNode) =>
-              n ? (
-                <button
-                  type="button"
-                  aria-pressed={selected === n.id}
-                  className="rounded underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => onSelect(n.id)}
-                >
-                  {nodeName(n)}
-                </button>
-              ) : (
-                'Not mapped'
-              );
-            return (
-              <TableRow key={index}>
-                <TableCell>
-                  {r.lo?.course || r.a?.node.course || 'None'}
-                </TableCell>
-                <TableCell>{cell(r.a?.node)}</TableCell>
-                <TableCell className="tabular-nums">
-                  {r.a?.label || '—'}
-                </TableCell>
-                <TableCell>{cell(r.lo)}</TableCell>
-                <TableCell className="tabular-nums">
-                  {r.b?.label ?? '—'}
-                </TableCell>
-                <TableCell>{cell(r.po)}</TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <RecordDataTable
+        rows={rows}
+        caption="How assessments reach program outcomes"
+        itemLabel="links"
+        getRowId={(row) =>
+          JSON.stringify([row.a?.node.id, row.lo?.id, row.po?.id])
+        }
+        getSearchText={(row) =>
+          [
+            course(row),
+            name(row.a?.node),
+            name(row.lo),
+            name(row.po),
+            row.a?.label,
+            row.b?.label,
+          ].join(' ')
+        }
+        filters={[{ key: 'course', label: 'Course', value: course }]}
+        columns={[
+          { key: 'course', header: 'Course', value: course, cell: course },
+          {
+            key: 'assessment',
+            header: 'Assessment',
+            value: (r) => name(r.a?.node),
+            cell: (r) => cell(r.a?.node),
+          },
+          {
+            key: 'share',
+            header: 'Share of LO',
+            value: (r) => r.a?.label,
+            cell: (r) => r.a?.label || '—',
+          },
+          {
+            key: 'lo',
+            header: 'Learning outcome',
+            value: (r) => name(r.lo),
+            cell: (r) => cell(r.lo),
+          },
+          {
+            key: 'weight',
+            header: 'Weight to PO',
+            value: (r) => r.b?.label,
+            cell: (r) => r.b?.label ?? '—',
+          },
+          {
+            key: 'po',
+            header: 'Program outcome',
+            value: (r) => name(r.po),
+            cell: (r) => cell(r.po),
+          },
+        ]}
+      />
     </div>
   );
 }

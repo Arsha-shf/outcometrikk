@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import Link from 'next/link';
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  RecordDataTable,
+  DataTableRowActions,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  Button,
   RecordStateBadge,
 } from '@outcometrik/ui';
 import type { CoordinatorDashboardData } from './api';
@@ -14,6 +16,9 @@ import { scopedHref } from './helpers';
 import { ReleaseProgress, SyllabusCell } from './offering-cells';
 
 export function ReadinessMatrix({ data }: { data: CoordinatorDashboardData }) {
+  const [active, setActive] = useState<
+    CoordinatorDashboardData['offerings'][number] | null
+  >(null);
   const scope = { program: data.selected_program, term: data.selected_term };
   return (
     <section aria-labelledby="matrix-h" className="space-y-3">
@@ -33,61 +38,105 @@ export function ReadinessMatrix({ data }: { data: CoordinatorDashboardData }) {
           No offerings for this program in the selected term.
         </p>
       ) : (
-        <Table>
-          <TableCaption className="sr-only">
-            Readiness of each offering in the selected program and term
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Offering</TableHead>
-              <TableHead>Instructor</TableHead>
-              <TableHead>Syllabus</TableHead>
-              <TableHead>Grades released</TableHead>
-              <TableHead>Blocking absents</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {data.offerings.map((o) => (
-              <TableRow key={o.id}>
-                <TableCell className="font-medium">{o.label}</TableCell>
-                <TableCell>
-                  {o.instructors.join(', ') || 'Unassigned'}
-                </TableCell>
-                <TableCell>
-                  <SyllabusCell offering={o} />
-                </TableCell>
-                <TableCell>
-                  <ReleaseProgress grades={o.grades} label={o.label} />
-                </TableCell>
-                <TableCell className="tabular-nums">
-                  {o.grades.absent > 0 ? (
-                    <RecordStateBadge
-                      state="absent"
-                      label={`${o.grades.absent} absent`}
-                    />
-                  ) : (
-                    '0'
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Link
-                    className="underline"
-                    href={scopedHref('/coordinator/courses', {
-                      ...scope,
-                      q: o.label,
-                    })}
-                  >
-                    Inspect<span className="sr-only"> {o.label}</span>
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <RecordDataTable
+          rows={data.offerings}
+          caption="Readiness of each offering in the selected program and term"
+          itemLabel="offerings"
+          getRowId={(o) => o.id}
+          getSearchText={(o) =>
+            [o.label, o.course_title, ...o.instructors].join(' ')
+          }
+          filters={[
+            {
+              key: 'syllabus',
+              label: 'Syllabus',
+              value: (o) => o.syllabus_status,
+            },
+          ]}
+          columns={[
+            {
+              key: 'offering',
+              header: 'Offering',
+              value: (o) => o.label,
+              cell: (o) => o.label,
+              rowHeader: true,
+            },
+            {
+              key: 'instructor',
+              header: 'Instructor',
+              value: (o) => o.instructors.join(', '),
+              cell: (o) => o.instructors.join(', ') || 'Unassigned',
+            },
+            {
+              key: 'syllabus',
+              header: 'Syllabus',
+              value: (o) => o.syllabus_status,
+              cell: (o) => <SyllabusCell offering={o} />,
+            },
+            {
+              key: 'grades',
+              header: 'Grades released',
+              value: (o) =>
+                o.grades.total ? o.grades.released / o.grades.total : null,
+              cell: (o) => (
+                <ReleaseProgress grades={o.grades} label={o.label} />
+              ),
+            },
+            {
+              key: 'absent',
+              header: 'Blocking absents',
+              numeric: true,
+              value: (o) => o.grades.absent,
+              cell: (o) =>
+                o.grades.absent > 0 ? (
+                  <RecordStateBadge
+                    state="absent"
+                    label={`${o.grades.absent} absent`}
+                  />
+                ) : (
+                  '0'
+                ),
+            },
+            {
+              key: 'actions',
+              header: 'Actions',
+              cell: (o) => (
+                <DataTableRowActions
+                  label={`Actions for ${o.label}`}
+                  actions={[
+                    { label: 'Preview offering', onSelect: () => setActive(o) },
+                  ]}
+                />
+              ),
+            },
+          ]}
+        />
       )}
+      <Dialog open={!!active} onOpenChange={(open) => !open && setActive(null)}>
+        <DialogContent variant="drawer-right">
+          {active && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{active.label}</DialogTitle>
+                <DialogDescription>{active.course_title}</DialogDescription>
+              </DialogHeader>
+              <p>{active.instructors.join(', ') || 'Unassigned'}</p>
+              <SyllabusCell offering={active} />
+              <ReleaseProgress grades={active.grades} label={active.label} />
+              <Button asChild>
+                <Link
+                  href={scopedHref('/coordinator/courses', {
+                    ...scope,
+                    q: active.label,
+                  })}
+                >
+                  Open program course
+                </Link>
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

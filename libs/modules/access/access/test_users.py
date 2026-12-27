@@ -332,3 +332,27 @@ def test_import_rejects_bad_files_and_non_admins(world):
     assert client.post(url, import_body(offering, GOOD)).status_code == 403
     client.logout()
     assert client.post(url, import_body(offering, GOOD)).status_code == 403
+
+
+def test_grant_search_filters_and_sorts_before_pagination(world):
+    client, _, root, _, offering = world
+    for index in range(21):
+        user = person(f"filter-user-{index:02}", offering, "instructor")
+        DirectCapabilityGrant.objects.create(
+            user=user, scope=offering, capability_id="grades.release"
+        )
+
+    params = {
+        "scope": str(root.pk),
+        "search": "filter-user",
+        "ordering": "-grantee",
+        "kind": "offering",
+    }
+    first = client.get("/api/access/grants/", params)
+    assert first.status_code == 200
+    assert first.data["total"] == 21
+    assert first.data["results"][0]["user"]["username"] == "filter-user-20"
+    second = client.get("/api/access/grants/", {**params, "page": 2})
+    assert [row["user"]["username"] for row in second.data["results"]] == ["filter-user-00"]
+    assert client.get("/api/access/grants/", {**params, "kind": "program"}).data["total"] == 0
+    assert client.get("/api/access/grants/", {**params, "ordering": "unknown"}).status_code == 400

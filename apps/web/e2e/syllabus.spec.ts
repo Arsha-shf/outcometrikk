@@ -100,7 +100,8 @@ test('instructor creates and edits syllabus configuration', async ({
     return route.fulfill({ json: syllabus });
   });
   await page.goto('/instructor');
-  await page.getByRole('button', { name: 'Syllabus & mapping' }).click();
+  await page.getByRole('button', { name: 'Actions for CSE301' }).click();
+  await page.getByRole('menuitem', { name: 'Syllabus & mapping' }).click();
   await expect(page.getByText('No syllabus versions yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Create draft' }).click();
   const outcome = page

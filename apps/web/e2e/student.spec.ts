@@ -225,12 +225,14 @@ test('student reports list manifest hashes and exports', async ({ page }) => {
   const response = await page.goto('/student/reports');
   expect(response?.status()).toBe(200);
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
+  await page.getByRole('button', { name: /^Export actions for/ }).click();
   await expect(
-    page.getByRole('button', { name: /^Export CSV for/ }),
+    page.getByRole('menuitem', { name: 'Export CSV' }),
   ).toBeEnabled();
   await expect(
-    page.getByRole('button', { name: /^Export PDF for/ }),
+    page.getByRole('menuitem', { name: 'Export PDF' }),
   ).toBeEnabled();
+  await page.keyboard.press('Escape');
   await expect(
     page.getByText(HASH.slice(0, 12), { exact: false }),
   ).toBeVisible();

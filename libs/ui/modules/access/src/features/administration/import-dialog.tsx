@@ -13,12 +13,7 @@ import {
   Input,
   NativeSelect,
   NativeSelectOption,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  RecordDataTable,
 } from '@outcometrik/ui';
 import type { Dashboard } from './types';
 import { FormError, Modal } from './forms';
@@ -45,43 +40,68 @@ function Preview({ report }: { report: ImportReport }) {
           </AlertDescription>
         </Alert>
       )}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Row</TableHead>
-            <TableHead scope="col">Username</TableHead>
-            <TableHead scope="col">Email</TableHead>
-            <TableHead scope="col">Role</TableHead>
-            <TableHead scope="col">Result</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {report.rows.map((row) => (
-            <TableRow key={row.row}>
-              <TableCell>{row.row}</TableCell>
-              <TableCell>{row.username || '—'}</TableCell>
-              <TableCell>{row.email || '—'}</TableCell>
-              <TableCell>
-                <code className="font-mono text-xs">{row.role || '—'}</code>
-              </TableCell>
-              <TableCell>
-                {row.errors.length ? (
-                  <div className="flex flex-col gap-1">
-                    <StatusDot tone="invalid">Invalid</StatusDot>
-                    <ul className="list-disc pl-5 text-xs text-muted-foreground">
-                      {row.errors.map((error) => (
-                        <li key={error}>{error}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <StatusDot tone="active">Valid</StatusDot>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <RecordDataTable
+        rows={report.rows}
+        itemLabel="import rows"
+        getRowId={(row) => row.row}
+        getSearchText={(row) =>
+          [row.row, row.username, row.email, row.role, ...row.errors].join(' ')
+        }
+        filters={[
+          {
+            key: 'result',
+            label: 'Result',
+            value: (row) => (row.errors.length ? 'Invalid' : 'Valid'),
+          },
+        ]}
+        columns={[
+          {
+            key: 'row',
+            header: 'Row',
+            value: (row) => row.row,
+            numeric: true,
+            cell: (row) => row.row,
+          },
+          {
+            key: 'username',
+            header: 'Username',
+            value: (row) => row.username,
+            cell: (row) => row.username || '—',
+          },
+          {
+            key: 'email',
+            header: 'Email',
+            value: (row) => row.email,
+            cell: (row) => row.email || '—',
+          },
+          {
+            key: 'role',
+            header: 'Role',
+            value: (row) => row.role,
+            cell: (row) => (
+              <code className="font-mono text-xs">{row.role || '—'}</code>
+            ),
+          },
+          {
+            key: 'result',
+            header: 'Result',
+            value: (row) => row.errors.length,
+            cell: (row) =>
+              row.errors.length ? (
+                <div className="flex flex-col gap-1">
+                  <StatusDot tone="invalid">Invalid</StatusDot>
+                  <ul className="list-disc pl-5 text-xs text-muted-foreground">
+                    {row.errors.map((error) => (
+                      <li key={error}>{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <StatusDot tone="active">Valid</StatusDot>
+              ),
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -425,3 +425,26 @@ def test_audit_feed_denies_non_admins_and_other_institutions(audit_world):
     client.logout()
     assert feed(client, root).status_code == 403
     assert client.get("/api/access/audit-feed/", {"scope": str(program.pk)}).status_code == 403
+
+
+def test_audit_feed_search_and_ordering(institution):
+    client, actor, root, _, offering = institution
+    for action in ("z.created", "a.created", "unrelated"):
+        AuditEvent.objects.create(actor=actor, scope=offering, action=action)
+    response = client.get(
+        "/api/access/audit-feed/", {"scope": str(root.pk), "search": "created", "ordering": "event"}
+    )
+    assert response.status_code == 200
+    assert [entry["action"] for entry in response.data["results"]] == ["a.created", "z.created"]
+
+
+def test_people_order_across_scoped_role_results(institution):
+    client, _, root, _, offering = institution
+    for username, first_name in (("aa", "Zane"), ("zz", "Ada")):
+        user = get_user_model().objects.create_user(username, first_name=first_name)
+        RoleAssignment.objects.create(user=user, scope=offering, role_id="student")
+    response = client.get(
+        "/api/access/dashboard/", {"scope": str(root.pk), "ordering": "person", "role": "student"}
+    )
+    assert response.status_code == 200
+    assert [user["first_name"] for user in response.data["users"]] == ["Ada", "Zane"]

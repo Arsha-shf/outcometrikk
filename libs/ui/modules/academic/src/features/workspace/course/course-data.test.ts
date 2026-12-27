@@ -36,7 +36,7 @@ function makeGrade(
 describe('course-data helpers', () => {
   it('resolves valid tabs, aliases publications to outcomes, and falls back to overview', () => {
     expect(resolveTab('students')).toBe('students');
-    expect(resolveTab('gradebook')).toBe('gradebook');
+    expect(resolveTab('gradebook')).toBe('overview');
     expect(resolveTab('publications')).toBe('outcomes');
     expect(resolveTab('unknown')).toBe('overview');
     expect(resolveTab(null)).toBe('overview');

@@ -17,7 +17,13 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .administration import DashboardInput, create_account, selected_scopes
+from .administration import (
+    DashboardInput,
+    create_account,
+    ordering_field,
+    selected_scopes,
+    sort_fields,
+)
 from .identity import scope_data, user_data
 from .models import (
     AuditEvent,
@@ -52,18 +58,43 @@ def no_store(response):
     return response
 
 
+GRANT_SORT_FIELDS = {
+    "grantee": ("user__first_name", "user__last_name", "user__username"),
+    "capability": ("capability_id",),
+    "scope": ("scope__label",),
+}
+
+
+class GrantListInput(DashboardInput):
+    ordering = ordering_field(GRANT_SORT_FIELDS)
+    kind = serializers.ChoiceField(choices=Scope.Kind.values, required=False)
+
+
 class GrantListView(APIView):
     """Active direct capability grants in an institution, newest first."""
 
     def get(self, request):
-        serializer = DashboardInput(data=request.query_params)
+        serializer = GrantListInput(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         scopes = selected_scopes(request.user, data["scope"])
         grants = DirectCapabilityGrant.objects.filter(scope__in=scopes, revoked_at__isnull=True)
+        if data["search"]:
+            term = data["search"]
+            grants = grants.filter(
+                Q(user__username__icontains=term)
+                | Q(user__email__icontains=term)
+                | Q(user__first_name__icontains=term)
+                | Q(user__last_name__icontains=term)
+                | Q(scope__label__icontains=term)
+                | Q(capability__code__icontains=term)
+            )
+        if data.get("kind"):
+            grants = grants.filter(scope__kind=data["kind"])
+        order = sort_fields(data.get("ordering"), GRANT_SORT_FIELDS, ["-created_at"])
         page = data["page"]
         rows = list(
-            grants.select_related("user", "scope").order_by("-created_at", "-id")[
+            grants.select_related("user", "scope").order_by(*order, "-id")[
                 (page - 1) * PAGE_SIZE : page * PAGE_SIZE
             ]
         )

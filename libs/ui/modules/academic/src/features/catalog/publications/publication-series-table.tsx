@@ -1,7 +1,7 @@
 'use client';
 
-import { memo } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { memo, useState } from 'react';
+
 import {
   Button,
   Card,
@@ -15,13 +15,13 @@ import {
   EmptyTitle,
   Skeleton,
   StatusDot,
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  RecordDataTable,
+  DataTableRowActions,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogContent,
+  DialogDescription,
   type QueryLike,
 } from '@outcometrik/ui';
 import { StaleTag } from '../../status-tags';
@@ -44,6 +44,7 @@ export const PublicationSeriesTable = memo(function PublicationSeriesTable({
   publicationsQuery,
   publications,
 }: PublicationSeriesTableProps) {
+  const [preview, setPreview] = useState<GovernancePublication | null>(null);
   return (
     <Card className="border-border bg-card shadow-[var(--shadow-sm)]">
       <CardHeader className="border-b border-border/70 pb-4">
@@ -83,95 +84,170 @@ export const PublicationSeriesTable = memo(function PublicationSeriesTable({
           </AcademicQuery.Empty>
 
           <AcademicQuery.Ready>
-            <div className="overflow-x-auto rounded-[var(--radius-card,10px)] border border-border">
-              <Table>
-                <TableCaption className="pb-3">
-                  Immutable publication series for the selected program.
-                </TableCaption>
-                <TableHeader className="bg-[var(--surface-subtle)]">
-                  <TableRow>
-                    <TableHead scope="col">Series</TableHead>
-                    <TableHead scope="col">Scope &amp; term</TableHead>
-                    <TableHead scope="col">PO-Set</TableHead>
-                    <TableHead scope="col">Audience</TableHead>
-                    <TableHead scope="col">Freshness</TableHead>
-                    <TableHead scope="col">Published at</TableHead>
-                    <TableHead scope="col">Manifest hash</TableHead>
-                    <TableHead scope="col" className="text-right">
-                      Inspect
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {publications.map((pub) => {
+            <RecordDataTable
+              rows={publications}
+              caption="Immutable publication series for the selected program."
+              itemLabel="publications"
+              getRowId={(pub) => pub.id}
+              getSearchText={(pub) =>
+                [
+                  pub.id,
+                  pub.series_version,
+                  pub.po_set_version,
+                  pub.offering_label,
+                  pub.term_label,
+                  pub.audience,
+                  pub.input_hash,
+                  pub.published_at,
+                ].join(' ')
+              }
+              filters={[
+                {
+                  key: 'audience',
+                  label: 'Audience',
+                  value: (pub) => pub.audience,
+                },
+                {
+                  key: 'freshness',
+                  label: 'Freshness',
+                  value: (pub) =>
+                    resolvePublicationFreshness(pub, publications),
+                },
+              ]}
+              columns={[
+                {
+                  key: 'series',
+                  header: 'Series',
+                  rowHeader: true,
+                  value: (pub) => pub.series_version,
+                  cell: (pub) => (
+                    <span>
+                      Series v{pub.series_version}
+                      <small className="block text-muted-foreground">
+                        {pub.id.slice(0, 8)}
+                      </small>
+                    </span>
+                  ),
+                },
+                {
+                  key: 'scope',
+                  header: 'Scope & term',
+                  value: (pub) => pub.offering_label ?? 'Program cumulative',
+                  cell: (pub) => (
+                    <span>
+                      {pub.offering_label ?? 'Program cumulative'}
+                      <small className="block text-muted-foreground">
+                        {pub.term_label ?? 'All terms'}
+                      </small>
+                    </span>
+                  ),
+                },
+                {
+                  key: 'po',
+                  header: 'PO-Set',
+                  value: (pub) => pub.po_set_version,
+                  cell: (pub) => `PO-Set v${pub.po_set_version}`,
+                },
+                {
+                  key: 'audience',
+                  header: 'Audience',
+                  value: (pub) => pub.audience,
+                  cell: (pub) => pub.audience,
+                },
+                {
+                  key: 'freshness',
+                  header: 'Freshness',
+                  value: (pub) =>
+                    resolvePublicationFreshness(pub, publications),
+                  cell: (pub) => {
                     const freshness = resolvePublicationFreshness(
                       pub,
                       publications,
                     );
-                    return (
-                      <TableRow key={pub.id}>
-                        <th
-                          scope="row"
-                          className="tabular-mono p-2.5 text-left align-middle font-semibold whitespace-nowrap"
-                        >
-                          Series v{pub.series_version}
-                          <span className="block text-[11px] font-normal text-muted-foreground">
-                            {pub.id.slice(0, 8)}
-                          </span>
-                        </th>
-                        <TableCell className="text-xs">
-                          <span className="font-medium">
-                            {pub.offering_label ?? 'Program cumulative'}
-                          </span>
-                          <span className="block text-muted-foreground">
-                            {pub.term_label ?? 'All terms'}
-                          </span>
-                        </TableCell>
-                        <TableCell className="tabular-mono text-xs">
-                          PO-Set v{pub.po_set_version}
-                        </TableCell>
-                        <TableCell className="text-xs capitalize">
-                          {pub.audience}
-                        </TableCell>
-                        <TableCell>
-                          {freshness === 'current' ? (
-                            <StatusDot variant="success" label="Current" />
-                          ) : freshness === 'stale' ? (
-                            <StaleTag label="Stale" />
-                          ) : (
-                            <StatusDot variant="neutral" label="Historical" />
-                          )}
-                        </TableCell>
-                        <TableCell className="tabular-mono text-xs text-muted-foreground whitespace-nowrap">
-                          {pub.published_at
-                            ? pub.published_at.slice(0, 16).replace('T', ' ')
-                            : '—'}
-                        </TableCell>
-                        <TableCell
-                          className="tabular-mono text-xs text-muted-foreground"
-                          title={pub.input_hash}
-                        >
-                          {shortHash(pub.input_hash)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button asChild variant="ghost" size="sm">
-                            <a
-                              href={`/coordinator/analytics?program=${encodeURIComponent(pub.program)}&publication=${encodeURIComponent(pub.id)}`}
-                            >
-                              Analytics
-                              <ArrowUpRight
-                                className="size-3.5"
-                                aria-hidden="true"
-                              />
-                            </a>
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                    if (freshness === 'current')
+                      return <StatusDot variant="success" label="Current" />;
+                    if (freshness === 'stale')
+                      return <StaleTag label="Stale" />;
+                    return <StatusDot variant="neutral" label="Historical" />;
+                  },
+                },
+                {
+                  key: 'published',
+                  header: 'Published at',
+                  value: (pub) => pub.published_at,
+                  cell: (pub) =>
+                    pub.published_at?.slice(0, 16).replace('T', ' ') ?? '—',
+                },
+                {
+                  key: 'hash',
+                  header: 'Manifest hash',
+                  value: (pub) => pub.input_hash,
+                  cell: (pub) => (
+                    <span title={pub.input_hash}>
+                      {shortHash(pub.input_hash)}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'actions',
+                  header: 'Actions',
+                  cell: (pub) => (
+                    <DataTableRowActions
+                      label={`Actions for series v${pub.series_version}`}
+                      actions={[
+                        {
+                          label: 'Preview publication',
+                          onSelect: () => setPreview(pub),
+                        },
+                      ]}
+                    />
+                  ),
+                },
+              ]}
+            />
+            <Dialog
+              open={!!preview}
+              onOpenChange={(open) => !open && setPreview(null)}
+            >
+              <DialogContent variant="drawer-right">
+                {preview && (
+                  <>
+                    <DialogHeader>
+                      <DialogTitle>
+                        Series v{preview.series_version}
+                      </DialogTitle>
+                      <DialogDescription>
+                        {preview.offering_label ?? 'Program cumulative'} ·{' '}
+                        {preview.term_label ?? 'All terms'}
+                      </DialogDescription>
+                    </DialogHeader>
+                    <dl className="grid gap-2 text-sm">
+                      <div>
+                        <dt>Audience</dt>
+                        <dd>{preview.audience}</dd>
+                      </div>
+                      <div>
+                        <dt>PO set</dt>
+                        <dd>Version {preview.po_set_version}</dd>
+                      </div>
+                      <div>
+                        <dt>Manifest hash</dt>
+                        <dd className="break-all font-mono">
+                          {preview.input_hash}
+                        </dd>
+                      </div>
+                    </dl>
+                    <Button asChild>
+                      <a
+                        href={`/coordinator/analytics?program=${encodeURIComponent(preview.program)}&publication=${encodeURIComponent(preview.id)}`}
+                      >
+                        Open full analytics
+                      </a>
+                    </Button>
+                  </>
+                )}
+              </DialogContent>
+            </Dialog>
           </AcademicQuery.Ready>
         </AcademicQuery>
       </CardContent>

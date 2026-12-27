@@ -1,4 +1,4 @@
-import type { DataTableSort } from './data-table.types';
+import type { DataTableFilterValue, DataTableFilters, DataTableSort } from './data-table.types';
 
 /** Pure helper to advance a sort cycle (`none` -> `asc` -> `desc` -> `none`). */
 export function nextSortState(
@@ -47,4 +47,25 @@ export function paginateDataRows<T>(
   const safePage = Math.max(1, page);
   const start = (safePage - 1) * pageSize;
   return rows.slice(start, start + pageSize);
+}
+
+export function filterDataRows<T>(
+  rows: readonly T[],
+  search: string,
+  getSearchText: (row: T) => string,
+  filters: DataTableFilters,
+  accessors: Record<string, (row: T) => DataTableFilterValue>,
+): T[] {
+  const needle = search.trim().toLocaleLowerCase();
+  const active = Object.entries(filters).filter(([, value]) => value);
+  return rows.filter((row) => {
+    if (needle && !getSearchText(row).toLocaleLowerCase().includes(needle)) return false;
+    return active.every(([key, selected]) => {
+      const accessor = accessors[key];
+      if (!accessor) return true;
+      const value = accessor(row);
+      if (Array.isArray(value)) return value.some((item) => item.toLocaleLowerCase() === selected.toLocaleLowerCase());
+      return value !== null && value !== undefined && String(value).toLocaleLowerCase() === selected.toLocaleLowerCase();
+    });
+  });
 }

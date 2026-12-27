@@ -9,9 +9,11 @@ import {
 } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { Button } from '../button';
+import { NativeSelect, NativeSelectOption } from '../native-select';
 import { useDataTable } from './data-table.context';
 import type {
   DataTableEmptyProps,
+  DataTableFilterProps,
   DataTablePaginationProps,
   DataTableSearchProps,
   DataTableSelectAllProps,
@@ -82,6 +84,31 @@ export function DataTableSearch({
       )}
     </div>
   );
+}
+
+export function DataTableFilter({
+  filterKey,
+  label,
+  options,
+  allLabel = `All ${label.toLocaleLowerCase()}`,
+  className,
+  ...props
+}: DataTableFilterProps) {
+  const { filters, setFilter } = useDataTable();
+  return (
+    <div data-slot="data-table-filter" className={cn('min-w-32', className)} {...props}>
+      <NativeSelect size="sm" aria-label={label} value={filters[filterKey] ?? ''} onChange={(event) => setFilter(filterKey, event.target.value)}>
+        <NativeSelectOption value="">{allLabel}</NativeSelectOption>
+        {options.map((option) => <NativeSelectOption key={option.value} value={option.value}>{option.label}</NativeSelectOption>)}
+      </NativeSelect>
+    </div>
+  );
+}
+
+export function DataTableClearFilters({ children = 'Reset filters', ...props }: React.ComponentProps<'button'>) {
+  const { filters, clearFilters } = useDataTable();
+  if (!Object.values(filters).some(Boolean)) return null;
+  return <Button type="button" variant="ghost" size="xs" onClick={clearFilters} {...props}>{children}</Button>;
 }
 
 /** Select-all header checkbox supporting mixed indeterminate selection across pages. */
@@ -168,20 +195,25 @@ export function DataTableEmpty({
 export function DataTablePagination({
   className,
   itemLabel = 'records',
+  totalCount: totalCountProp,
+  page: pageProp,
   ...props
 }: DataTablePaginationProps) {
   const {
     page,
     pageSize,
     totalCount,
-    totalPages,
     setPage,
     selectedIds,
     clearSelection,
   } = useDataTable();
 
-  const start = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
-  const end = Math.min(totalCount, page * pageSize);
+  const resolvedTotalCount = totalCountProp ?? totalCount;
+  const totalPages = Math.max(1, Math.ceil(resolvedTotalCount / Math.max(1, pageSize)));
+  const currentPage = Math.min(pageProp ?? page, totalPages);
+
+  const start = resolvedTotalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const end = Math.min(resolvedTotalCount, currentPage * pageSize);
 
   return (
     <div
@@ -194,9 +226,9 @@ export function DataTablePagination({
     >
       <div className="flex flex-wrap items-center gap-2">
         <p className="tabular-mono">
-          {totalCount === 0
+          {resolvedTotalCount === 0
             ? `0 ${itemLabel}`
-            : `Showing ${start}–${end} of ${totalCount} ${itemLabel}`}
+            : `Showing ${start}–${end} of ${resolvedTotalCount} ${itemLabel}`}
         </p>
         {selectedIds.length > 0 && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-primary)]">
@@ -217,8 +249,8 @@ export function DataTablePagination({
           type="button"
           variant="outline"
           size="xs"
-          disabled={page <= 1}
-          onClick={() => setPage(Math.max(1, page - 1))}
+          disabled={currentPage <= 1}
+          onClick={() => setPage(Math.max(1, currentPage - 1))}
           aria-label="Previous page"
           className="h-7 px-2 text-xs"
         >
@@ -226,14 +258,14 @@ export function DataTablePagination({
           Previous
         </Button>
         <span className="tabular-mono rounded-md bg-[var(--surface-tray,var(--muted))]/75 px-2.5 py-1 text-[11px] font-medium text-foreground">
-          Page {page} of {totalPages}
+          Page {currentPage} of {totalPages}
         </span>
         <Button
           type="button"
           variant="outline"
           size="xs"
-          disabled={page >= totalPages}
-          onClick={() => setPage(Math.min(totalPages, page + 1))}
+          disabled={currentPage >= totalPages}
+          onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
           aria-label="Next page"
           className="h-7 px-2 text-xs"
         >

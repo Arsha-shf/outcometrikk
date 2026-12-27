@@ -5,14 +5,7 @@ import { BookOpenIcon } from 'lucide-react';
 import { errorMessage } from '@outcometrik/access';
 import {
   Badge,
-  DataTable,
-  DataTableBody,
-  DataTableCell,
-  DataTableContainer,
-  DataTableContent,
-  DataTableHead,
-  DataTableHeader,
-  DataTableRow,
+  RecordDataTable,
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -33,6 +26,19 @@ import { RoleAccessGate, useRoleAccess } from '../role-access';
 import { getStudentWorkspace, type StudentCourse } from './api';
 import { buildAssessmentRows } from './student-course-rows';
 import { getStudentEligibility } from './student-eligibility';
+
+function renderGradeResult(result: string) {
+  switch (result) {
+    case 'Absent':
+      return <RecordStateBadge state="absent" />;
+    case 'Withdrawn':
+      return <RecordStateBadge state="withdrawn" />;
+    case 'Exempt':
+      return <RecordStateBadge state="exempt" />;
+    default:
+      return result;
+  }
+}
 
 function CourseGrades({
   course,
@@ -96,44 +102,56 @@ function CourseGrades({
           No assessments are published for this course yet.
         </p>
       ) : (
-        <DataTable density="comfortable" totalCount={rows.length}>
-          <DataTableContainer>
-            <DataTableContent
-              aria-label={`Assessments for ${course.course_code}`}
-            >
-              <DataTableHeader>
-                <DataTableRow interactive={false}>
-                  <DataTableHead>Assessment</DataTableHead>
-                  <DataTableHead numeric>Result</DataTableHead>
-                  <DataTableHead numeric>Normalized (0–100)</DataTableHead>
-                </DataTableRow>
-              </DataTableHeader>
-              <DataTableBody>
-                {rows.map((row) => (
-                  <DataTableRow key={row.id}>
-                    <DataTableCell>{row.title}</DataTableCell>
-                    <DataTableCell numeric>
-                      {row.kind === 'pending' ? (
-                        <Badge variant="outline">{row.result}</Badge>
-                      ) : row.result === 'Absent' ? (
-                        <RecordStateBadge state="absent" />
-                      ) : row.result === 'Exempt' ? (
-                        <RecordStateBadge state="exempt" />
-                      ) : row.result === 'Withdrawn' ? (
-                        <RecordStateBadge state="withdrawn" />
-                      ) : (
-                        row.result
-                      )}
-                    </DataTableCell>
-                    <DataTableCell numeric>
-                      {row.normalized ?? '—'}
-                    </DataTableCell>
-                  </DataTableRow>
-                ))}
-              </DataTableBody>
-            </DataTableContent>
-          </DataTableContainer>
-        </DataTable>
+        <RecordDataTable
+          rows={rows}
+          caption={`Assessments for ${course.course_code}`}
+          itemLabel="assessments"
+          getRowId={(row) => row.id}
+          getSearchText={(row) =>
+            [row.title, row.result, row.normalized].join(' ')
+          }
+          filters={[
+            {
+              key: 'kind',
+              label: 'Result type',
+              value: (row) => row.kind,
+              options: [
+                { value: 'scored', label: 'Scored' },
+                { value: 'pending', label: 'Pending release' },
+                { value: 'state', label: 'Other grade states' },
+              ],
+            },
+          ]}
+          columns={[
+            {
+              key: 'title',
+              header: 'Assessment',
+              rowHeader: true,
+              value: (row) => row.title,
+              cell: (row) => row.title,
+            },
+            {
+              key: 'result',
+              header: 'Result',
+              numeric: true,
+              value: (row) => row.result,
+              cell: (row) =>
+                row.kind === 'pending' ? (
+                  <Badge variant="outline">{row.result}</Badge>
+                ) : (
+                  renderGradeResult(row.result)
+                ),
+            },
+            {
+              key: 'normalized',
+              header: 'Normalized (0–100)',
+              numeric: true,
+              value: (row) =>
+                row.normalized === null ? null : Number(row.normalized),
+              cell: (row) => row.normalized ?? '—',
+            },
+          ]}
+        />
       )}
       <p className="text-xs text-muted-foreground">
         <a href="/student" className="underline underline-offset-2">

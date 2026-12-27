@@ -1,3 +1,5 @@
+import type { DataTableSort } from '@outcometrik/ui';
+import { appendTableOrdering } from './table-ordering';
 import { ApiError, request } from '@outcometrik/api';
 import { isRecord, isScope, type Scope } from '../session/api';
 
@@ -93,14 +95,16 @@ export async function getAuditFeed(
   filters: AuditFilters,
   page: number,
   signal?: AbortSignal,
+  search = '',
+  sort?: DataTableSort | null,
 ) {
+  const params = auditFeedParams(scope, filters, page);
+  if (search) params.set('search', search);
+  appendTableOrdering(params, sort);
   return parseAuditFeed(
-    await request(
-      `/api/access/audit-feed/?${auditFeedParams(scope, filters, page)}`,
-      {
-        signal,
-        cache: 'no-store',
-      },
-    ),
+    await request(`/api/access/audit-feed/?${params}`, {
+      signal,
+      cache: 'no-store',
+    }),
   );
 }
