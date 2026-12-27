@@ -1,0 +1,116 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { ApiError, request } from '@outcometrik/api';
+import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from '@outcometrik/ui';
+import { AcademicQuery } from '../../academic-query';
+
+export interface Score {
+  id: string;
+  level: 'lo' | 'course_po' | 'cumulative_po';
+  student: number;
+  outcome_code: string;
+  value: string | null;
+  status: string;
+}
+
+/** Runs (or replays) the offering calculation and reads its scores. */
+function useCourseScores(offeringId: string) {
+  return useQuery({
+    queryKey: ['academic', 'course-scores', offeringId],
+    queryFn: async ({ signal }) => {
+      const run = (await request('/api/v1/calculation-runs/offering/', {
+        method: 'POST',
+        body: { offering: offeringId },
+        signal,
+      })) as { id: string };
+      const scores: unknown = await request(
+        `/api/v1/calculation-runs/${encodeURIComponent(run.id)}/scores/`,
+        { signal, cache: 'no-store' },
+      );
+      if (!Array.isArray(scores)) throw new ApiError('unexpected', 200);
+      return scores as Score[];
+    },
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+/** Mean per outcome over the students who have a score. */
+export function averageByOutcome(scores: Score[]) {
+  const groups = new Map<string, number[]>();
+  for (const s of scores) {
+    const values = groups.get(s.outcome_code) ?? [];
+    if (s.value !== null) values.push(Number(s.value));
+    groups.set(s.outcome_code, values);
+  }
+  return [...groups]
+    .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(([code, values]) => ({
+      code,
+      count: values.length,
+      mean: values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null,
+    }));
+}
+
+function Bars({ title, scores }: { title: string; scores: Score[] }) {
+  const rows = averageByOutcome(scores);
+  return (
+    <section className="space-y-2">
+      <h3 className="font-semibold">{title}</h3>
+      {rows.length === 0 && <p className="text-sm">No scores yet.</p>}
+      {rows.map((r) => (
+        <div key={r.code} className="space-y-1 text-sm">
+          <p>
+            {r.code}: {r.mean === null ? 'no score' : `${r.mean.toFixed(1)}% (average of ${r.count})`}
+          </p>
+          <div aria-hidden className="h-3 overflow-hidden rounded bg-muted">
+            <div className="h-full bg-primary" style={{ width: `${r.mean ?? 0}%` }} />
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+export function CourseScores({ offeringId, studentId, poOnly }: {
+  offeringId: string;
+  studentId?: number;
+  poOnly?: boolean;
+}) {
+  const query = useCourseScores(offeringId);
+  return (
+    <AcademicQuery query={query}>
+      <AcademicQuery.Loading>
+        <Skeleton className="h-32 w-full" />
+      </AcademicQuery.Loading>
+      <AcademicQuery.Error title="Provisional scores could not be calculated">
+        {(_error, message) => (
+          <Alert variant="destructive" role="alert">
+            <AlertTitle>Provisional scores could not be calculated</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{message}</span>
+              <Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()}>
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+      </AcademicQuery.Error>
+      <AcademicQuery.Ready>
+        {() => {
+          const rows = (query.data ?? []).filter(
+            (s) => studentId === undefined || s.student === studentId,
+          );
+          return (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">Provisional. Not published to students.</p>
+              {!poOnly && <Bars title="Learning outcomes" scores={rows.filter((s) => s.level === 'lo')} />}
+              <Bars title="Program outcomes" scores={rows.filter((s) => s.level === 'course_po')} />
+            </div>
+          );
+        }}
+      </AcademicQuery.Ready>
+    </AcademicQuery>
+  );
+}

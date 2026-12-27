@@ -48,6 +48,8 @@ class InstructorWorkspaceController(APIView):
                                 "student_number": student_numbers.get(
                                     (offering.program_id, enrollment.student_id)
                                 ),
+                                "student_id": enrollment.student_id,
+                                "email": enrollment.student.email,
                             }
                             for enrollment in rosters.get(offering.pk, [])
                         ],

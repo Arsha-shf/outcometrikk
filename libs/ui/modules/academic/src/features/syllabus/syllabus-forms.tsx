@@ -25,6 +25,7 @@ export function OutcomeForm({
     const data = new FormData(event.currentTarget);
     save({
       code: data.get('code'),
+      title: data.get('title'),
       description: data.get('description'),
       order: Number(data.get('order')),
     });
@@ -43,6 +44,7 @@ export function OutcomeForm({
           {value ? 'Save outcome' : 'Add outcome'}
         </Button>
       </div>
+      <label className="text-xs">Title <Input name="title" maxLength={255} defaultValue={value?.title} /></label>
 
       <div className="grid gap-2 sm:grid-cols-12">
         <Field className="sm:col-span-3">
@@ -111,6 +113,9 @@ export function AssessmentForm({
     save({
       code: data.get('code'),
       kind: data.get('kind'),
+      name: data.get('name'),
+      due_date: data.get('due_date') || null,
+      is_released: data.has('is_released'),
       order: Number(data.get('order')),
       max_points: data.get('max_points'),
       is_required: data.has('is_required'),
@@ -130,6 +135,11 @@ export function AssessmentForm({
         <Button type="submit" size="sm" variant="outline" disabled={pending}>
           {value ? 'Save assessment' : 'Add assessment'}
         </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs">
+        <label>Name <Input name="name" maxLength={255} defaultValue={value?.name} /></label>
+        <label>Due date <Input type="date" name="due_date" defaultValue={value?.due_date ?? ''} /></label>
+        <label><input type="checkbox" name="is_released" defaultChecked={value?.is_released} /> Released</label>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-12">

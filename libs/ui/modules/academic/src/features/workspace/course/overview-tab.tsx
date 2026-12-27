@@ -3,6 +3,8 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
+import type { Syllabus } from '../../syllabus/api';
+import { CourseScores } from './scores';
 import type { InstructorOffering } from '../api';
 import {
   groupGradesByAssessment,
@@ -21,7 +23,9 @@ export function OverviewTab({
   offering,
   assessments,
   grades,
+  syllabus,
 }: {
+  syllabus?: Syllabus;
   offering: InstructorOffering;
   assessments: ApprovedAssessment[];
   grades: GradeRecord[];
@@ -57,6 +61,25 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
+      <CourseScores offeringId={offering.id} poOnly />
+      <section className="space-y-2">
+        <h2 className="font-semibold">Syllabus assessments</h2>
+        {!syllabus && <p className="text-sm">No approved syllabus to show.</p>}
+        <ul className="divide-y">
+          {syllabus?.assessments.map((a) => (
+            <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+              <span>
+                <span aria-hidden className={`mr-2 inline-block size-2 rounded-full ${a.is_released ? 'bg-primary' : 'bg-muted-foreground'}`} />
+                {a.name || a.code}
+                <span className="sr-only">{a.is_released ? ' (released)' : ' (not released)'}</span>
+              </span>
+              <span className="text-muted-foreground">
+                {a.kind}, {a.max_points} points, {a.due_date ? `due ${a.due_date}` : 'no due date'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="space-y-3">
         <h2 className="font-semibold">Assessment completion</h2>
         <p className="text-sm text-muted-foreground tabular-nums">
