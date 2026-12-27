@@ -234,7 +234,7 @@ function Directory({
       </p>
       {data.unoffered_courses.length > 0 && (
         <section aria-labelledby="unoffered-h" className="space-y-2">
-          <h2 id="unoffered-h" className="text-base font-semibold">
+          <h2 id="unoffered-h" className="text-section-title">
             Linked courses not offered this term
           </h2>
           <ul className="text-sm">

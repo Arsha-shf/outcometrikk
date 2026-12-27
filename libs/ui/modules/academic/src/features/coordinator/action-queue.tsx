@@ -12,7 +12,7 @@ const GLYPH = {
 export function ActionQueue({ data }: { data: CoordinatorDashboardData }) {
   return (
     <section aria-labelledby="queue-h" className="space-y-3">
-      <h2 id="queue-h" className="text-base font-semibold">
+      <h2 id="queue-h" className="text-section-title">
         Needs your action
       </h2>
       {data.actions.length === 0 ? (

@@ -60,7 +60,7 @@ export function ExportPanel({
     <Card className="border-border bg-card shadow-[var(--shadow-sm)]">
       <CardHeader className="border-b border-border/70 pb-4">
         <CardTitle>
-          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-section-title">{title}</h2>
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>

@@ -9,7 +9,7 @@ export const appShellNavItemVariants = cva(
         topbar: 'h-9 min-h-9 px-3 gap-2',
       },
       compact: {
-        true: 'justify-center px-0',
+        true: 'min-h-14 justify-center px-1 py-2',
         false: 'justify-between gap-2.5 px-2.5 py-1',
       },
       active: {
@@ -23,7 +23,7 @@ export const appShellNavItemVariants = cva(
         variant: 'sidebar',
         active: true,
         class:
-          'before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--accent-primary)] [&_svg]:text-[var(--accent-primary)]',
+          'before:absolute before:top-1.5 before:bottom-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--brand-gold)] [&_svg]:text-[var(--accent-primary)]',
       },
       {
         variant: 'topbar',
@@ -33,7 +33,8 @@ export const appShellNavItemVariants = cva(
       {
         variant: 'topbar',
         active: true,
-        class: 'bg-[var(--accent-soft)] text-[var(--accent-primary)]',
+        class:
+          'bg-[var(--accent-soft)] text-[var(--accent-primary)] after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--brand-gold)]',
       },
       {
         variant: 'topbar',

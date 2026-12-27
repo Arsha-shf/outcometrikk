@@ -8,7 +8,7 @@ import type {
   CohortOverviewTab,
   CohortSelection,
 } from '@outcometrik/reports';
-import { Skeleton } from '@outcometrik/ui';
+import { Skeleton, PageHeader } from '@outcometrik/ui';
 
 function CoordinatorAnalyticsContent() {
   const searchParams = useSearchParams();
@@ -105,19 +105,11 @@ export default function CoordinatorAnalyticsPage() {
       aria-labelledby="coordinator-analytics-title"
       className="flex w-full flex-col gap-6"
     >
-      <header className="space-y-1">
-        <p className="text-sm text-muted-foreground">Coordinator workspace</p>
-        <h1
-          id="coordinator-analytics-title"
-          className="text-2xl font-semibold tracking-tight text-balance text-foreground"
-        >
-          Cohort analytics &amp; trends
-        </h1>
-        <p className="text-sm text-pretty text-muted-foreground">
-          Inspect immutable PO1–PO11 distributions, measurement coverage,
-          exclusion breakdowns, chronological trends, and accreditation exports.
-        </p>
-      </header>
+      <PageHeader
+        titleId="coordinator-analytics-title"
+        title="Cohort analytics & trends"
+        description="Inspect immutable PO1–PO11 distributions, measurement coverage, exclusion breakdowns, chronological trends, and accreditation exports."
+      />
       <Suspense
         fallback={
           <div className="flex flex-col gap-4" role="status">

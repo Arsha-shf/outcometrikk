@@ -11,6 +11,7 @@ import {
   EmptyHeader,
   EmptyTitle,
   Skeleton,
+  PageHeader,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import type { CatalogResource } from './api';
@@ -110,19 +111,17 @@ export function AcademicCatalogDashboard({
 
   return (
     <section className="flex w-full flex-col gap-4">
-      <header>
-        <h1 className="text-lg font-semibold tracking-tight">
-          {pageDefinition
+      <PageHeader
+        title={
+          pageDefinition
             ? `${pageDefinition.label} records`
-            : 'Academic catalog'}
-        </h1>
-        {pageDefinition && (
-          <p className="text-xs text-muted-foreground">
-            Manage the institution’s {pageDefinition.label.toLowerCase()}{' '}
-            records.
-          </p>
-        )}
-      </header>
+            : 'Academic catalog'
+        }
+        description={
+          pageDefinition &&
+          `Manage the institution’s ${pageDefinition.label.toLowerCase()} records.`
+        }
+      />
       <SavedNotice message={notice} />
       <AcademicQuery query={catalog}>
         <AcademicQuery.Loading>

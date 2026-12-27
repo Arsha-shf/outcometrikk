@@ -83,9 +83,7 @@ export function InstructorGradebook({
                 <p className="text-xs font-medium text-muted-foreground">
                   Teaching workspace
                 </p>
-                <h1 className="text-2xl font-semibold tracking-tight">
-                  Gradebook
-                </h1>
+                <h1 className="text-page-title text-foreground">Gradebook</h1>
               </div>
               <SessionMenu />
             </header>

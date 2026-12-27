@@ -124,7 +124,7 @@ export function CohortOverview({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/80 pb-4">
           <div className="space-y-0.5">
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
+            <h2 className="text-section-title text-foreground">
               Cohort outcome overview
             </h2>
             <p className="text-xs text-muted-foreground">

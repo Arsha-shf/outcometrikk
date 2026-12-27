@@ -48,9 +48,7 @@ export const PublicationSeriesTable = memo(function PublicationSeriesTable({
     <Card className="border-border bg-card shadow-[var(--shadow-sm)]">
       <CardHeader className="border-b border-border/70 pb-4">
         <CardTitle>
-          <h2 className="text-lg font-semibold tracking-tight">
-            Immutable publication series
-          </h2>
+          <h2 className="text-section-title">Immutable publication series</h2>
         </CardTitle>
         <CardDescription>
           Historical and current snapshots with cryptographic input manifest

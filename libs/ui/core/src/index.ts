@@ -317,3 +317,4 @@ export {
   type UseControllableStateParams,
 } from './hooks';
 export { cn, composeRefs, composeEventHandlers, mergeProps } from './utils';
+export { PageHeader, type PageHeaderProps } from './components/page-header';

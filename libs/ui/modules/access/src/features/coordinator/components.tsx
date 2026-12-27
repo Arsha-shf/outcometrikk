@@ -116,9 +116,7 @@ export function CoordinatorDashboard({
         </header>
       ) : (
         <div className="space-y-1">
-          <h2 className="text-lg font-semibold tracking-tight">
-            Program scopes &amp; accounts
-          </h2>
+          <h2 className="text-section-title">Program scopes &amp; accounts</h2>
           <p className="text-sm text-muted-foreground">
             Manage program offering personnel and provision pending accounts.
           </p>

@@ -79,7 +79,7 @@ export function AttainmentChart({ data }: { data: CoordinatorDashboardData }) {
   return (
     <section aria-labelledby="attainment-h" className="space-y-2">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 id="attainment-h" className="text-base font-semibold">
+        <h2 id="attainment-h" className="text-section-title">
           Program outcome attainment
         </h2>
         {publication?.stale && <StaleTag label="Stale publication" />}

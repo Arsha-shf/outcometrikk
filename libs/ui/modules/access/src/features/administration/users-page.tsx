@@ -9,6 +9,7 @@ import {
   AlertTitle,
   Button,
   Skeleton,
+  PageHeader,
 } from '@outcometrik/ui';
 import { errorMessage } from '../session/api';
 import { useSelectedInstitution } from '../institutions';
@@ -75,32 +76,30 @@ function UsersWorkspace({ initialRole }: { initialRole: string }) {
   const resetting = dialog?.kind === 'reset' ? person(dialog.id) : undefined;
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">
-            {initialRole
-              ? `${initialRole[0].toUpperCase()}${initialRole.slice(1)} management`
-              : 'People & access'}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Manage accounts, scoped roles, and access for {institution.label}.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setDialog({ kind: 'import' })}
-          >
-            <FileUpIcon data-icon="inline-start" />
-            Import users
-          </Button>
-          <Button size="sm" onClick={() => setDialog({ kind: 'account' })}>
-            <PlusIcon data-icon="inline-start" />
-            Create account
-          </Button>
-        </div>
-      </header>
+      <PageHeader
+        title={
+          initialRole
+            ? `${initialRole[0].toUpperCase()}${initialRole.slice(1)} management`
+            : 'People & access'
+        }
+        description={`Manage accounts, scoped roles, and access for ${institution.label}.`}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDialog({ kind: 'import' })}
+            >
+              <FileUpIcon data-icon="inline-start" />
+              Import users
+            </Button>
+            <Button size="sm" onClick={() => setDialog({ kind: 'account' })}>
+              <PlusIcon data-icon="inline-start" />
+              Create account
+            </Button>
+          </>
+        }
+      />
       <SavedNotice message={notice} />
       {dashboard.isPending ? (
         <div role="status" className="flex flex-col gap-4">
