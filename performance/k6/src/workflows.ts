@@ -1,4 +1,5 @@
 import { check, sleep } from 'k6';
+import http from 'k6/http';
 import { Trend } from 'k6/metrics';
 import { signIn, signOut } from '@outcometrik/access';
 import {
@@ -47,14 +48,67 @@ async function timed<T>(trend: Trend, fn: () => Promise<T>): Promise<T> {
   }
 }
 
+let activeUsername: string | null = null;
+let cachedCookies: Record<string, string> = {};
+
+function captureCookies(baseUrl: string): void {
+  const jar = http.cookieJar();
+  const cookies = jar.cookiesForURL(baseUrl);
+  const next: Record<string, string> = {};
+  for (const name of ['sessionid', 'csrftoken']) {
+    const vals = cookies[name];
+    if (Array.isArray(vals) && vals.length > 0 && vals[0]) {
+      next[name] = vals[0];
+    }
+  }
+  cachedCookies = next;
+}
+
+function restoreCookies(baseUrl: string): void {
+  const jar = http.cookieJar();
+  for (const [name, value] of Object.entries(cachedCookies)) {
+    jar.set(baseUrl, name, value);
+  }
+}
+
+async function ensureSignedIn(
+  baseUrl: string,
+  username: string,
+  password: string,
+  checkLabel: string,
+): Promise<void> {
+  if (activeUsername === username && cachedCookies.sessionid) {
+    restoreCookies(baseUrl);
+    return;
+  }
+  const session = await signIn(username, password);
+  const ok = check(session, {
+    [checkLabel]: (s) => s.user?.username === username,
+  });
+  if (ok) {
+    activeUsername = username;
+    captureCookies(baseUrl);
+  }
+}
+
+export async function clearVuSession(): Promise<void> {
+  if (activeUsername !== null) {
+    await signOut();
+    activeUsername = null;
+    cachedCookies = {};
+  }
+}
+
 export async function runInstructorGradebookFlow(
   config: LoadConfig,
+  opts: { signOutAfter?: boolean } = {},
 ): Promise<void> {
-  const session = await signIn(config.instructorUser, config.userPassword);
-  check(session, {
-    'instructor login succeeded': (s) =>
-      s.user?.username === config.instructorUser,
-  });
+  await ensureSignedIn(
+    config.baseUrl,
+    config.instructorUser,
+    config.userPassword,
+    'instructor login succeeded',
+  );
 
   const workspace = await getInstructorWorkspace();
   const targetOffering = workspace.offerings[0];
@@ -78,18 +132,23 @@ export async function runInstructorGradebookFlow(
     );
   }
 
-  await signOut();
+  if (opts.signOutAfter) {
+    await clearVuSession();
+  }
 }
 
 export async function runStudentEvidenceFlow(
   config: LoadConfig,
   vuId: number,
+  opts: { signOutAfter?: boolean } = {},
 ): Promise<void> {
   const username = studentUsernameForVu(config, vuId);
-  const session = await signIn(username, config.userPassword);
-  check(session, {
-    'student login succeeded': (s) => s.user?.username === username,
-  });
+  await ensureSignedIn(
+    config.baseUrl,
+    username,
+    config.userPassword,
+    'student login succeeded',
+  );
 
   const workspace = await getStudentWorkspace();
   check(workspace, {
@@ -114,21 +173,24 @@ export async function runStudentEvidenceFlow(
     });
   }
 
-  await signOut();
+  if (opts.signOutAfter) {
+    await clearVuSession();
+  }
 }
 
 export async function runCoordinatorAnalyticsAndExportFlow(
   config: LoadConfig,
-  opts: { includeCsv?: boolean; includePdf?: boolean } = {},
+  opts: { includeCsv?: boolean; includePdf?: boolean; signOutAfter?: boolean } = {},
 ): Promise<void> {
   const includeCsv = opts.includeCsv ?? true;
   const includePdf = opts.includePdf ?? config.includePdfExports;
 
-  const session = await signIn(config.coordinatorUser, config.userPassword);
-  check(session, {
-    'coordinator login succeeded': (s) =>
-      s.user?.username === config.coordinatorUser,
-  });
+  await ensureSignedIn(
+    config.baseUrl,
+    config.coordinatorUser,
+    config.userPassword,
+    'coordinator login succeeded',
+  );
 
   const workspace = await getCoordinatorWorkspace();
   const program = workspace.programs[0];
@@ -189,7 +251,9 @@ export async function runCoordinatorAnalyticsAndExportFlow(
     }
   }
 
-  await signOut();
+  if (opts.signOutAfter) {
+    await clearVuSession();
+  }
 }
 
 export async function runMixedPersonaIteration(
@@ -197,7 +261,7 @@ export async function runMixedPersonaIteration(
   vuId: number,
   iter: number,
 ): Promise<void> {
-  const bucket = (vuId + iter) % 10;
+  const bucket = (Math.max(1, vuId) - 1) % 10;
   if (bucket < 5) {
     // 50% student evidence & publication drill-down
     await runStudentEvidenceFlow(config, vuId);
@@ -208,7 +272,7 @@ export async function runMixedPersonaIteration(
     // 20% coordinator analytics + CSV/PDF export (PDF on half of coordinator runs)
     await runCoordinatorAnalyticsAndExportFlow(config, {
       includeCsv: true,
-      includePdf: config.includePdfExports && bucket === 9,
+      includePdf: config.includePdfExports && iter % 2 === 1,
     });
   }
   sleep(0.5);

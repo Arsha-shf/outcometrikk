@@ -69,26 +69,7 @@ class PublicationService:
 
     def is_stale(self, *, publication: Publication) -> bool:
         """Dynamically compare publication.input_hash against current manifest hash without mutating."""
-        scope_kind = (
-            CalculationRun.ScopeKind.OFFERING
-            if publication.offering_id is not None
-            else CalculationRun.ScopeKind.PROGRAM
-        )
-        try:
-            _, current_hash, current_po_set_version = (
-                self.calculation_service.build_manifest_and_hash(
-                    scope_kind=scope_kind,
-                    program=publication.program,
-                    offering=publication.offering,
-                    lock=False,
-                )
-            )
-        except ValidationError:
-            return True
-        return (
-            current_hash != publication.input_hash
-            or current_po_set_version != publication.po_set_version
-        )
+        return self.batch_is_stale(publications=[publication]).get(publication.pk, True)
 
     def batch_is_stale(self, *, publications: list[Publication]) -> dict[Any, bool]:
         """Batch-check staleness across many publications in O(1) queries."""

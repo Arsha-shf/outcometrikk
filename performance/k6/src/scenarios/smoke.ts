@@ -24,11 +24,12 @@ export const options: Options = {
 };
 
 export default async function smokeScenario(): Promise<void> {
-  await runInstructorGradebookFlow(config);
-  await runStudentEvidenceFlow(config, __VU);
+  await runInstructorGradebookFlow(config, { signOutAfter: true });
+  await runStudentEvidenceFlow(config, __VU, { signOutAfter: true });
   await runCoordinatorAnalyticsAndExportFlow(config, {
     includeCsv: true,
     includePdf: config.includePdfExports,
+    signOutAfter: true,
   });
 }
 

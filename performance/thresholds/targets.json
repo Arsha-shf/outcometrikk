@@ -4,8 +4,10 @@
   "evidence_student_drilldown": { "p95_ms": 300, "max_queries": null },
   "publication_list_staff": { "p95_ms": 500, "max_queries": null },
   "publication_list_student": { "p95_ms": 300, "max_queries": null },
-  "analytics_cohort_offering": { "p95_ms": 500, "max_queries": null },
-  "analytics_cohort_program": { "p95_ms": 800, "max_queries": null },
-  "export_cohort_csv": { "p95_ms": 2000, "max_queries": null },
-  "export_cohort_pdf": { "p95_ms": 5000, "max_queries": null }
+  "publication_is_stale_offering": { "p95_ms": 50, "max_queries": 3 },
+  "publication_is_stale_program": { "p95_ms": 50, "max_queries": 3 },
+  "analytics_cohort_offering": { "p95_ms": 500, "max_queries": 15 },
+  "analytics_cohort_program": { "p95_ms": 800, "max_queries": 15 },
+  "export_cohort_csv": { "p95_ms": 2000, "max_queries": 20 },
+  "export_cohort_pdf": { "p95_ms": 5000, "max_queries": 20 }
 }

@@ -82,7 +82,7 @@ runs:
               'apps/web/',
               'apps/observe-perf/',
               'libs/generics/perf/',
-              'libs/modules/access/',
+              'libs/modules/',
               'libs/ui/',
               'performance/',
             ];

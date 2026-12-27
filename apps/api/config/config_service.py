@@ -14,7 +14,7 @@ class ApiConfig:
     allowed_hosts: list[str] = field(
         default_factory=lambda: getattr(settings, "ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
     )
-    db_conn_max_age: int = field(
+    db_conn_max_age: int | None = field(
         default_factory=lambda: (
             getattr(settings, "DATABASES", {}).get("default", {}).get("CONN_MAX_AGE", 60)
         )

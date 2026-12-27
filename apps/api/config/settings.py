@@ -20,6 +20,42 @@ def env_list(name: str, default: str) -> list[str]:
     return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
 
 
+def parse_conn_max_age(name: str = "DJANGO_DB_CONN_MAX_AGE", default: int = 60) -> int | None:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    if normalized in {"none", "null"}:
+        return None
+    try:
+        value = int(normalized)
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            f"{name} must be a non-negative integer or 'none', got {raw!r}"
+        ) from exc
+    if value < 0:
+        raise ImproperlyConfigured(f"{name} must be >= 0, got {value}")
+    return value
+
+
+def parse_prepare_threshold(name: str = "DJANGO_DB_PREPARE_THRESHOLD") -> tuple[bool, int | None]:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return (False, None)
+    normalized = raw.strip().lower()
+    if normalized in {"none", "null", "off", "false"}:
+        return (True, None)
+    try:
+        value = int(normalized)
+    except ValueError as exc:
+        raise ImproperlyConfigured(
+            f"{name} must be a non-negative integer or 'none', got {raw!r}"
+        ) from exc
+    if value < 0:
+        raise ImproperlyConfigured(f"{name} must be >= 0, got {value}")
+    return (True, value)
+
+
 DEBUG = env_bool("DJANGO_DEBUG", True)
 SECRET_KEY = os.getenv(
     "DJANGO_SECRET_KEY", "insecure-dev-secret-key-change-in-production" if DEBUG else ""
@@ -110,8 +146,22 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 
 database_url = os.getenv("DATABASE_URL")
+db_conn_max_age = parse_conn_max_age()
+db_conn_health_checks = env_bool("DJANGO_DB_CONN_HEALTH_CHECKS", False)
+db_disable_server_side_cursors = env_bool(
+    "DJANGO_DB_DISABLE_SERVER_SIDE_CURSORS", bool(database_url)
+)
+has_prepare_threshold, db_prepare_threshold = parse_prepare_threshold()
+
 if database_url:
     database_config = conninfo_to_dict(database_url)
+    db_options: dict[str, object] = {
+        key: value
+        for key, value in database_config.items()
+        if key not in {"dbname", "user", "password", "host", "port"}
+    }
+    if has_prepare_threshold:
+        db_options["prepare_threshold"] = db_prepare_threshold
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -120,15 +170,16 @@ if database_url:
             "PASSWORD": database_config.get("password", ""),
             "HOST": database_config.get("host", ""),
             "PORT": database_config.get("port", "5432"),
-            "OPTIONS": {
-                key: value
-                for key, value in database_config.items()
-                if key not in {"dbname", "user", "password", "host", "port"}
-            },
-            "CONN_MAX_AGE": int(os.getenv("DJANGO_DB_CONN_MAX_AGE", "60")),
+            "OPTIONS": db_options,
+            "CONN_MAX_AGE": db_conn_max_age,
+            "CONN_HEALTH_CHECKS": db_conn_health_checks,
+            "DISABLE_SERVER_SIDE_CURSORS": db_disable_server_side_cursors,
         }
     }
 else:
+    db_options = {}
+    if has_prepare_threshold:
+        db_options["prepare_threshold"] = db_prepare_threshold
     DATABASES = {
         "default": {
             "ENGINE": os.getenv("DJANGO_DB_ENGINE", "django.db.backends.postgresql"),
@@ -137,7 +188,10 @@ else:
             "PASSWORD": os.getenv("POSTGRES_PASSWORD", ""),
             "HOST": os.getenv("POSTGRES_HOST", "localhost"),
             "PORT": os.getenv("POSTGRES_PORT", "5432"),
-            "CONN_MAX_AGE": int(os.getenv("DJANGO_DB_CONN_MAX_AGE", "60")),
+            "OPTIONS": db_options,
+            "CONN_MAX_AGE": db_conn_max_age,
+            "CONN_HEALTH_CHECKS": db_conn_health_checks,
+            "DISABLE_SERVER_SIDE_CURSORS": db_disable_server_side_cursors,
         }
     }
 if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":

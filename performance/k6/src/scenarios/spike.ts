@@ -41,7 +41,7 @@ export const options: Options = {
  * publication lists & evidence drill-downs while coordinators check cohort analytics.
  */
 export default async function spikeScenario(): Promise<void> {
-  if ((__VU + __ITER) % 10 === 0) {
+  if (__VU % 10 === 0) {
     await runCoordinatorAnalyticsAndExportFlow(config, {
       includeCsv: true,
       includePdf: false,

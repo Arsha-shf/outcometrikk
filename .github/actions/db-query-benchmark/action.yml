@@ -38,6 +38,16 @@ runs:
         github-token: ${{ inputs.github_token }}
         path: performance/results/baseline
 
+    - name: Run performance & connection-pooling verification guards
+      env:
+        POSTGRES_DB: outcometrik_perf
+      shell: bash
+      run: |
+        uv --directory apps/api run pytest \
+          config/test_database_settings.py \
+          ../../libs/modules/scoring/scoring/tests/test_is_stale_perf_guard.py \
+          -q
+
     - name: Run PostgreSQL query-plan benchmarks
       env:
         POSTGRES_DB: outcometrik_perf
