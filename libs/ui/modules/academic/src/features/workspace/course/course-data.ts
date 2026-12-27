@@ -6,6 +6,7 @@ export const TABS = [
   ['students', 'Students'],
   ['syllabus', 'Syllabus & assessments'],
   ['mapping', 'Mapping studio'],
+  ['map', 'Outcome map'],
   ['gradebook', 'Gradebook'],
   ['outcomes', 'Provisional outcomes'],
 ] as const;

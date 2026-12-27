@@ -38,6 +38,11 @@ const SyllabusMappingStudio = dynamic(() =>
   ),
 );
 
+const OutcomeMap = dynamic(
+  () => import('../../outcome-map/outcome-map').then((mod) => mod.OutcomeMap),
+  { ssr: false, loading: () => <Skeleton className="h-64 w-full" /> },
+);
+
 const SyllabusWorkspace = dynamic(
   () =>
     import('../../syllabus/syllabus-workspace').then(
@@ -257,6 +262,20 @@ export function InstructorCourseWorkspace({
                     Create a syllabus draft to start mapping.
                   </p>
                 ))}
+              {tab === 'map' && (
+                <OutcomeMap
+                  key={offeringId}
+                  offeringId={offeringId}
+                  programId={programId}
+                  courses={offerings
+                    .filter(
+                      (o) =>
+                        o.program === currentOffering.program &&
+                        o.term === currentOffering.term,
+                    )
+                    .map((o) => ({ offeringId: o.id, label: o.label }))}
+                />
+              )}
               {tab === 'outcomes' && <CourseScores offeringId={offeringId} />}
             </div>
           );
