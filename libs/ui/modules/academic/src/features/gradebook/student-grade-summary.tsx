@@ -45,7 +45,7 @@ export function StudentGradeSummary() {
 
   return (
     <section aria-labelledby="released-grades-title">
-      <h2 id="released-grades-title" className="mb-3 text-xl font-semibold">
+      <h2 id="released-grades-title" className="mb-3 text-section-title">
         Released grades
       </h2>
       {grades.data.length > 0 ? (

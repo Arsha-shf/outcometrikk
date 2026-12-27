@@ -117,7 +117,9 @@ export function InstructorCourseWorkspace({
           if (!currentOffering) {
             return (
               <div role="alert" className="space-y-2">
-                <h1 className="text-xl font-semibold">Course not found</h1>
+                <h1 className="text-page-title text-foreground">
+                  Course not found
+                </h1>
                 <p className="text-sm text-muted-foreground">
                   This offering does not exist or is not assigned to you.
                 </p>
@@ -159,7 +161,7 @@ export function InstructorCourseWorkspace({
                   My courses
                 </Link>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h1 className="text-2xl font-semibold tracking-tight">
+                  <h1 className="text-page-title text-foreground">
                     {currentOffering.label}
                   </h1>
                   <NativeSelect
@@ -206,11 +208,12 @@ export function InstructorCourseWorkspace({
                   </Link>
                 ))}
               </nav>
-              {(tab === 'overview' || tab === 'students') && board.isPending && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Loading grades…
-                </p>
-              )}
+              {(tab === 'overview' || tab === 'students') &&
+                board.isPending && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Loading grades…
+                  </p>
+                )}
               {(tab === 'overview' || tab === 'students') && board.isError && (
                 <Alert variant="destructive" role="alert">
                   <AlertTitle>Grades could not be loaded</AlertTitle>

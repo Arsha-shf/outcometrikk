@@ -262,7 +262,7 @@ function InstructorOfferingsSection({
               <div>
                 <h2
                   id="assigned-offerings-title"
-                  className="text-base font-semibold tracking-tight text-foreground"
+                  className="text-section-title text-foreground"
                 >
                   Assigned offerings
                 </h2>

@@ -27,16 +27,24 @@ export function renderNavLink(
       <span
         className={cn(
           'flex min-w-0 items-center',
-          isCompact ? 'w-full justify-center' : 'gap-2.5',
+          isCompact ? 'w-full flex-col justify-center gap-1' : 'gap-2.5',
         )}
       >
         {item.icon ? (
-          <span className="shrink-0 [&_svg]:size-4" aria-hidden="true">
+          <span
+            className={cn(
+              'shrink-0',
+              isCompact ? '[&_svg]:size-5' : '[&_svg]:size-4',
+            )}
+            aria-hidden="true"
+          >
             {item.icon}
           </span>
         ) : null}
         {isCompact ? (
-          <span className="sr-only">{item.label}</span>
+          <span className="line-clamp-2 w-full text-center text-[11px] leading-tight break-words">
+            {item.label}
+          </span>
         ) : (
           <span className="truncate">{item.label}</span>
         )}

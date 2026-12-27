@@ -108,7 +108,7 @@ export function AppShellSidebar({
       data-slot="role-sidebar"
       className={cn(
         'sticky top-0 hidden h-svh shrink-0 flex-col border-r border-sidebar-border bg-sidebar py-4 transition-[width] duration-200 ease-out motion-reduce:transition-none md:flex',
-        collapsed ? 'w-[58px]' : 'w-[240px]',
+        collapsed ? 'w-[92px]' : 'w-[248px]',
         className,
       )}
       {...props}

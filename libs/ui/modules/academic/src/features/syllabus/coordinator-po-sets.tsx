@@ -122,9 +122,7 @@ export function CoordinatorPOSetManager() {
       <AcademicQuery.Error title="Unable to load PO sets" />
 
       <AcademicQuery.Empty>
-        <CoordinatorProgramsEmptyState
-          description="No active programs are assigned to your coordinator scope."
-        />
+        <CoordinatorProgramsEmptyState description="No active programs are assigned to your coordinator scope." />
       </AcademicQuery.Empty>
 
       <AcademicQuery.Ready>
@@ -215,7 +213,7 @@ export function CoordinatorPOSetManager() {
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle>
-                        <h2 className="text-lg font-semibold tracking-tight">
+                        <h2 className="text-section-title">
                           PO-Set v{activeSet.version} authoritative outcomes
                         </h2>
                       </CardTitle>

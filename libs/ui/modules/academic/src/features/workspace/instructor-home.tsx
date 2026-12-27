@@ -26,6 +26,7 @@ import {
   Skeleton,
   sortDataRows,
   type DataTableSort,
+  PageHeader,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import { SyllabusWorkspace } from '../syllabus/components';
@@ -46,7 +47,13 @@ function useInstructorHome(termId?: string) {
   });
 }
 
-function TermFilter({ data, onChange }: { data: InstructorHomeData; onChange: (id: string) => void }) {
+function TermFilter({
+  data,
+  onChange,
+}: {
+  data: InstructorHomeData;
+  onChange: (id: string) => void;
+}) {
   return (
     <label className="flex items-center gap-2 text-sm">
       Term
@@ -57,7 +64,8 @@ function TermFilter({ data, onChange }: { data: InstructorHomeData; onChange: (i
       >
         {data.terms.map((t) => (
           <NativeSelectOption key={t.id} value={t.id}>
-            {t.label}{t.read_only ? ' (read-only)' : ''}
+            {t.label}
+            {t.read_only ? ' (read-only)' : ''}
           </NativeSelectOption>
         ))}
       </NativeSelect>
@@ -67,9 +75,16 @@ function TermFilter({ data, onChange }: { data: InstructorHomeData; onChange: (i
 
 function ErrorBanner({ onRetry }: { onRetry: () => void }) {
   return (
-    <div role="alert" className="flex items-center justify-between rounded-md border border-red-300 p-3 text-sm">
-      <span>Could not load your courses. Check your connection and try again.</span>
-      <button type="button" className="underline" onClick={onRetry}>Retry</button>
+    <div
+      role="alert"
+      className="flex items-center justify-between rounded-md border border-red-300 p-3 text-sm"
+    >
+      <span>
+        Could not load your courses. Check your connection and try again.
+      </span>
+      <button type="button" className="underline" onClick={onRetry}>
+        Retry
+      </button>
     </div>
   );
 }
@@ -84,14 +99,27 @@ function HomeSkeleton() {
   );
 }
 
-function EmptyTerm({ data, onChange }: { data: InstructorHomeData; onChange: (id: string) => void }) {
+function EmptyTerm({
+  data,
+  onChange,
+}: {
+  data: InstructorHomeData;
+  onChange: (id: string) => void;
+}) {
   const current = data.terms.find((t) => t.is_current);
   return (
     <div className="rounded-md border border-dashed p-8 text-center text-sm">
       <p className="font-medium">No offerings assigned in this term</p>
-      <p className="mt-1 opacity-70">A coordinator assigns offerings to you. Earlier terms may still have courses.</p>
+      <p className="mt-1 opacity-70">
+        A coordinator assigns offerings to you. Earlier terms may still have
+        courses.
+      </p>
       {current && data.selected_term !== current.id && (
-        <button type="button" className="mt-3 underline" onClick={() => onChange(current.id)}>
+        <button
+          type="button"
+          className="mt-3 underline"
+          onClick={() => onChange(current.id)}
+        >
           Switch to {current.label}
         </button>
       )}
@@ -103,17 +131,31 @@ function EmptyTerm({ data, onChange }: { data: InstructorHomeData; onChange: (id
 function ReadinessChart({ rows }: { rows: InstructorCourseRow[] }) {
   return (
     <section aria-labelledby="readiness-h" className="space-y-3">
-      <h2 id="readiness-h" className="text-base font-semibold">Grading readiness by offering</h2>
+      <h2 id="readiness-h" className="text-section-title">
+        Grading readiness by offering
+      </h2>
       <ul className="space-y-3">
         {rows.map((r) => {
           const g = r.grades;
           const w = (n: number) => `${g.total ? (n / g.total) * 100 : 0}%`;
           return (
-            <li key={r.id} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm">
+            <li
+              key={r.id}
+              className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm"
+            >
               <span className="font-medium">{r.label}</span>
-              <div className="flex h-3 overflow-hidden rounded-sm bg-[var(--surface-subtle)]" aria-hidden="true">
+              <div
+                className="flex h-3 overflow-hidden rounded-sm bg-[var(--surface-subtle)]"
+                aria-hidden="true"
+              >
                 <span style={{ width: w(g.released), background: NAVY }} />
-                <span style={{ width: w(g.unreleased), background: NAVY, opacity: 0.4 }} />
+                <span
+                  style={{
+                    width: w(g.unreleased),
+                    background: NAVY,
+                    opacity: 0.4,
+                  }}
+                />
                 <span
                   style={{
                     width: w(g.absent),
@@ -123,33 +165,46 @@ function ReadinessChart({ rows }: { rows: InstructorCourseRow[] }) {
                 />
               </div>
               <span className="font-mono text-xs tabular-nums">
-                {g.released} released · {g.unreleased} unreleased · {g.absent > 0 ? '⚠ ' : ''}{g.absent} absent
+                {g.released} released · {g.unreleased} unreleased ·{' '}
+                {g.absent > 0 ? '⚠ ' : ''}
+                {g.absent} absent
               </span>
             </li>
           );
         })}
       </ul>
       <p className="text-xs opacity-70">
-        Solid: released. Light: graded, not yet released. Hatched: absent, blocks outcome calculation.
+        Solid: released. Light: graded, not yet released. Hatched: absent,
+        blocks outcome calculation.
       </p>
     </section>
   );
 }
 
-const ACTION_COPY: Record<InstructorAction['kind'], (a: InstructorAction) => string> = {
-  stale_publication: () => 'Published results are stale. Grades or mappings changed after publishing.',
+const ACTION_COPY: Record<
+  InstructorAction['kind'],
+  (a: InstructorAction) => string
+> = {
+  stale_publication: () =>
+    'Published results are stale. Grades or mappings changed after publishing.',
   absent: (a) => `${a.count} blocking absent grade${a.count === 1 ? '' : 's'}`,
   syllabus_draft: () => 'Syllabus draft is waiting to be submitted',
-  unreleased: (a) => `${a.count} grade batch${a.count === 1 ? '' : 'es'} not released to students`,
+  unreleased: (a) =>
+    `${a.count} grade batch${a.count === 1 ? '' : 'es'} not released to students`,
 };
 const ACTION_GLYPH: Record<InstructorAction['kind'], string> = {
-  stale_publication: '↻', absent: '⚠', syllabus_draft: '✎', unreleased: '◔',
+  stale_publication: '↻',
+  absent: '⚠',
+  syllabus_draft: '✎',
+  unreleased: '◔',
 };
 
 function ActionFeed({ actions }: { actions: InstructorAction[] }) {
   return (
     <section aria-labelledby="actions-h" className="space-y-3">
-      <h2 id="actions-h" className="text-base font-semibold">Needs your action</h2>
+      <h2 id="actions-h" className="text-section-title">
+        Needs your action
+      </h2>
       {actions.length === 0 ? (
         <p className="text-sm opacity-70">Nothing is blocking you right now.</p>
       ) : (
@@ -173,10 +228,25 @@ function ActionFeed({ actions }: { actions: InstructorAction[] }) {
 }
 
 function SyllabusDot({ row }: { row: InstructorCourseRow }) {
-  const text = row.syllabus_status === 'approved' ? (row.has_draft ? 'Approved, revision pending' : 'Approved')
-    : row.syllabus_status === 'draft' ? 'Draft' : 'No syllabus';
-  const glyph = row.syllabus_status === 'approved' ? '●' : row.syllabus_status === 'draft' ? '◐' : '○';
-  return <span className="whitespace-nowrap"><span aria-hidden="true">{glyph}</span> {text}</span>;
+  const text =
+    row.syllabus_status === 'approved'
+      ? row.has_draft
+        ? 'Approved, revision pending'
+        : 'Approved'
+      : row.syllabus_status === 'draft'
+        ? 'Draft'
+        : 'No syllabus';
+  const glyph =
+    row.syllabus_status === 'approved'
+      ? '●'
+      : row.syllabus_status === 'draft'
+        ? '◐'
+        : '○';
+  return (
+    <span className="whitespace-nowrap">
+      <span aria-hidden="true">{glyph}</span> {text}
+    </span>
+  );
 }
 
 function CourseDirectoryRow({
@@ -198,38 +268,69 @@ function CourseDirectoryRow({
       <DataTableCell className="whitespace-normal">
         <ul className="flex flex-wrap gap-1">
           {r.programs.map((p) => (
-            <li key={p.id} title={p.title} className="rounded border px-1.5 py-0.5 text-xs">
+            <li
+              key={p.id}
+              title={p.title}
+              className="rounded border px-1.5 py-0.5 text-xs"
+            >
               {p.code}
             </li>
           ))}
         </ul>
       </DataTableCell>
-      <DataTableCell><SyllabusDot row={r} /></DataTableCell>
+      <DataTableCell>
+        <SyllabusDot row={r} />
+      </DataTableCell>
       <DataTableCell numeric>{r.grades.graded_pct}%</DataTableCell>
-      <DataTableCell numeric>{r.grades.absent > 0 ? `⚠ ${r.grades.absent}` : '0'}</DataTableCell>
+      <DataTableCell numeric>
+        {r.grades.absent > 0 ? `⚠ ${r.grades.absent}` : '0'}
+      </DataTableCell>
       <DataTableCell className="whitespace-normal">
         <div className="flex flex-wrap gap-x-3 gap-y-1">
-          <Link className="underline" href={base}>Open course →</Link>
-          <Link className="underline" href={`${base}?tab=students`}>Students</Link>
-          <Link className="underline" href={`${base}?tab=mapping`}>Mapping studio</Link>
-          <Link className="underline" href={`${base}?tab=gradebook`}>Gradebook</Link>
-          <button className="underline" type="button" onClick={() => onOpenSyllabus(r)}>
+          <Link className="underline" href={base}>
+            Open course →
+          </Link>
+          <Link className="underline" href={`${base}?tab=students`}>
+            Students
+          </Link>
+          <Link className="underline" href={`${base}?tab=mapping`}>
+            Mapping studio
+          </Link>
+          <Link className="underline" href={`${base}?tab=gradebook`}>
+            Gradebook
+          </Link>
+          <button
+            className="underline"
+            type="button"
+            onClick={() => onOpenSyllabus(r)}
+          >
             Syllabus &amp; mapping
           </button>
         </div>
-        {readOnly && <div className="mt-1 text-xs text-muted-foreground">Read-only term</div>}
+        {readOnly && (
+          <div className="mt-1 text-xs text-muted-foreground">
+            Read-only term
+          </div>
+        )}
       </DataTableCell>
     </DataTableRow>
   );
 }
 
 function CourseDirectory({ data }: { data: InstructorHomeData }) {
-  const [sort, setSort] = useState<DataTableSort | null>({ key: 'course', direction: 'asc' });
+  const [sort, setSort] = useState<DataTableSort | null>({
+    key: 'course',
+    direction: 'asc',
+  });
   const [search, setSearch] = useState('');
-  const [activeSyllabus, setActiveSyllabus] = useState<InstructorCourseRow | null>(null);
+  const [activeSyllabus, setActiveSyllabus] =
+    useState<InstructorCourseRow | null>(null);
   const needle = search.trim().toLowerCase();
   const filtered = data.offerings.filter(
-    (r) => !needle || r.label.toLowerCase().includes(needle) || r.course_title.toLowerCase().includes(needle),
+    (r) =>
+      !needle ||
+      r.label.toLowerCase().includes(needle) ||
+      r.course_title.toLowerCase().includes(needle),
   );
   const rows = sortDataRows(filtered, sort, {
     course: (r) => r.label,
@@ -237,26 +338,42 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
     absent: (r) => r.grades.absent,
   });
   return (
-    <DataTable sort={sort} onSortChange={setSort} search={search} onSearchChange={setSearch}>
+    <DataTable
+      sort={sort}
+      onSortChange={setSort}
+      search={search}
+      onSearchChange={setSearch}
+    >
       <DataTableToolbar>
-        <DataTableSearch label="Search my courses" placeholder="Filter by code or title…" />
+        <DataTableSearch
+          label="Search my courses"
+          placeholder="Filter by code or title…"
+        />
       </DataTableToolbar>
       <DataTableContainer>
         <DataTableContent>
-          <DataTableCaption className="sr-only">Offerings assigned to you</DataTableCaption>
+          <DataTableCaption className="sr-only">
+            Offerings assigned to you
+          </DataTableCaption>
           <DataTableHeader>
             <DataTableRow interactive={false}>
               <DataTableHead sortKey="course">Course</DataTableHead>
               <DataTableHead>Programs</DataTableHead>
               <DataTableHead>Syllabus</DataTableHead>
-              <DataTableHead sortKey="graded" numeric>Graded</DataTableHead>
-              <DataTableHead sortKey="absent" numeric>Absent</DataTableHead>
+              <DataTableHead sortKey="graded" numeric>
+                Graded
+              </DataTableHead>
+              <DataTableHead sortKey="absent" numeric>
+                Absent
+              </DataTableHead>
               <DataTableHead>Links</DataTableHead>
             </DataTableRow>
           </DataTableHeader>
           <DataTableBody>
             {rows.length === 0 ? (
-              <DataTableEmpty colSpan={6}>No courses match your search.</DataTableEmpty>
+              <DataTableEmpty colSpan={6}>
+                No courses match your search.
+              </DataTableEmpty>
             ) : (
               rows.map((r) => (
                 <CourseDirectoryRow
@@ -283,9 +400,14 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
           {activeSyllabus && (
             <>
               <DialogHeader>
-                <DialogTitle>{activeSyllabus.label} · Syllabus &amp; mapping</DialogTitle>
+                <DialogTitle>
+                  {activeSyllabus.label} · Syllabus &amp; mapping
+                </DialogTitle>
                 <DialogDescription>
-                  {activeSyllabus.course_title} · {activeSyllabus.programs.map((program) => program.code).join(', ')}
+                  {activeSyllabus.course_title} ·{' '}
+                  {activeSyllabus.programs
+                    .map((program) => program.code)
+                    .join(', ')}
                 </DialogDescription>
               </DialogHeader>
               <div className="mt-4">
@@ -303,18 +425,30 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
   );
 }
 
-function Shell({ title, children, data, onTerm }: {
-  title: string; children: React.ReactNode; data?: InstructorHomeData; onTerm: (id: string) => void;
+function Shell({
+  title,
+  children,
+  data,
+  onTerm,
+}: {
+  title: string;
+  children: React.ReactNode;
+  data?: InstructorHomeData;
+  onTerm: (id: string) => void;
 }) {
   return (
-    <div className="space-y-6 p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">{title}</h1>
-        {data && data.terms.length > 0 && <TermFilter data={data} onChange={onTerm} />}
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        title={title}
+        actions={
+          data &&
+          data.terms.length > 0 && <TermFilter data={data} onChange={onTerm} />
+        }
+      />
       {data?.read_only && (
         <p role="status" className="rounded-md border p-3 text-sm">
-          This is a past term. You can review grades and syllabi but not change them.
+          This is a past term. You can review grades and syllabi but not change
+          them.
         </p>
       )}
       {children}
@@ -336,7 +470,10 @@ function InstructorHomeState({
   const data = query.data;
   return (
     <Shell title="My courses" data={data} onTerm={onTermChange}>
-      <AcademicQuery query={query} isEmpty={(result: InstructorHomeData) => result.offerings.length === 0}>
+      <AcademicQuery
+        query={query}
+        isEmpty={(result: InstructorHomeData) => result.offerings.length === 0}
+      >
         <AcademicQuery.Loading>{loading}</AcademicQuery.Loading>
         <AcademicQuery.Error>
           <ErrorBanner onRetry={() => void query.refetch()} />
@@ -354,15 +491,23 @@ export function InstructorHome() {
   const [termId, setTermId] = useState<string>();
   const query = useInstructorHome(termId);
   return (
-    <InstructorHomeState query={query} onTermChange={setTermId} loading={<HomeSkeleton />}>
+    <InstructorHomeState
+      query={query}
+      onTermChange={setTermId}
+      loading={<HomeSkeleton />}
+    >
       {(homeData) => (
         <>
           <ReadinessChart rows={homeData.offerings} />
           {!homeData.read_only && <ActionFeed actions={homeData.actions} />}
           <section aria-labelledby="dir-h" className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 id="dir-h" className="text-base font-semibold">Assigned offerings</h2>
-              <Link href="/instructor/courses" className="text-sm underline">All courses</Link>
+              <h2 id="dir-h" className="text-section-title">
+                Assigned offerings
+              </h2>
+              <Link href="/instructor/courses" className="text-sm underline">
+                All courses
+              </Link>
             </div>
             <CourseDirectory data={homeData} />
           </section>

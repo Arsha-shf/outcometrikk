@@ -8,6 +8,7 @@ import {
   Button,
   Skeleton,
   createQueryState,
+  PageHeader,
 } from '@outcometrik/ui';
 import { errorMessage } from '../session/api';
 import { useSelectedInstitution } from '../institutions';
@@ -43,21 +44,12 @@ export function InstitutionWorkspace({
       aria-labelledby="admin-page-title"
       className="flex w-full flex-col gap-4"
     >
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <p className="text-xs text-muted-foreground">{institution.label}</p>
-          <h1
-            id="admin-page-title"
-            className="text-lg font-semibold tracking-tight text-balance"
-          >
-            {title}
-          </h1>
-          <p className="text-xs text-muted-foreground text-pretty">
-            {description}
-          </p>
-        </div>
-        {actions && dashboard.data && actions(dashboard.data)}
-      </header>
+      <PageHeader
+        titleId="admin-page-title"
+        title={title}
+        description={`${institution.label}. ${description}`}
+        actions={actions && dashboard.data && actions(dashboard.data)}
+      />
       <DashboardQuery query={dashboard}>
         <DashboardQuery.Loading>
           <div className="flex flex-col gap-4" role="status">

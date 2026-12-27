@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Menu } from 'lucide-react';
+import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { BrandCrest } from '../brand-crest';
 import { Button } from '../button';
@@ -183,6 +183,7 @@ function RoleSidebarShellInner({
                   ? 'text-[11.5px] [&_svg]:size-3.5'
                   : 'text-xs [&_svg]:size-3.5'),
               hasChildren && !compact && 'flex-1 pr-8',
+              compact && 'w-full',
             ),
           )}
           {hasChildren && !compact && (
@@ -313,29 +314,29 @@ function RoleSidebarShellInner({
       </AppShellMobileDrawer>
 
       <AppShellSidebar>
-        {/* Coursewell-style floating edge collapse pill */}
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-lg"
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          aria-expanded={!collapsed}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          onClick={toggleCollapsed}
-          className="absolute top-4 -right-4 z-30 size-9 rounded-full border-[var(--hairline-strong)] bg-[var(--surface-panel)] p-2 text-muted-foreground shadow-xs transition-[color,background-color,box-shadow] duration-150 ease-snappy hover:bg-[var(--accent-soft)] hover:text-[var(--accent-primary)] motion-reduce:transition-none"
-        >
-          {collapsed ? (
-            <ChevronRight
-              className="size-3.5 transition-transform duration-150 ease-snappy motion-reduce:transition-none"
-              aria-hidden="true"
-            />
-          ) : (
-            <ChevronLeft
-              className="size-3.5 transition-transform duration-150 ease-snappy motion-reduce:transition-none"
-              aria-hidden="true"
-            />
+        <div
+          className={cn(
+            'flex pb-2',
+            collapsed ? 'justify-center' : 'justify-end px-3',
           )}
-        </Button>
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!collapsed}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={toggleCollapsed}
+            className="text-muted-foreground hover:text-foreground"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="size-5" aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="size-5" aria-hidden="true" />
+            )}
+          </Button>
+        </div>
 
         <div
           className={cn(
@@ -382,9 +383,12 @@ function RoleSidebarShellInner({
             collapsed ? 'px-1.5' : 'px-2.5',
           )}
         >
-          <div className="flex flex-col gap-3">
+          <div className={cn('flex flex-col', collapsed ? 'gap-1' : 'gap-3')}>
             {groupedNav.map((group) => (
-              <div key={group.section || 'primary'} className="space-y-1">
+              <div
+                key={group.section || 'primary'}
+                className={collapsed ? undefined : 'space-y-1'}
+              >
                 {!collapsed && group.section && (
                   <p className="px-2.5 pb-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                     {group.section}
@@ -418,7 +422,7 @@ function RoleSidebarShellInner({
         {activeNavPath[0]?.id !== 'overview' && activeNavPath.length > 0 && (
           <header
             data-slot="role-topbar"
-            className="sticky top-0 z-20 hidden h-11 items-center border-b border-[var(--hairline)] bg-[var(--surface-panel)]/95 px-6 backdrop-blur-xs md:flex"
+            className="sticky top-0 z-20 hidden h-14 items-center border-b border-[var(--hairline)] bg-[var(--surface-panel)]/95 px-6 backdrop-blur-xs md:flex"
           >
             <nav aria-label="Breadcrumb">
               <ol className="flex items-center gap-2 text-xs">

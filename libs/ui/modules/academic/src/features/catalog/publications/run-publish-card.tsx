@@ -71,7 +71,11 @@ export function RunPublishCard({
   const currentSeriesVersion = useMemo(() => {
     let max = 0;
     for (const p of publications) {
-      if (p.offering === null && p.audience === audience && p.series_version > max) {
+      if (
+        p.offering === null &&
+        p.audience === audience &&
+        p.series_version > max
+      ) {
         max = p.series_version;
       }
     }
@@ -155,7 +159,7 @@ export function RunPublishCard({
     <Card className="border-border bg-card shadow-[var(--shadow-sm)]">
       <CardHeader className="border-b border-border/70 pb-4">
         <CardTitle>
-          <h2 className="text-base font-semibold tracking-tight">
+          <h2 className="text-section-title">
             Run calculation &amp; publish immutable series
           </h2>
         </CardTitle>

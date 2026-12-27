@@ -150,10 +150,7 @@ export function CoordinatorAcademicOverview({
     >
       {workspace.data.programs.length > 0 && (
         <>
-          <h2
-            id="program-roster-title"
-            className="text-lg font-semibold tracking-tight"
-          >
+          <h2 id="program-roster-title" className="text-section-title">
             Academic roster
           </h2>
           <div className="grid gap-4 md:grid-cols-2">

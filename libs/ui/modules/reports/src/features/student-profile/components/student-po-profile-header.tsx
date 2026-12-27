@@ -45,7 +45,7 @@ export const StudentPOProfileHeader = memo(function StudentPOProfileHeader({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <CardTitle>
-            <h2 id={headingId} className="text-xl font-semibold">
+            <h2 id={headingId} className="text-section-title">
               Program Outcome profile (PO1–PO11)
             </h2>
           </CardTitle>
@@ -112,9 +112,7 @@ export const StudentPOProfileHeader = memo(function StudentPOProfileHeader({
         <div>
           <dt className="text-muted-foreground">Measured POs</dt>
           <dd className="mt-0.5 font-medium">
-            {measuredCount === null
-              ? '—'
-              : `${measuredCount} / ${totalCount}`}
+            {measuredCount === null ? '—' : `${measuredCount} / ${totalCount}`}
           </dd>
         </div>
       </dl>

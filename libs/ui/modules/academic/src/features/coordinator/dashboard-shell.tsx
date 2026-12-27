@@ -2,7 +2,12 @@
 
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NativeSelect, NativeSelectOption, Skeleton } from '@outcometrik/ui';
+import {
+  NativeSelect,
+  NativeSelectOption,
+  Skeleton,
+  PageHeader,
+} from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import {
   coordinatorDashboardQueryKey,
@@ -83,14 +88,14 @@ export function CoordinatorDashboardShell({
 
   return (
     <div className="flex w-full flex-col gap-8">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          {title}
-        </h1>
-        {query.data && (
-          <ScopeSelectors data={query.data} onScopeChange={onScopeChange} />
-        )}
-      </header>
+      <PageHeader
+        title={title}
+        actions={
+          query.data && (
+            <ScopeSelectors data={query.data} onScopeChange={onScopeChange} />
+          )
+        }
+      />
       <AcademicQuery query={query}>
         <AcademicQuery.Loading>
           <div

@@ -1,13 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   Alert,
   AlertAction,
@@ -88,7 +82,9 @@ export function StudentPOProfile({
   }, []);
 
   const activePublication: StudentPublication | null =
-    publications.find((pub) => pub.id === selectedId) ?? publications[0] ?? null;
+    publications.find((pub) => pub.id === selectedId) ??
+    publications[0] ??
+    null;
 
   const activePublicationId = activePublication?.id ?? null;
 
@@ -116,7 +112,9 @@ export function StudentPOProfile({
           <Card role="status" aria-live="polite">
             <CardHeader>
               <CardTitle>
-                <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
+                <h2 id={sectionHeadingId}>
+                  Program Outcome profile (PO1–PO11)
+                </h2>
               </CardTitle>
               <CardDescription>
                 Loading published outcome snapshots…
@@ -135,7 +133,7 @@ export function StudentPOProfile({
             aria-labelledby={sectionHeadingId}
             className="flex flex-col gap-4"
           >
-            <h2 id={sectionHeadingId} className="text-xl font-semibold">
+            <h2 id={sectionHeadingId} className="text-section-title">
               Program Outcome profile (PO1–PO11)
             </h2>
             <Alert variant="destructive" role="alert">
@@ -163,7 +161,9 @@ export function StudentPOProfile({
           <Card>
             <CardHeader>
               <CardTitle>
-                <h2 id={sectionHeadingId}>Program Outcome profile (PO1–PO11)</h2>
+                <h2 id={sectionHeadingId}>
+                  Program Outcome profile (PO1–PO11)
+                </h2>
               </CardTitle>
               <CardDescription>
                 Published, traceable attainment across all eleven program

@@ -37,7 +37,7 @@ export const ReadinessGatesCard = memo(function ReadinessGatesCard({
     <Card className="border-border bg-card shadow-[var(--shadow-sm)]">
       <CardHeader className="border-b border-border/70 pb-4">
         <CardTitle>
-          <h2 className="text-base font-semibold tracking-tight">
+          <h2 className="text-section-title">
             Pre-publication readiness gates
           </h2>
         </CardTitle>

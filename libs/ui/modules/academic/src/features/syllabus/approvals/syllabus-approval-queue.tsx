@@ -174,9 +174,7 @@ export function SyllabusApprovalQueue({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <CardTitle>
-                <h2 className="text-lg font-semibold tracking-tight">
-                  Syllabus approval queue
-                </h2>
+                <h2 className="text-section-title">Syllabus approval queue</h2>
               </CardTitle>
               <CardDescription>
                 Inspect A×LO and LO×PO mapping matrices before locking a

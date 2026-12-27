@@ -17,7 +17,7 @@ export function ReadinessMatrix({ data }: { data: CoordinatorDashboardData }) {
   return (
     <section aria-labelledby="matrix-h" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="matrix-h" className="text-base font-semibold">
+        <h2 id="matrix-h" className="text-section-title">
           Offering readiness
         </h2>
         <Link

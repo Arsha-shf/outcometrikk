@@ -266,7 +266,7 @@ export function CoursePoWeightsMatrix({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <CardTitle>
-              <h2 className="text-lg font-semibold tracking-tight">
+              <h2 className="text-section-title">
                 Course → PO 1–5 relevance weights matrix
               </h2>
             </CardTitle>
