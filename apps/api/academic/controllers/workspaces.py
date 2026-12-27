@@ -22,7 +22,10 @@ class InstructorWorkspaceController(APIView):
     @get()
     def get(self, request):
         actor = getattr(request, "user", None)
-        offerings = self.service.instructor_offerings(actor=actor)
+        offerings = list(self.service.instructor_offerings(actor=actor))
+        rosters = self.service.instructor_rosters(offerings, actor=actor)
+        student_numbers = self.service.student_numbers_for_offerings(offerings, rosters)
+
         return Response(
             {
                 "offerings": [
@@ -42,8 +45,11 @@ class InstructorWorkspaceController(APIView):
                                 ).strip()
                                 or enrollment.student.username,
                                 "status": enrollment.status,
+                                "student_number": student_numbers.get(
+                                    (offering.program_id, enrollment.student_id)
+                                ),
                             }
-                            for enrollment in self.service.instructor_roster(offering, actor=actor)
+                            for enrollment in rosters.get(offering.pk, [])
                         ],
                     }
                     for offering in offerings

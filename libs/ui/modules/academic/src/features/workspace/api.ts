@@ -7,7 +7,7 @@ export interface InstructorOffering {
   program: string;
   term: string;
   input_revision?: number;
-  roster: { enrollment_id: string; student_id?: number; name: string; status: string }[];
+  roster: { enrollment_id: string; student_id?: number; student_number?: string | null; name: string; status: string }[];
 }
 export interface StudentCourse {
   enrollment_id: string;
@@ -42,6 +42,9 @@ function isInstructorOffering(value: unknown): value is InstructorOffering {
         isRecord(row) &&
         typeof row.enrollment_id === 'string' &&
         (row.student_id === undefined || typeof row.student_id === 'number') &&
+        (row.student_number === undefined ||
+          row.student_number === null ||
+          typeof row.student_number === 'string') &&
         typeof row.name === 'string' &&
         typeof row.status === 'string',
     )

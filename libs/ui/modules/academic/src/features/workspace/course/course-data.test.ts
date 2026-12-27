@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import type { GradeRecord } from '../../gradebook/api';
+import {
+  formatGradeCell,
+  formatStudentCompleteness,
+  isActiveEnrollmentStatus,
+  resolveTab,
+  summarizeGrades,
+} from './course-data';
+
+function makeGrade(
+  state: GradeRecord['state'],
+  pointsEarned: string | null = null,
+): GradeRecord {
+  return {
+    id: `g-${state}-${pointsEarned ?? 'none'}`,
+    offering: 'off-1',
+    enrollment: 'enr-1',
+    assessment: 'asmt-1',
+    assessment_title: 'Midterm',
+    batch: 'batch-1',
+    batch_name: 'Batch 1',
+    state,
+    points_earned: pointsEarned,
+    points_possible: '100',
+    version: 1,
+    updated_at: '2026-10-01T00:00:00Z',
+  };
+}
+
+describe('course-data helpers', () => {
+  it('resolves valid tabs, aliases publications to outcomes, and falls back to overview', () => {
+    expect(resolveTab('students')).toBe('students');
+    expect(resolveTab('gradebook')).toBe('gradebook');
+    expect(resolveTab('publications')).toBe('outcomes');
+    expect(resolveTab('unknown')).toBe('overview');
+    expect(resolveTab(null)).toBe('overview');
+  });
+
+  it('classifies withdrawn and incomplete enrollments as inactive', () => {
+    expect(isActiveEnrollmentStatus('enrolled')).toBe(true);
+    expect(isActiveEnrollmentStatus('completed')).toBe(true);
+    expect(isActiveEnrollmentStatus('withdrawn')).toBe(false);
+    expect(isActiveEnrollmentStatus('incomplete')).toBe(false);
+  });
+
+  it('summarizes grade states and distinguishes measured 0.0 from null', () => {
+    const summary = summarizeGrades([
+      makeGrade('scored', '0.0'),
+      makeGrade('scored', '85'),
+      makeGrade('scored', null),
+      makeGrade('missing', null),
+      makeGrade('exempt', null),
+      makeGrade('incomplete', null),
+      makeGrade('withdrawn', null),
+    ]);
+    expect(summary).toEqual({
+      scored: 3,
+      absent: 1,
+      exempt: 1,
+      incomplete: 1,
+      withdrawn: 1,
+      zero: 1,
+    });
+  });
+
+  it('formats student completeness across zero assessments, withdrawn, blocked, ungraded, and complete', () => {
+    const empty = summarizeGrades([]);
+    expect(formatStudentCompleteness('enrolled', 0, empty)).toBe(
+      'No assessments',
+    );
+    expect(formatStudentCompleteness('withdrawn', 2, empty)).toBe(
+      'Not counted',
+    );
+    expect(
+      formatStudentCompleteness(
+        'enrolled',
+        2,
+        summarizeGrades([makeGrade('missing')]),
+      ),
+    ).toBe('Blocked (1)');
+    expect(
+      formatStudentCompleteness(
+        'enrolled',
+        2,
+        summarizeGrades([makeGrade('incomplete')]),
+      ),
+    ).toBe('Blocked (1)');
+    expect(
+      formatStudentCompleteness(
+        'enrolled',
+        3,
+        summarizeGrades([makeGrade('scored', '80'), makeGrade('exempt')]),
+      ),
+    ).toBe('1 ungraded');
+    expect(
+      formatStudentCompleteness(
+        'enrolled',
+        2,
+        summarizeGrades([makeGrade('scored', '80'), makeGrade('exempt')]),
+      ),
+    ).toBe('Complete');
+  });
+
+  it('formats individual grade cells consistently', () => {
+    expect(formatGradeCell(undefined, '100')).toBe('Not graded');
+    expect(formatGradeCell(makeGrade('scored', '88.5'), '100')).toBe(
+      '88.5 of 100',
+    );
+    expect(formatGradeCell(makeGrade('missing'), '100')).toBe('Absent');
+    expect(formatGradeCell(makeGrade('exempt'), '100')).toBe('Exempt');
+    expect(formatGradeCell(makeGrade('incomplete'), '100')).toBe('Incomplete');
+    expect(formatGradeCell(makeGrade('withdrawn'), '100')).toBe('Withdrawn');
+  });
+});
