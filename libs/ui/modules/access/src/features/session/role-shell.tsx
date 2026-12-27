@@ -11,6 +11,7 @@ import {
   FileTextIcon,
   LayersIcon,
   LayoutDashboardIcon,
+  WorkflowIcon,
 } from 'lucide-react';
 
 import {
@@ -81,6 +82,14 @@ export function buildDefaultRoleNav(
         href: '/coordinator/courses',
         icon: <BookOpenIcon />,
         active: currentPath.startsWith('/coordinator/courses'),
+      },
+      {
+        id: 'outcome-map',
+        section: 'Program',
+        label: 'Outcome map',
+        href: '/coordinator/outcome-map',
+        icon: <WorkflowIcon />,
+        active: currentPath.startsWith('/coordinator/outcome-map'),
       },
       {
         id: 'analytics',

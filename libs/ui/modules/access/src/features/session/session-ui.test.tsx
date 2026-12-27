@@ -326,6 +326,7 @@ describe('unauthorized redirect and role access', () => {
     expect(nav.map((item) => item.href)).toEqual([
       '/coordinator',
       '/coordinator/courses',
+      '/coordinator/outcome-map',
       '/coordinator/analytics',
       '/coordinator/approvals',
       '/coordinator/po-sets',

@@ -26,12 +26,20 @@ export function ReadinessMatrix({ data }: { data: CoordinatorDashboardData }) {
         <h2 id="matrix-h" className="text-section-title">
           Offering readiness
         </h2>
-        <Link
-          href={scopedHref('/coordinator/courses', scope)}
-          className="text-sm underline"
-        >
-          All program courses
-        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          <Link
+            href={scopedHref('/coordinator/outcome-map', scope)}
+            className="underline"
+          >
+            Outcome map
+          </Link>
+          <Link
+            href={scopedHref('/coordinator/courses', scope)}
+            className="underline"
+          >
+            All program courses
+          </Link>
+        </div>
       </div>
       {data.offerings.length === 0 ? (
         <p className="text-sm text-muted-foreground">

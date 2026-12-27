@@ -26,14 +26,17 @@ export function OutcomeMap({
   offeringId,
   courses,
   programId,
+  initialAllCourses = false,
 }: {
   offeringId: string;
   /** This instructor's courses in the same program and term, current one included. */
   courses: MapCourse[];
   programId?: string;
+  /** Start with every course in `courses` instead of only the current one. */
+  initialAllCourses?: boolean;
 }) {
   const [view, setView] = useState<View>('map');
-  const [allCourses, setAllCourses] = useState(false);
+  const [allCourses, setAllCourses] = useState(initialAllCourses);
   const [showAverages, setShowAverages] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);

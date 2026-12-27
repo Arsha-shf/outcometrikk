@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   CoordinatorCommandCenter,
   CoordinatorCourseDirectory,
+  CoordinatorOutcomeMap,
 } from '@outcometrik/academic';
 import type { CoordinatorScope } from '@outcometrik/academic';
 
@@ -41,4 +42,8 @@ export function CourseDirectoryView({
       onScopeChange={useScopeChange()}
     />
   );
+}
+
+export function OutcomeMapView(scope: CoordinatorScope) {
+  return <CoordinatorOutcomeMap {...scope} onScopeChange={useScopeChange()} />;
 }
