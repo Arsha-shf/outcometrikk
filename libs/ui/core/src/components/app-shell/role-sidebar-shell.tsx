@@ -183,6 +183,7 @@ function RoleSidebarShellInner({
                   ? 'text-[11.5px] [&_svg]:size-3.5'
                   : 'text-xs [&_svg]:size-3.5'),
               hasChildren && !compact && 'flex-1 pr-8',
+              compact && 'w-full',
             ),
           )}
           {hasChildren && !compact && (
@@ -382,9 +383,12 @@ function RoleSidebarShellInner({
             collapsed ? 'px-1.5' : 'px-2.5',
           )}
         >
-          <div className="flex flex-col gap-3">
+          <div className={cn('flex flex-col', collapsed ? 'gap-1' : 'gap-3')}>
             {groupedNav.map((group) => (
-              <div key={group.section || 'primary'} className="space-y-1">
+              <div
+                key={group.section || 'primary'}
+                className={collapsed ? undefined : 'space-y-1'}
+              >
                 {!collapsed && group.section && (
                   <p className="px-2.5 pb-1 text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                     {group.section}
