@@ -1,6 +1,6 @@
 # Production-equivalent load-test overlay for infra/compose.yaml.
 # Usage:
-#   docker compose -f infra/compose.yaml -f infra/compose.load.yaml up -d --build api db-perf redis
+#   docker compose -f infra/compose.yaml -f infra/compose.load.yaml up -d --build api db-perf valkey valkey-cache
 #
 # Runs Gunicorn with DJANGO_DEBUG=false and CONN_MAX_AGE against an isolated
 # benchmark PostgreSQL instance (db-perf / outcometrik_perf) with pg_stat_statements
@@ -43,7 +43,9 @@ services:
     depends_on: !override
       db-perf:
         condition: service_healthy
-      redis:
+      valkey:
+        condition: service_healthy
+      valkey-cache:
         condition: service_healthy
     healthcheck:
       test:
@@ -76,7 +78,9 @@ services:
     depends_on: !override
       db-perf:
         condition: service_healthy
-      redis:
+      valkey:
+        condition: service_healthy
+      valkey-cache:
         condition: service_healthy
 
   db-perf:

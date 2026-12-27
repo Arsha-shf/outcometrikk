@@ -38,6 +38,32 @@ def parse_conn_max_age(name: str = "DJANGO_DB_CONN_MAX_AGE", default: int = 60) 
     return value
 
 
+def parse_positive_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a positive integer, got {raw!r}") from exc
+    if value <= 0:
+        raise ImproperlyConfigured(f"{name} must be > 0, got {value}")
+    return value
+
+
+def parse_positive_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw.strip())
+    except ValueError as exc:
+        raise ImproperlyConfigured(f"{name} must be a positive number, got {raw!r}") from exc
+    if value <= 0:
+        raise ImproperlyConfigured(f"{name} must be > 0, got {value}")
+    return value
+
+
 def parse_prepare_threshold(name: str = "DJANGO_DB_PREPARE_THRESHOLD") -> tuple[bool, int | None]:
     raw = os.getenv(name)
     if raw is None or not raw.strip():
@@ -212,8 +238,42 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "academic.filters.academic_exception_handler",
 }
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0")
-CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://redis:6379/1")
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://valkey:6379/0")
+CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://valkey:6379/1")
+
+DJANGO_CACHE_URL = os.getenv("DJANGO_CACHE_URL", "").strip()
+_CACHE_KEY_PREFIX = os.getenv("DJANGO_CACHE_KEY_PREFIX", "outcometrik")
+_CACHE_DEFAULT_TIMEOUT = parse_positive_int("DJANGO_CACHE_DEFAULT_TIMEOUT", 300)
+if DJANGO_CACHE_URL:
+    if not DJANGO_CACHE_URL.startswith(("redis://", "rediss://", "unix://")):
+        raise ImproperlyConfigured(
+            "DJANGO_CACHE_URL must use redis://, rediss://, or unix:// scheme for Valkey"
+        )
+    CACHES = {
+        "default": {
+            "BACKEND": "config.cache.FailOpenValkeyCache",
+            "LOCATION": DJANGO_CACHE_URL,
+            "KEY_PREFIX": _CACHE_KEY_PREFIX,
+            "TIMEOUT": _CACHE_DEFAULT_TIMEOUT,
+            "OPTIONS": {
+                "socket_connect_timeout": parse_positive_float(
+                    "DJANGO_CACHE_SOCKET_CONNECT_TIMEOUT", 1.0
+                ),
+                "socket_timeout": parse_positive_float("DJANGO_CACHE_SOCKET_TIMEOUT", 1.0),
+                "retry_on_timeout": False,
+                "max_connections": parse_positive_int("DJANGO_CACHE_MAX_CONNECTIONS", 32),
+            },
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "outcometrik-local-cache",
+            "KEY_PREFIX": _CACHE_KEY_PREFIX,
+            "TIMEOUT": _CACHE_DEFAULT_TIMEOUT,
+        }
+    }
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_HTTPONLY = True

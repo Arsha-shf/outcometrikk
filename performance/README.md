@@ -198,7 +198,7 @@ committing and store exported charts in `performance/experiments/<exp-id>/output
 ### Network Fault Simulation (Toxiproxy)
 
 The opt-in chaos overlay (`infra/observability/compose.chaos.yaml`) inserts Toxiproxy between
-`api`/`worker` and `db-perf`/`redis` without affecting default dev or load Compose files:
+`api`/`worker` and `db-perf`/`valkey`/`valkey-cache` without affecting default dev or load Compose files:
 
 ```bash
 # Boot load stack with Toxiproxy proxy layer
@@ -208,7 +208,7 @@ docker compose -f infra/compose.yaml -f infra/compose.load.yaml \
 # Inject reproducible fault profiles during a k6 run
 ./performance/scripts/toxiproxy-profiles.sh db-latency-50ms
 ./performance/scripts/toxiproxy-profiles.sh db-jitter
-./performance/scripts/toxiproxy-profiles.sh redis-timeout
+./performance/scripts/toxiproxy-profiles.sh valkey-cache-timeout
 
 # Inspect active toxics or restore clean network behavior
 ./performance/scripts/toxiproxy-profiles.sh status

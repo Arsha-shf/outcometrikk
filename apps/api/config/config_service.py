@@ -25,3 +25,4 @@ class ApiConfig:
     celery_result_backend: str = field(
         default_factory=lambda: getattr(settings, "CELERY_RESULT_BACKEND", "")
     )
+    cache_url: str = field(default_factory=lambda: getattr(settings, "DJANGO_CACHE_URL", ""))

@@ -172,11 +172,11 @@
         "legend": { "calcs": ["mean", "max"], "displayMode": "table", "placement": "bottom" },
         "tooltip": { "mode": "multi", "sort": "desc" }
       },
-      "title": "Per-Container CPU Usage (api, worker, db-perf, redis)",
+      "title": "Per-Container CPU Usage (api, worker, db-perf, valkey)",
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\".*(api|worker|db|redis).*\"}[30s]))",
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{name=~\".*(api|worker|db|valkey).*\"}[30s]))",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -201,12 +201,12 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "container_memory_working_set_bytes{name=~\".*(api|worker|db|redis).*\"}",
+          "expr": "container_memory_working_set_bytes{name=~\".*(api|worker|db|valkey).*\"}",
           "legendFormat": "{{name}} working set",
           "refId": "A"
         },
         {
-          "expr": "container_memory_rss{name=~\".*(api|worker|db|redis).*\"}",
+          "expr": "container_memory_rss{name=~\".*(api|worker|db|valkey).*\"}",
           "legendFormat": "{{name}} rss",
           "refId": "B"
         }
@@ -231,7 +231,7 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum by (name) (rate(container_cpu_cfs_throttled_periods_total{name=~\".*(api|worker|db|redis).*\"}[1m])) / clamp_min(sum by (name) (rate(container_cpu_cfs_periods_total{name=~\".*(api|worker|db|redis).*\"}[1m])), 1)",
+          "expr": "sum by (name) (rate(container_cpu_cfs_throttled_periods_total{name=~\".*(api|worker|db|valkey).*\"}[1m])) / clamp_min(sum by (name) (rate(container_cpu_cfs_periods_total{name=~\".*(api|worker|db|valkey).*\"}[1m])), 1)",
           "legendFormat": "{{name}}",
           "refId": "A"
         }
@@ -256,12 +256,12 @@
       "type": "timeseries",
       "targets": [
         {
-          "expr": "sum by (name) (rate(container_network_receive_bytes_total{name=~\".*(api|worker|db|redis).*\"}[30s]))",
+          "expr": "sum by (name) (rate(container_network_receive_bytes_total{name=~\".*(api|worker|db|valkey).*\"}[30s]))",
           "legendFormat": "{{name}} rx",
           "refId": "A"
         },
         {
-          "expr": "sum by (name) (rate(container_network_transmit_bytes_total{name=~\".*(api|worker|db|redis).*\"}[30s]))",
+          "expr": "sum by (name) (rate(container_network_transmit_bytes_total{name=~\".*(api|worker|db|valkey).*\"}[30s]))",
           "legendFormat": "{{name}} tx",
           "refId": "B"
         }

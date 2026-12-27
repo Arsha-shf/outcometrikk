@@ -6,9 +6,15 @@
     "enabled": true
   },
   {
-    "name": "redis_perf",
+    "name": "valkey_perf",
     "listen": "0.0.0.0:16379",
-    "upstream": "redis:6379",
+    "upstream": "valkey:6379",
+    "enabled": true
+  },
+  {
+    "name": "valkey_cache_perf",
+    "listen": "0.0.0.0:16380",
+    "upstream": "valkey-cache:6379",
     "enabled": true
   }
 ]

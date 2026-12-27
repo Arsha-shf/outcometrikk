@@ -105,7 +105,7 @@ if [ -z "$BASE_URL" ]; then
 fi
 
 COMPOSE_FILES=(-f infra/compose.yaml -f infra/compose.load.yaml)
-COMPOSE_SERVICES=(db-perf redis api)
+COMPOSE_SERVICES=(db-perf valkey valkey-cache api)
 if [ "$WITH_OBSERVABILITY" = true ]; then
   COMPOSE_FILES+=(-f infra/observability/compose.observability.yaml)
   COMPOSE_SERVICES+=(postgres-exporter prometheus grafana)

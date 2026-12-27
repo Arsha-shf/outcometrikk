@@ -1,8 +1,8 @@
 # Stage 5 — Opt-in Network Fault Simulation (Toxiproxy) overlay.
 #
 # Never loaded by default dev or load Compose files. Sits between api/worker and
-# db-perf/redis so reproducible latency, jitter, bandwidth, or timeout faults can
-# be injected via ./performance/scripts/toxiproxy-profiles.sh during k6 runs.
+# db-perf/valkey/valkey-cache so reproducible latency, jitter, bandwidth, or timeout
+# faults can be injected via ./performance/scripts/toxiproxy-profiles.sh during k6 runs.
 #
 # Usage:
 #   docker compose -f infra/compose.yaml -f infra/compose.load.yaml \
@@ -17,11 +17,14 @@ services:
     ports:
       - '${TOXIPROXY_API_PORT:-8474}:8474'
       - '${TOXIPROXY_DB_PORT:-15432}:15432'
-      - '${TOXIPROXY_REDIS_PORT:-16379}:16379'
+      - '${TOXIPROXY_VALKEY_PORT:-16379}:16379'
+      - '${TOXIPROXY_VALKEY_CACHE_PORT:-16380}:16380'
     depends_on:
       db-perf:
         condition: service_healthy
-      redis:
+      valkey:
+        condition: service_healthy
+      valkey-cache:
         condition: service_healthy
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8474/version']
@@ -35,6 +38,7 @@ services:
       POSTGRES_PORT: '15432'
       CELERY_BROKER_URL: redis://toxiproxy:16379/0
       CELERY_RESULT_BACKEND: redis://toxiproxy:16379/1
+      DJANGO_CACHE_URL: redis://toxiproxy:16380/0
     depends_on:
       toxiproxy:
         condition: service_healthy
@@ -45,6 +49,7 @@ services:
       POSTGRES_PORT: '15432'
       CELERY_BROKER_URL: redis://toxiproxy:16379/0
       CELERY_RESULT_BACKEND: redis://toxiproxy:16379/1
+      DJANGO_CACHE_URL: redis://toxiproxy:16380/0
     depends_on:
       toxiproxy:
         condition: service_healthy
