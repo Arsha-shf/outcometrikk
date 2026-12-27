@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
 import type { Syllabus } from '../../syllabus/api';
+import { GradeDistribution } from './grade-distribution';
 import { CourseScores } from './scores';
 import type { InstructorOffering } from '../api';
 import {
@@ -31,38 +32,47 @@ export function OverviewTab({
   assessments: ApprovedAssessment[];
   grades: GradeRecord[];
 }) {
-  const { activeCount, assessmentSummaries, attention } = useMemo(() => {
-    const active = offering.roster.filter((s) =>
-      isActiveEnrollmentStatus(s.status),
-    );
-    const activeIds = new Set(active.map((s) => s.enrollment_id));
-    const gradesByEnrollment = groupGradesByEnrollment(grades);
-    const gradesByAssessment = groupGradesByAssessment(grades, activeIds);
-
-    const summaries = assessments.map((assessment) => ({
-      assessment,
-      summary: summarizeGrades(gradesByAssessment.get(assessment.id) ?? []),
-    }));
-
-    const attentionList = active
-      .map((student) => ({
-        student,
-        ...summarizeGrades(gradesByEnrollment.get(student.enrollment_id) ?? []),
-      }))
-      .filter(
-        (s) => s.absent > 0 || s.exempt > 0 || s.incomplete > 0 || s.zero > 0,
+  const { activeIds, activeCount, assessmentSummaries, attention } =
+    useMemo(() => {
+      const active = offering.roster.filter((s) =>
+        isActiveEnrollmentStatus(s.status),
       );
+      const activeIds = new Set(active.map((s) => s.enrollment_id));
+      const gradesByEnrollment = groupGradesByEnrollment(grades);
+      const gradesByAssessment = groupGradesByAssessment(grades, activeIds);
 
-    return {
-      activeCount: active.length,
-      assessmentSummaries: summaries,
-      attention: attentionList,
-    };
-  }, [offering.roster, assessments, grades]);
+      const summaries = assessments.map((assessment) => ({
+        assessment,
+        summary: summarizeGrades(gradesByAssessment.get(assessment.id) ?? []),
+      }));
+
+      const attentionList = active
+        .map((student) => ({
+          student,
+          ...summarizeGrades(
+            gradesByEnrollment.get(student.enrollment_id) ?? [],
+          ),
+        }))
+        .filter(
+          (s) => s.absent > 0 || s.exempt > 0 || s.incomplete > 0 || s.zero > 0,
+        );
+
+      return {
+        activeIds,
+        activeCount: active.length,
+        assessmentSummaries: summaries,
+        attention: attentionList,
+      };
+    }, [offering.roster, assessments, grades]);
 
   return (
     <div className="space-y-6">
       <CourseScores offeringId={offering.id} poOnly />
+      <GradeDistribution
+        assessments={assessments}
+        grades={grades}
+        activeIds={activeIds}
+      />
       <section className="space-y-2">
         <h2 className="font-semibold">Syllabus assessments</h2>
         {!syllabus && <p className="text-sm">No approved syllabus to show.</p>}

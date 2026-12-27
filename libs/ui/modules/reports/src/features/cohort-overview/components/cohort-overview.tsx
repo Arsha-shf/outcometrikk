@@ -1,13 +1,14 @@
 'use client';
 
-import { Suspense, lazy, useId, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { ApiError } from '@outcometrik/api';
 import {
+  AttainmentChart,
+  BandDistributionChart,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Button,
   Skeleton,
   Tabs,
   TabsList,
@@ -23,18 +24,13 @@ import type {
   CohortTermOption,
 } from '../types';
 import { CohortFilterBar } from './cohort-filter-bar';
-import { BUCKET_META } from './cohort-formatters';
-import { CohortHeroStrip } from './cohort-hero-strip';
+import { toAttainmentRow } from './cohort-rows';
+import { CohortPublicationSummary } from './cohort-publication-summary';
 import { CohortOverviewProvider } from './cohort-overview-context';
 import { CohortSummaryTable } from './cohort-summary-table';
 import { CohortTrendsPanel } from './cohort-trends-panel';
 
 const CohortQuery = createQueryState({ formatError: cohortErrorMessage });
-const PoAttainmentBarChart = lazy(() =>
-  import('./po-attainment-chart').then((module) => ({
-    default: module.PoAttainmentBarChart,
-  })),
-);
 const isNotFoundApiError = (error: unknown) =>
   error instanceof ApiError && error.status === 404;
 
@@ -107,7 +103,6 @@ export function CohortOverview({
   const trendsTabId = useId();
   const overviewPanelId = useId();
   const trendsPanelId = useId();
-  const [showAttainmentChart, setShowAttainmentChart] = useState(false);
 
   const {
     programsQuery,
@@ -116,6 +111,7 @@ export function CohortOverview({
     activeProgramId,
     activeTab,
     handleTabChange,
+    threshold,
     contextValue,
   } = useCohortOverviewState({ programs: providedPrograms, ...hookProps });
 
@@ -213,9 +209,7 @@ export function CohortOverview({
                         Loading cohort analytics…
                       </p>
                       <div className="grid gap-4 lg:grid-cols-12">
-                        <Skeleton className="h-28 lg:col-span-5" />
-                        <Skeleton className="h-28 lg:col-span-3" />
-                        <Skeleton className="h-28 lg:col-span-4" />
+                        <Skeleton className="h-24 lg:col-span-12" />
                       </div>
                       <Skeleton className="h-72 w-full" />
                     </div>
@@ -237,71 +231,58 @@ export function CohortOverview({
                   <CohortQuery.Ready>
                     {(data: CohortAnalyticsResponse) => (
                       <>
-                        <CohortHeroStrip analytics={data} />
+                        <CohortPublicationSummary analytics={data} />
 
                         <section
-                          aria-labelledby="po-distribution-chart-title"
+                          aria-labelledby="po-attainment-title"
                           className="space-y-3"
                         >
-                          <div className="flex flex-wrap items-end justify-between gap-3">
-                            <div>
-                              <h3
-                                id="po-distribution-chart-title"
-                                className="text-base font-semibold tracking-tight"
-                              >
-                                PO1–PO11 attainment &amp; 4-band distribution
-                                (0–100 scale)
-                              </h3>
-                              <p className="text-xs text-muted-foreground">
-                                Measured zeros (0.0) are counted in the &lt;50
-                                band; unassessed or excluded students are
-                                reported separately and never coerced to zero.
-                              </p>
-                            </div>
-
-                            <div
-                              aria-label="4-band single-hue legend"
-                              className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+                          <div>
+                            <h3
+                              id="po-attainment-title"
+                              className="text-section-title"
                             >
-                              {BUCKET_META.map((bucket) => (
-                                <span
-                                  key={bucket.key}
-                                  className="inline-flex items-center gap-1.5"
-                                >
-                                  <span
-                                    className={`size-2.5 rounded-[2px] ${bucket.swatchClass}`}
-                                    aria-hidden="true"
-                                  />
-                                  <span className="tabular-mono">
-                                    {bucket.label}
-                                  </span>
-                                </span>
-                              ))}
-                            </div>
+                              Cohort mean per outcome
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                              Open an outcome for its spread and exclusions.
+                              Full figures are in the summary table below.
+                            </p>
                           </div>
+                          <AttainmentChart
+                            label="Cohort mean per program outcome, 0 to 100"
+                            rows={data.outcomes.map(toAttainmentRow)}
+                            threshold={threshold}
+                            sortable
+                            hideTable
+                          />
+                        </section>
 
-                          {showAttainmentChart ? (
-                            <Suspense
-                              fallback={<Skeleton className="h-72 w-full" />}
+                        <section
+                          aria-labelledby="po-bands-title"
+                          className="space-y-3"
+                        >
+                          <div>
+                            <h3
+                              id="po-bands-title"
+                              className="text-section-title"
                             >
-                              <PoAttainmentBarChart outcomes={data.outcomes} />
-                            </Suspense>
-                          ) : (
-                            <div
-                              className="flex min-h-40 items-center justify-center rounded-[var(--radius-card,10px)] border border-dashed border-border bg-card p-4"
-                              style={{
-                                minHeight: `${Math.max(120, data.outcomes.length * 42 + 24)}px`,
-                              }}
-                            >
-                              <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setShowAttainmentChart(true)}
-                              >
-                                Load interactive chart
-                              </Button>
-                            </div>
-                          )}
+                              Students per score band
+                            </h3>
+                            <p className="text-xs text-muted-foreground">
+                              A measured 0.0 counts in the &lt;50 band.
+                              Unassessed students are never counted as zero.
+                            </p>
+                          </div>
+                          <BandDistributionChart
+                            label="Students per score band for each outcome"
+                            rows={data.outcomes.map((o) => ({
+                              id: o.code,
+                              code: o.code,
+                              label: o.label,
+                              counts: o.distribution,
+                            }))}
+                          />
                         </section>
 
                         <CohortSummaryTable

@@ -11,6 +11,8 @@ export interface CoordinatorPublication {
   audience: string;
   published_at: string | null;
   stale: boolean;
+  /** Server's target on the 0–100 scale; null or absent means none. */
+  attainment_threshold?: number | null;
 }
 
 export interface CohortExclusions {

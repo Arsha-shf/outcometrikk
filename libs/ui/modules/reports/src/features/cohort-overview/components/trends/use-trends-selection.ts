@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
+import { sameSeries } from '../../publication-series';
 import { useCohortTrendsQuery } from '../../hooks/use-cohort-overview';
 import { useCohortOverviewContext } from '../cohort-overview-context';
 import { useTrendsStore } from './trends-store-context';
@@ -12,9 +13,17 @@ import { useTrendsStore } from './trends-store-context';
 export function useTrendsSelection() {
   const {
     activeProgramId: programId,
-    publications,
+    publications: allPublications,
+    activePublicationId,
     activePoSetVersion,
   } = useCohortOverviewContext();
+
+  const publications = useMemo(() => {
+    const active = allPublications.find((p) => p.id === activePublicationId);
+    return active
+      ? allPublications.filter((p) => sameSeries(p, active))
+      : allPublications;
+  }, [allPublications, activePublicationId]);
 
   const customTrendPubIds = useTrendsStore((s) => s.customTrendPubIds);
 

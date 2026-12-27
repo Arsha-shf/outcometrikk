@@ -2,7 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, request } from '@outcometrik/api';
-import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from '@outcometrik/ui';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  AttainmentChart,
+  Button,
+  Skeleton,
+} from '@outcometrik/ui';
 import { AcademicQuery } from '../../academic-query';
 
 export interface Score {
@@ -49,7 +56,9 @@ export function averageByOutcome(scores: Score[]) {
     .map(([code, values]) => ({
       code,
       count: values.length,
-      mean: values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null,
+      mean: values.length
+        ? values.reduce((sum, v) => sum + v, 0) / values.length
+        : null,
     }));
 }
 
@@ -57,23 +66,30 @@ function Bars({ title, scores }: { title: string; scores: Score[] }) {
   const rows = averageByOutcome(scores);
   return (
     <section className="space-y-2">
-      <h3 className="font-semibold">{title}</h3>
+      <h3 className="text-section-title">{title}</h3>
       {rows.length === 0 && <p className="text-sm">No scores yet.</p>}
-      {rows.map((r) => (
-        <div key={r.code} className="space-y-1 text-sm">
-          <p>
-            {r.code}: {r.mean === null ? 'no score' : `${r.mean.toFixed(1)}% (average of ${r.count})`}
-          </p>
-          <div aria-hidden className="h-3 overflow-hidden rounded bg-muted">
-            <div className="h-full bg-primary" style={{ width: `${r.mean ?? 0}%` }} />
-          </div>
-        </div>
-      ))}
+      {rows.length > 0 && (
+        <AttainmentChart
+          label={`${title}: class average, 0 to 100`}
+          rows={rows.map((r) => ({
+            id: r.code,
+            code: r.code,
+            value: r.mean,
+            display: r.mean === null ? '' : r.mean.toFixed(1),
+            coverage: `${r.count} of ${scores.filter((s) => s.outcome_code === r.code).length} students`,
+          }))}
+          threshold={null}
+        />
+      )}
     </section>
   );
 }
 
-export function CourseScores({ offeringId, studentId, poOnly }: {
+export function CourseScores({
+  offeringId,
+  studentId,
+  poOnly,
+}: {
   offeringId: string;
   studentId?: number;
   poOnly?: boolean;
@@ -90,7 +106,12 @@ export function CourseScores({ offeringId, studentId, poOnly }: {
             <AlertTitle>Provisional scores could not be calculated</AlertTitle>
             <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
               <span>{message}</span>
-              <Button type="button" size="sm" variant="outline" onClick={() => void query.refetch()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void query.refetch()}
+              >
                 Try again
               </Button>
             </AlertDescription>
@@ -104,9 +125,19 @@ export function CourseScores({ offeringId, studentId, poOnly }: {
           );
           return (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">Provisional. Not published to students.</p>
-              {!poOnly && <Bars title="Learning outcomes" scores={rows.filter((s) => s.level === 'lo')} />}
-              <Bars title="Program outcomes" scores={rows.filter((s) => s.level === 'course_po')} />
+              <p className="text-sm text-muted-foreground">
+                Provisional. Not published to students.
+              </p>
+              {!poOnly && (
+                <Bars
+                  title="Learning outcomes"
+                  scores={rows.filter((s) => s.level === 'lo')}
+                />
+              )}
+              <Bars
+                title="Program outcomes"
+                scores={rows.filter((s) => s.level === 'course_po')}
+              />
             </div>
           );
         }}

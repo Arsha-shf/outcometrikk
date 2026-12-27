@@ -1,3 +1,4 @@
+import { formatCoverage } from '@outcometrik/ui';
 import { ApiError, request } from '@outcometrik/api';
 import type {
   CohortAnalyticsParams,
@@ -253,7 +254,8 @@ export async function getCoordinatorPrograms(
     ) {
       throw new ApiError('unexpected', 200);
     }
-    const code = typeof row.code === 'string' && row.code ? `${row.code} · ` : '';
+    const code =
+      typeof row.code === 'string' && row.code ? `${row.code} · ` : '';
     programs.push({
       id: row.id,
       label: `${code}${row.title}`,
@@ -318,12 +320,7 @@ export async function getCohortCourses(
   return courses;
 }
 
-export function formatCoveragePercent(coverage: string): string {
-  const ratio = Number(coverage);
-  if (!Number.isFinite(ratio) || ratio < 0) return '0%';
-  const pct = Math.round(ratio * 1000) / 10;
-  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
-}
+export { formatCoverage as formatCoveragePercent };
 
 export function shortRef(id: string): string {
   return id.length > 8 ? id.slice(0, 8) : id;

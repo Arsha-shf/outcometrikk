@@ -1,9 +1,5 @@
 import type { CoordinatorAction, CoordinatorDashboardData } from './api';
 
-export function formatCoverage(coverage: string): string {
-  return `${Math.round(Number(coverage) * 100)}%`;
-}
-
 export function scopedHref(
   path: string,
   params: Record<string, string | null | undefined>,
@@ -65,3 +61,4 @@ export function describeAction(
       };
   }
 }
+export { formatCoverage } from '@outcometrik/ui';

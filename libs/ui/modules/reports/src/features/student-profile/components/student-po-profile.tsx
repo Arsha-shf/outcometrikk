@@ -34,6 +34,10 @@ import { StudentEvidenceDrawer } from './student-evidence-drawer';
 import { StudentPoAttainmentChart } from './student-po-bar-chart';
 import { StudentPOProfileHeader } from './student-po-profile-header';
 import { StudentPOProfileTable } from './student-po-profile-table';
+import {
+  comparableSnapshots,
+  StudentSnapshotCompare,
+} from './student-snapshot-compare';
 
 type ProfileView = 'chart' | 'table';
 const StudentProfileQuery = createQueryState({
@@ -69,6 +73,8 @@ export function StudentPOProfile({
   const [view, setView] = useState<ProfileView>(initialView);
   const [openCode, setOpenCode] = useState<string | null>(initialExpandedCode);
 
+  const [compareId, setCompareId] = useState('');
+
   // Radix only restores focus to its own trigger, so remember the opener.
   const openerRef = useRef<HTMLElement | null>(null);
   const openEvidence = useCallback((code: string, trigger: HTMLElement) => {
@@ -79,6 +85,7 @@ export function StudentPOProfile({
   const selectPublication = useCallback((id: string) => {
     setSelectedId(id);
     setOpenCode(null);
+    setCompareId('');
   }, []);
 
   const activePublication: StudentPublication | null =
@@ -93,6 +100,12 @@ export function StudentPOProfile({
   }, [activePublicationId, onSelectedPublicationChange]);
 
   const scoresQuery = useStudentPublicationProfile(activePublicationId);
+
+  const comparable = activePublication
+    ? comparableSnapshots(activePublication, publications)
+    : [];
+  const compared = comparable.find((pub) => pub.id === compareId) ?? null;
+  const compareQuery = useStudentPublicationProfile(compared?.id ?? null);
 
   const profileItems = scoresQuery.data?.items ?? [];
   const measuredCount = scoresQuery.data?.measuredCount ?? null;
@@ -254,12 +267,26 @@ export function StudentPOProfile({
                               Data table view
                             </TabsTrigger>
                           </TabsList>
-                          <TabsContent value="chart">
+                          <TabsContent value="chart" className="space-y-3">
+                            <StudentSnapshotCompare
+                              options={comparable}
+                              value={compareId}
+                              onChange={setCompareId}
+                              failed={Boolean(compared) && compareQuery.isError}
+                            />
                             <StudentPoAttainmentChart
                               items={profileItems}
                               measuredCount={measuredCount ?? 0}
                               threshold={activePublication.attainment_threshold}
                               onInspect={openEvidence}
+                              compare={
+                                compared && compareQuery.data
+                                  ? {
+                                      items: compareQuery.data.items,
+                                      label: `Series v${compared.series_version}`,
+                                    }
+                                  : undefined
+                              }
                             />
                           </TabsContent>
                           <TabsContent value="table">

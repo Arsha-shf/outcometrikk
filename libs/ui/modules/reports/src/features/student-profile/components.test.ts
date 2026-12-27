@@ -198,6 +198,7 @@ it('renders the chart view with all 11 POs, freshness, manifest hash, and Not as
   // Explicit 0–100 axis, threshold marker, and accessible toggle
   expect(html).toContain('Program Outcome attainment chart (0 to 100 scale)');
   expect(html).toContain('Target marker at 60');
+  expect(html).toContain('Below target: PO2.');
   expect(html).toContain('aria-selected="true"');
   expect(html).toContain('Data table view');
 

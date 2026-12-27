@@ -1,3 +1,4 @@
+import { bandOf, type BandCounts } from '@outcometrik/ui';
 import type { GradeRecord } from '../../gradebook/api';
 
 export const TABS = [
@@ -130,4 +131,48 @@ export function formatGradeCell(
     case 'withdrawn':
       return 'Withdrawn';
   }
+}
+
+/** Bands one assessment's scored grades; every other state is counted apart. */
+export function gradeDistribution(
+  assessment: { id: string; points_possible: string | number },
+  grades: GradeRecord[],
+  activeEnrollmentIds: Set<string>,
+) {
+  const counts: BandCounts = {
+    '<50': 0,
+    '50-69.9': 0,
+    '70-84.9': 0,
+    '85-100': 0,
+  };
+  const possible = Number(assessment.points_possible);
+  const rows = grades.filter(
+    (g) =>
+      g.assessment === assessment.id && activeEnrollmentIds.has(g.enrollment),
+  );
+  for (const g of rows) {
+    if (g.state === 'scored' && g.points_earned !== null && possible > 0) {
+      counts[bandOf((Number(g.points_earned) / possible) * 100)] += 1;
+    }
+  }
+  const summary = summarizeGrades(rows);
+  const recorded =
+    summary.scored +
+    summary.absent +
+    summary.exempt +
+    summary.incomplete +
+    summary.withdrawn;
+  return {
+    counts,
+    excluded: [
+      { label: 'Absent', count: summary.absent },
+      { label: 'Exempt', count: summary.exempt },
+      { label: 'Incomplete', count: summary.incomplete },
+      { label: 'Withdrawn', count: summary.withdrawn },
+      {
+        label: 'Not graded',
+        count: Math.max(0, activeEnrollmentIds.size - recorded),
+      },
+    ],
+  };
 }

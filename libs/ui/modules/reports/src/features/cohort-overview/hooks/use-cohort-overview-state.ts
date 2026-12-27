@@ -14,6 +14,7 @@ import {
   useCoordinatorProgramsQuery,
   useCoordinatorPublicationsQuery,
 } from './use-cohort-overview';
+import { defaultPublication } from '../publication-series';
 
 /**
  * Coordinates controlled/uncontrolled cohort filters, active program/publication
@@ -96,11 +97,12 @@ export function useCohortOverviewState({
   );
   const publications = publicationsQuery.data ?? [];
 
+  const defaultId = defaultPublication(publications)?.id ?? '';
   const activePublicationId =
     selectedPublicationId &&
     publications.some((pub) => pub.id === selectedPublicationId)
       ? selectedPublicationId
-      : (publications[0]?.id ?? '');
+      : defaultId;
 
   const analyticsQuery = useCohortAnalyticsQuery(
     activeProgramId
@@ -121,6 +123,11 @@ export function useCohortOverviewState({
   const activePoSetVersion =
     analytics?.po_set_version ??
     publications.find((p) => p.id === activePublicationId)?.po_set_version;
+
+  // The server owns the target; the screen never assumes one.
+  const threshold =
+    publications.find((p) => p.id === resolvedPublicationId)
+      ?.attainment_threshold ?? null;
 
   const updateFilters = useCallback(
     (patch: Partial<CohortFilterValues>) => {
@@ -190,7 +197,7 @@ export function useCohortOverviewState({
     Boolean(selectedCourseId) ||
     (Boolean(selectedPublicationId) &&
       publications.length > 0 &&
-      selectedPublicationId !== publications[0]?.id);
+      selectedPublicationId !== defaultId);
 
   useEffect(() => {
     onSelectionChange?.({
@@ -219,6 +226,7 @@ export function useCohortOverviewState({
       selectedTermId,
       selectedCourseId,
       activePoSetVersion,
+      threshold,
       hasActiveFilters,
       onProgramChange: handleProgramChange,
       onPublicationChange: handlePublicationChange,
@@ -237,6 +245,7 @@ export function useCohortOverviewState({
       selectedTermId,
       selectedCourseId,
       activePoSetVersion,
+      threshold,
       hasActiveFilters,
       handleProgramChange,
       handlePublicationChange,
@@ -253,6 +262,7 @@ export function useCohortOverviewState({
     activeProgramId,
     activeTab,
     handleTabChange,
+    threshold,
     contextValue,
   };
 }
