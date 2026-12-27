@@ -26,6 +26,8 @@ import {
   instructorHomeQueryKey,
 } from '../instructor-home-api';
 import { resolveTab, TABS } from './course-data';
+import { CourseScores } from './scores';
+import { SyllabusMappingStudio } from '../../syllabus/syllabus-mapping-studio';
 import { OverviewTab } from './overview-tab';
 import { StudentsTab } from './students-tab';
 
@@ -132,6 +134,12 @@ export function InstructorCourseWorkspace({
           const poVersion = [...(syllabi.data ?? [])]
             .sort((a, b) => b.version - a.version)
             .find((s) => s.po_set_version)?.po_set_version;
+          const programId = row?.programs.find(
+            (p) => p.title === currentOffering.program,
+          )?.id;
+          const versions = [...(syllabi.data ?? [])].sort((a, b) => b.version - a.version);
+          const approved = versions.find((s) => s.status === 'approved');
+          const mappingVersion = versions.find((s) => s.status === 'draft') ?? approved;
           const canDraft = !(row && home.data?.read_only);
           const gradeData = board.data
             ? {
@@ -219,7 +227,7 @@ export function InstructorCourseWorkspace({
                 </Alert>
               )}
               {tab === 'overview' && gradeData && (
-                <OverviewTab {...gradeData} />
+                <OverviewTab {...gradeData} syllabus={approved} />
               )}
               {tab === 'students' && gradeData && (
                 <StudentsTab {...gradeData} />
@@ -227,6 +235,7 @@ export function InstructorCourseWorkspace({
               {tab === 'syllabus' && (
                 <SyllabusWorkspace
                   offering={offeringId}
+                  programId={programId}
                   canDraft={canDraft}
                   canApprove={false}
                 />
@@ -234,11 +243,19 @@ export function InstructorCourseWorkspace({
               {tab === 'gradebook' && (
                 <InstructorGradebook embedded defaultOfferingId={offeringId} />
               )}
-              {(tab === 'mapping' || tab === 'outcomes') && (
-                <p className="text-sm text-muted-foreground">
-                  This tab is not part of this change yet.
-                </p>
-              )}
+              {tab === 'mapping' &&
+                (mappingVersion ? (
+                  <SyllabusMappingStudio
+                    key={mappingVersion.id}
+                    version={mappingVersion}
+                    canDraft={canDraft && mappingVersion.status === 'draft'}
+                    programId={programId}
+                    onSaved={() => syllabi.refetch()}
+                  />
+                ) : (
+                  <p className="text-sm">Create a syllabus draft to start mapping.</p>
+                ))}
+              {tab === 'outcomes' && <CourseScores offeringId={offeringId} />}
             </div>
           );
         }}

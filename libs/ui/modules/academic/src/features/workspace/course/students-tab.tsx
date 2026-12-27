@@ -23,6 +23,7 @@ import {
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
 import type { InstructorOffering } from '../api';
 import { RosterCsvImportDialog } from '../roster-import';
+import { CourseScores } from './scores';
 import {
   formatGradeCell,
   formatStudentCompleteness,
@@ -138,6 +139,7 @@ export function StudentsTab({
               <TableRow key={r.enrollment_id}>
                 <TableCell>
                   <div>{r.name}</div>
+                  <div className="text-xs text-muted-foreground">{r.email}</div>
                   {r.student_number && (
                     <div className="font-mono text-xs text-muted-foreground tabular-nums">
                       {r.student_number}
@@ -209,6 +211,9 @@ export function StudentsTab({
               );
             })}
           </ul>
+          {selected?.student_id !== undefined && (
+            <CourseScores offeringId={offering.id} studentId={selected.student_id} />
+          )}
           <Link className="text-sm underline" href="?tab=gradebook">
             Edit in Gradebook
           </Link>
