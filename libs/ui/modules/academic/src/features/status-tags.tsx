@@ -1,24 +1,11 @@
 import * as React from 'react';
-import { Clock } from 'lucide-react';
-import { StatusBadge, cn } from '@outcometrik/ui';
+import { RecordStateBadge, cn } from '@outcometrik/ui';
 
 export function StaleTag({
-  label = 'STALE',
-  className,
+  label,
   ...props
 }: React.ComponentProps<'span'> & { label?: string }) {
-  return (
-    <StatusBadge
-      variant="warning"
-      borderStyle="solid"
-      data-state-kind="stale"
-      className={className}
-      {...props}
-    >
-      <Clock aria-hidden="true" />
-      <span>{label}</span>
-    </StatusBadge>
-  );
+  return <RecordStateBadge state="stale" label={label} {...props} />;
 }
 
 export function NotAssessedText({
@@ -27,12 +14,12 @@ export function NotAssessedText({
   ...props
 }: React.ComponentProps<'span'> & { label?: string }) {
   return (
-    <span
+    <RecordStateBadge
+      state="not-assessed"
       data-slot="not-assessed-text"
-      className={cn('text-xs font-normal text-muted-foreground', className)}
+      label={label}
+      className={cn('whitespace-normal', className)}
       {...props}
-    >
-      {label}
-    </span>
+    />
   );
 }

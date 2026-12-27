@@ -29,7 +29,7 @@ export const dataTableRowVariants = cva(
 );
 
 export const dataTableHeadVariants = cva(
-  'px-3.5 text-left align-middle text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[1px]',
+  'px-3.5 text-left align-middle text-xs font-semibold whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[1px]',
   {
     variants: {
       numeric: {

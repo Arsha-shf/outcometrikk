@@ -1,4 +1,5 @@
 'use client';
+import { ArrowRightIcon } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import {
@@ -410,7 +411,8 @@ export function AccessForm({
               </Button>
             )}
             <Button type="submit" disabled={pending || !selected || !canAssign}>
-              {pending ? 'Updating access…' : 'Assign access →'}
+              {pending ? 'Updating access…' : 'Assign access'}
+              {!pending && <ArrowRightIcon aria-hidden="true" />}
             </Button>
           </div>
         </FieldGroup>

@@ -26,6 +26,7 @@ import {
   NativeSelect,
   NativeSelectOption,
   type DataTableSort,
+  RecordStateBadge,
 } from '@outcometrik/ui';
 import type { CatalogResource, CatalogRow } from './api';
 import { CatalogRecordForm } from './catalog-record-form';
@@ -345,8 +346,11 @@ export function CatalogResourceTable({
                                 : undefined
                             }
                           >
-                            {column.key === 'status' ||
-                            column.key === 'active' ? (
+                            {column.key === 'status' &&
+                            value.toLowerCase() === 'withdrawn' ? (
+                              <RecordStateBadge state="withdrawn" />
+                            ) : column.key === 'status' ||
+                              column.key === 'active' ? (
                               <span className="inline-flex items-center gap-2 text-xs">
                                 <span
                                   aria-hidden="true"

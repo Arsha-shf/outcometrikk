@@ -1,4 +1,5 @@
 'use client';
+import { ArrowRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   Button,
@@ -11,13 +12,7 @@ import {
 import { SessionMenu, useSession } from '../session/components';
 import { errorMessage, type Scope } from '../session/api';
 
-function Gate({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+function Gate({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="mx-auto flex min-h-svh max-w-lg items-center p-6">
       <Empty>
@@ -64,7 +59,13 @@ export function AdminSession({
       <Gate title="Sign in to continue.">
         <p>Your institution workspace requires an administrator account.</p>
         <Button asChild className="mt-4">
-          <a href="/login">Go to sign in →</a>
+          <a href="/login">
+            Go to sign in
+            <ArrowRightIcon
+              className="ml-1 inline size-3.5"
+              aria-hidden="true"
+            />
+          </a>
         </Button>
       </Gate>
     );

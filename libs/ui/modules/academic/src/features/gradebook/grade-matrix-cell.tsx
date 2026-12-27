@@ -13,6 +13,8 @@ import {
   Input,
   NativeSelect,
   NativeSelectOption,
+  RecordStateBadge,
+  type RecordState,
 } from '@outcometrik/ui';
 import type {
   ApprovedAssessment,
@@ -44,23 +46,27 @@ function resolveStatusPill(
   enrollmentStatus: string,
   dirty: boolean,
   isInvalid: boolean,
-): {
-  label: string;
-  variant: 'secondary' | 'outline' | 'destructive' | 'warning';
-} | null {
+):
+  | { state: RecordState; label?: string }
+  | {
+      state?: never;
+      label: string;
+      variant: 'secondary' | 'destructive' | 'warning';
+    }
+  | null {
   if (isInvalid) return { label: 'Invalid', variant: 'destructive' };
   if (dirty) return { label: 'Unsaved', variant: 'warning' };
   if (grade?.state === 'scored' && Number(grade.points_earned) === 0) {
-    return { label: 'Recorded zero', variant: 'warning' };
+    return { state: 'zero' };
   }
   if (grade?.state === 'missing') {
-    return { label: 'Missing', variant: 'secondary' };
+    return { state: 'absent' };
   }
   if (grade?.state === 'exempt') {
-    return { label: 'Exempt', variant: 'outline' };
+    return { state: 'exempt' };
   }
   if (grade?.state === 'withdrawn' || enrollmentStatus === 'withdrawn') {
-    return { label: 'Withdrawn', variant: 'secondary' };
+    return { state: 'withdrawn' };
   }
   if (grade?.state === 'incomplete') {
     return { label: 'Incomplete', variant: 'secondary' };
@@ -291,7 +297,14 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
             </>
           )}
 
-          {statusPill && (
+          {statusPill?.state && (
+            <RecordStateBadge
+              state={statusPill.state}
+              label={statusPill.label}
+              className="shrink-0"
+            />
+          )}
+          {statusPill && !statusPill.state && (
             <Badge variant={statusPill.variant} className="shrink-0">
               {statusPill.label}
             </Badge>

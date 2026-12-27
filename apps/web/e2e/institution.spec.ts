@@ -9,7 +9,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
   await expect(
     page.getByRole('heading', { name: 'Sign in to continue.' }),
   ).toBeVisible();
-  await page.getByRole('link', { name: 'Go to sign in →' }).click();
+  await page.getByRole('link', { name: 'Go to sign in' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(
     page.getByRole('heading', { name: 'Pick up where you left off' }),
@@ -101,7 +101,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .getByRole('combobox', { name: 'Role', exact: true })
     .selectOption('instructor');
   await coordinatorAccess
-    .getByRole('button', { name: 'Assign access →', exact: true })
+    .getByRole('button', { name: 'Assign access', exact: true })
     .click();
   await expect(coordinatorAccess).toHaveCount(0);
   await page
@@ -125,7 +125,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await coordinatorGrant
-    .getByRole('button', { name: 'Assign access →', exact: true })
+    .getByRole('button', { name: 'Assign access', exact: true })
     .click();
   await expect(coordinatorGrant).toHaveCount(0);
   await search.fill('ada.student');
@@ -154,7 +154,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
     .getByRole('combobox', { name: 'Role', exact: true })
     .selectOption('student');
   await page
-    .getByRole('button', { name: 'Assign access →', exact: true })
+    .getByRole('button', { name: 'Assign access', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page
@@ -170,7 +170,7 @@ test('institution administrator reviews structure, creates accounts, manages acc
   await releaseOptions.getByRole('option', { name: 'grades.release' }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Assign access →', exact: true })
+    .getByRole('button', { name: 'Assign access', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText('1 direct grant', { exact: true })).toBeVisible();

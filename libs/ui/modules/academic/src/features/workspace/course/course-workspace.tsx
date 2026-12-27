@@ -12,6 +12,8 @@ import {
   NativeSelect,
   NativeSelectOption,
   Skeleton,
+  TableSkeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../../academic-query';
 import {
@@ -31,7 +33,9 @@ import { OverviewTab } from './overview-tab';
 import { StudentsTab } from './students-tab';
 
 const SyllabusMappingStudio = dynamic(() =>
-  import('../../syllabus/syllabus-mapping-studio').then((m) => m.SyllabusMappingStudio),
+  import('../../syllabus/syllabus-mapping-studio').then(
+    (m) => m.SyllabusMappingStudio,
+  ),
 );
 
 const SyllabusWorkspace = dynamic(
@@ -142,9 +146,12 @@ export function InstructorCourseWorkspace({
           const programId = row?.programs.find(
             (p) => p.title === currentOffering.program,
           )?.id;
-          const versions = [...(syllabi.data ?? [])].sort((a, b) => b.version - a.version);
+          const versions = [...(syllabi.data ?? [])].sort(
+            (a, b) => b.version - a.version,
+          );
           const approved = versions.find((s) => s.status === 'approved');
-          const mappingVersion = versions.find((s) => s.status === 'draft') ?? approved;
+          const mappingVersion =
+            versions.find((s) => s.status === 'draft') ?? approved;
           const canDraft = !(row && home.data?.read_only);
           const gradeData = board.data
             ? {
@@ -210,27 +217,14 @@ export function InstructorCourseWorkspace({
               </nav>
               {(tab === 'overview' || tab === 'students') &&
                 board.isPending && (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    Loading grades…
-                  </p>
+                  <TableSkeleton label="Loading grades…" columns={5} />
                 )}
               {(tab === 'overview' || tab === 'students') && board.isError && (
-                <Alert variant="destructive" role="alert">
-                  <AlertTitle>Grades could not be loaded</AlertTitle>
-                  <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
-                    <span>
-                      Unable to load assessments and grades for this offering.
-                    </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void board.refetch()}
-                    >
-                      Try again
-                    </Button>
-                  </AlertDescription>
-                </Alert>
+                <ErrorState
+                  title="Grades could not be loaded"
+                  message="Unable to load assessments and grades for this offering."
+                  onRetry={() => void board.refetch()}
+                />
               )}
               {tab === 'overview' && gradeData && (
                 <OverviewTab {...gradeData} syllabus={approved} />
@@ -259,7 +253,9 @@ export function InstructorCourseWorkspace({
                     onSaved={() => syllabi.refetch()}
                   />
                 ) : (
-                  <p className="text-sm">Create a syllabus draft to start mapping.</p>
+                  <p className="text-sm">
+                    Create a syllabus draft to start mapping.
+                  </p>
                 ))}
               {tab === 'outcomes' && <CourseScores offeringId={offeringId} />}
             </div>

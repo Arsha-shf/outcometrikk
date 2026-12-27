@@ -31,7 +31,11 @@ describe('buildAssessmentRows', () => {
         points_possible: '50',
       },
     ]);
-    expect(rows[0]).toMatchObject({ kind: 'scored', result: '43 / 50', normalized: '86.0' });
+    expect(rows[0]).toMatchObject({
+      kind: 'scored',
+      result: '43 / 50',
+      normalized: '86.0',
+    });
     expect(rows[1]).toMatchObject({
       kind: 'pending',
       result: 'Pending release',
@@ -40,10 +44,23 @@ describe('buildAssessmentRows', () => {
   });
 
   it('labels released non-scored states and keeps grades for unknown assessments', () => {
-    const rows = buildAssessmentRows([assessments[0]], [
-      { assessment: 'a1', assessment_title: 'Midterm', state: 'exempt', points_earned: null },
-      { assessment: 'a9', assessment_title: 'Quiz', state: 'missing', points_earned: null },
-    ]);
-    expect(rows.map((r) => r.result)).toEqual(['Exempt', 'Missing']);
+    const rows = buildAssessmentRows(
+      [assessments[0]],
+      [
+        {
+          assessment: 'a1',
+          assessment_title: 'Midterm',
+          state: 'exempt',
+          points_earned: null,
+        },
+        {
+          assessment: 'a9',
+          assessment_title: 'Quiz',
+          state: 'missing',
+          points_earned: null,
+        },
+      ],
+    );
+    expect(rows.map((r) => r.result)).toEqual(['Exempt', 'Absent']);
   });
 });

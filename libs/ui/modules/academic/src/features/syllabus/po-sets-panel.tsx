@@ -10,6 +10,8 @@ import {
   FieldLabel,
   Input,
   NativeSelect,
+  TableSkeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import {
   changeProgramOutcomeSet,
@@ -48,8 +50,16 @@ export function ProgramOutcomeSets({ program }: { program: string }) {
   return (
     <section className="flex flex-col gap-3">
       <h3 className="font-medium">Program outcome sets</h3>
-      {query.isPending && <p role="status">Loading outcome sets…</p>}
-      {query.isError && <p role="alert">{errorMessage(query.error)}</p>}
+      {query.isPending && (
+        <TableSkeleton label="Loading outcome sets…" columns={3} />
+      )}
+      {query.isError && (
+        <ErrorState
+          title="Unable to load outcomes"
+          message={errorMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
+      )}
       {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
       {query.data?.length === 0 && (
         <p>
@@ -160,8 +170,16 @@ function OutcomeSetEditor({
       <p>
         {set.effective_date} · {set.source_reference}
       </p>
-      {query.isPending && <p role="status">Loading outcome definitions…</p>}
-      {query.isError && <p role="alert">{errorMessage(query.error)}</p>}
+      {query.isPending && (
+        <TableSkeleton label="Loading outcome definitions…" columns={3} />
+      )}
+      {query.isError && (
+        <ErrorState
+          title="Unable to load outcomes"
+          message={errorMessage(query.error)}
+          onRetry={() => void query.refetch()}
+        />
+      )}
       {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
       {query.data && (
         <>

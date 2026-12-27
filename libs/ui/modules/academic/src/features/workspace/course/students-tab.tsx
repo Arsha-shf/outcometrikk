@@ -19,6 +19,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  RecordStateBadge,
+  FilterSummary,
 } from '@outcometrik/ui';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
 import type { InstructorOffering } from '../api';
@@ -71,7 +73,8 @@ export function StudentsTab({
           : summary.exempt > 0
             ? 'exempt'
             : s.status;
-      const searchText = `${s.name} ${s.student_number ?? ''}`.toLocaleLowerCase('tr');
+      const searchText =
+        `${s.name} ${s.student_number ?? ''}`.toLocaleLowerCase('tr');
       return { ...s, own, summary, eligibility, searchText };
     });
   }, [offering.roster, grades]);
@@ -118,6 +121,15 @@ export function StudentsTab({
             </NativeSelectOption>
           ))}
         </NativeSelect>
+        <FilterSummary
+          shown={visible.length}
+          total={rows.length}
+          itemLabel="students"
+          onClear={() => {
+            setSearch('');
+            setFilter('all');
+          }}
+        />
         <RosterCsvImportDialog
           offeringId={offering.id}
           offeringLabel={offering.label}
@@ -147,11 +159,12 @@ export function StudentsTab({
                   )}
                 </TableCell>
                 <TableCell className="capitalize">
-                  <span
-                    aria-hidden
-                    className={`mr-2 inline-block size-2 rounded-full ${r.eligibility === 'enrolled' ? 'bg-primary' : 'bg-muted-foreground'}`}
-                  />
-                  {r.eligibility}
+                  {r.eligibility === 'exempt' ||
+                  r.eligibility === 'withdrawn' ? (
+                    <RecordStateBadge state={r.eligibility} />
+                  ) : (
+                    r.eligibility
+                  )}
                 </TableCell>
                 <TableCell className="tabular-nums">
                   {r.summary.scored} of {assessments.length}
@@ -179,9 +192,28 @@ export function StudentsTab({
           </TableBody>
         </Table>
         {visible.length === 0 && (
-          <p className="p-2 text-sm text-muted-foreground">
-            No students match this search and filter.
-          </p>
+          <div className="flex flex-wrap items-center gap-3 p-3 text-sm text-muted-foreground">
+            {rows.length === 0 ? (
+              <p>
+                No students are on this roster yet. Import a CSV to add them.
+              </p>
+            ) : (
+              <>
+                <p>No students match this search and filter.</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('');
+                    setFilter('all');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              </>
+            )}
+          </div>
         )}
       </div>
       <Dialog
@@ -212,7 +244,10 @@ export function StudentsTab({
             })}
           </ul>
           {selected?.student_id !== undefined && (
-            <CourseScores offeringId={offering.id} studentId={selected.student_id} />
+            <CourseScores
+              offeringId={offering.id}
+              studentId={selected.student_id}
+            />
           )}
           <Link className="text-sm underline" href="?tab=gradebook">
             Edit in Gradebook

@@ -21,6 +21,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  RecordStateBadge,
 } from '@outcometrik/ui';
 import { RosterCsvImportPanel } from '../workspace/roster-import';
 import {
@@ -127,7 +128,13 @@ export function OfferingRoster({
                   <TableCell className="font-mono text-xs">
                     {String(row.student)}
                   </TableCell>
-                  <TableCell>{String(row.status)}</TableCell>
+                  <TableCell>
+                    {withdrawn ? (
+                      <RecordStateBadge state="withdrawn" />
+                    ) : (
+                      String(row.status)
+                    )}
+                  </TableCell>
                   <TableCell>
                     {canToggle && (
                       <Button

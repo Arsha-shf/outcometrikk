@@ -3,7 +3,7 @@ import type { GradeImportDryRunReport, GradeRecord, GradeState } from './api';
 export const GRADE_STATES: ReadonlyArray<{ value: GradeState; label: string }> =
   [
     { value: 'scored', label: 'Scored' },
-    { value: 'missing', label: 'Missing' },
+    { value: 'missing', label: 'Absent' },
     { value: 'exempt', label: 'Exempt' },
     { value: 'withdrawn', label: 'Withdrawn' },
     { value: 'incomplete', label: 'Incomplete' },

@@ -21,6 +21,7 @@ import {
   PopoverTrigger,
   PullToRefresh,
   Skeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import { getGradeHistory, type GradeHistoryEntry } from './api';
 import { stateLabel } from './gradebook-math';
@@ -210,9 +211,11 @@ function GradeHistoryFeed({
         )}
 
         {history.isError && (
-          <p role="alert" className="p-3.5 text-xs text-destructive">
-            {errorMessage(history.error)}
-          </p>
+          <ErrorState
+            title="Unable to load change history"
+            message={errorMessage(history.error)}
+            onRetry={() => void history.refetch()}
+          />
         )}
 
         {!history.isPending &&

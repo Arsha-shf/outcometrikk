@@ -27,7 +27,7 @@ interface AssessmentRow {
 type GradeStateLabel = 'missing' | 'exempt' | 'withdrawn' | 'incomplete';
 
 const STATE_LABELS: Record<GradeStateLabel, string> = {
-  missing: 'Missing',
+  missing: 'Absent',
   exempt: 'Exempt',
   withdrawn: 'Withdrawn',
   incomplete: 'Incomplete',

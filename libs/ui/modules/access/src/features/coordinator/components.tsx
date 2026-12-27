@@ -17,6 +17,8 @@ import {
   NativeSelect,
   NativeSelectOption,
   UsernameField,
+  TableSkeleton,
+  ErrorState,
 } from '@outcometrik/ui';
 import { RoleField } from '../forms';
 import { SessionMenu, useSession } from '../session/components';
@@ -73,16 +75,16 @@ export function CoordinatorDashboard({
     },
   });
   if (session.isPending || (allowed && query.isPending))
-    return embedded ? (
-      <p className="text-sm text-muted-foreground" role="status">
-        Loading coordinator workspace…
-      </p>
-    ) : (
-      <main className="p-8" role="status">
-        Loading coordinator workspace…
-      </main>
+    return <TableSkeleton label="Loading coordinator workspace…" />;
+  if (query.isError)
+    return (
+      <ErrorState
+        title="Unable to load the coordinator workspace"
+        message="Check your connection and try again."
+        onRetry={() => void query.refetch()}
+      />
     );
-  if (!session.data?.user || !allowed || query.isError)
+  if (!session.data?.user || !allowed)
     return embedded ? null : (
       <main className="p-8">
         <h1>Coordinator access required</h1>
@@ -90,15 +92,7 @@ export function CoordinatorDashboard({
       </main>
     );
   if (!query.data)
-    return embedded ? (
-      <p className="text-sm text-muted-foreground" role="status">
-        Loading coordinator workspace…
-      </p>
-    ) : (
-      <main className="p-8" role="status">
-        Loading coordinator workspace…
-      </main>
-    );
+    return <TableSkeleton label="Loading coordinator workspace…" />;
   const data = query.data;
   const offerings = data.offerings;
   const offeringId = offerings.some((o) => o.id === offer)

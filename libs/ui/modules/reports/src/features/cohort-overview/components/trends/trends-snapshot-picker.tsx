@@ -88,7 +88,7 @@ export const TrendsSnapshotPicker = memo(function TrendsSnapshotPicker() {
                   >
                     PO-Set v{pub.po_set_version}
                   </Badge>
-                  {pub.stale && <StaleTag label="STALE" />}
+                  {pub.stale && <StaleTag />}
                 </label>
               );
             })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { errorMessage, SessionMenu, useSession } from '@outcometrik/access';
 import {
@@ -111,7 +112,10 @@ export function RoleAccessGate({
   if (!session.data?.user) {
     return (
       <RoleMessageFrame title="Sign in to continue." layout={layout}>
-        <a href="/login">Go to sign in →</a>
+        <a href="/login">
+          Go to sign in
+          <ArrowRightIcon className="ml-1 inline size-3.5" aria-hidden="true" />
+        </a>
       </RoleMessageFrame>
     );
   }
