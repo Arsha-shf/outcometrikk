@@ -6,6 +6,11 @@ import { errorMessage } from '@outcometrik/access';
 import {
   Badge,
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
   NativeSelect,
   TableSkeleton,
   ErrorState,
@@ -75,135 +80,140 @@ export const CoursePOContributionSection = memo(
     const pending = saveMutation.isPending || deleteMutation.isPending;
 
     return (
-      <section
-        className="flex flex-col gap-3"
+      <Card
+        className="gap-0 overflow-hidden"
         aria-label="Course-to-PO Contribution Weights (1–5)"
       >
-        <div className="flex flex-col gap-1">
-          <h4 className="font-medium">
-            Course-to-PO Contribution Weights (1–5)
-          </h4>
-          <p className="text-xs text-muted-foreground">
+        <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+          <CardTitle>Course-to-PO Contribution Weights (1–5)</CardTitle>
+          <CardDescription>
             Governance policy: Program Coordinator at offering syllabus version
             level. Unmapped POs produce “Not assessed” (never 0).
-          </p>
-        </div>
-        {syllabus.status === 'approved' && (
-          <p className="text-xs text-muted-foreground">
-            This syllabus version is approved and its contribution weights are
-            locked. Create a new syllabus revision to change weights (which
-            marks prior calculations stale without mutating earlier
-            publications).
-          </p>
-        )}
-        {saveMutation.isError && (
-          <p role="alert">{errorMessage(saveMutation.error)}</p>
-        )}
-        {deleteMutation.isError && (
-          <p role="alert">{errorMessage(deleteMutation.error)}</p>
-        )}
-        {outcomesQuery.isPending && boundSet && (
-          <TableSkeleton label="Loading bound program outcomes…" columns={2} />
-        )}
-        {outcomesQuery.isError && (
-          <ErrorState
-            title="Unable to load program outcomes"
-            message={errorMessage(outcomesQuery.error)}
-            onRetry={() => void outcomesQuery.refetch()}
-          />
-        )}
-        {outcomesQuery.data ? (
-          <ul className="flex flex-col gap-2">
-            {outcomesQuery.data.map((po) => {
-              const existing = contributions.find(
-                (c) =>
-                  c.program_outcome === po.id ||
-                  c.program_outcome_code === po.code,
-              );
-              return (
-                <li
-                  key={po.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded border p-2 text-sm"
-                >
-                  <div>
-                    <span className="font-medium">{po.code}</span>: {po.label}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {existing ? (
-                      <Badge variant="outline">
-                        Weight {existing.weight}/5
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">Not mapped</Badge>
-                    )}
-                    {isEditable && (
-                      <form
-                        className="flex items-center gap-2"
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const data = new FormData(event.currentTarget);
-                          const rawWeight = Number(data.get('weight'));
-                          saveMutation.mutate({
-                            program_outcome: po.id,
-                            weight: rawWeight,
-                            contributionId: existing?.id,
-                          });
-                        }}
-                      >
-                        <label
-                          className="sr-only"
-                          htmlFor={`po-weight-${po.id}`}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 pt-5">
+          {syllabus.status === 'approved' && (
+            <p className="text-xs text-muted-foreground">
+              This syllabus version is approved and its contribution weights are
+              locked. Create a new syllabus revision to change weights (which
+              marks prior calculations stale without mutating earlier
+              publications).
+            </p>
+          )}
+          {saveMutation.isError && (
+            <p role="alert">{errorMessage(saveMutation.error)}</p>
+          )}
+          {deleteMutation.isError && (
+            <p role="alert">{errorMessage(deleteMutation.error)}</p>
+          )}
+          {outcomesQuery.isPending && boundSet && (
+            <TableSkeleton
+              label="Loading bound program outcomes…"
+              columns={2}
+            />
+          )}
+          {outcomesQuery.isError && (
+            <ErrorState
+              title="Unable to load program outcomes"
+              message={errorMessage(outcomesQuery.error)}
+              onRetry={() => void outcomesQuery.refetch()}
+            />
+          )}
+          {outcomesQuery.data ? (
+            <ul className="flex flex-col gap-2">
+              {outcomesQuery.data.map((po) => {
+                const existing = contributions.find(
+                  (c) =>
+                    c.program_outcome === po.id ||
+                    c.program_outcome_code === po.code,
+                );
+                return (
+                  <li
+                    key={po.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-input)] border border-border/80 bg-muted/20 px-3 py-2.5 text-sm transition-colors duration-150 hover:bg-muted/35 motion-reduce:transition-none"
+                  >
+                    <div>
+                      <span className="font-medium">{po.code}</span>: {po.label}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {existing ? (
+                        <Badge variant="outline">
+                          Weight {existing.weight}/5
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary">Not mapped</Badge>
+                      )}
+                      {isEditable && (
+                        <form
+                          className="flex items-center gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            const data = new FormData(event.currentTarget);
+                            const rawWeight = Number(data.get('weight'));
+                            saveMutation.mutate({
+                              program_outcome: po.id,
+                              weight: rawWeight,
+                              contributionId: existing?.id,
+                            });
+                          }}
                         >
-                          {po.code} contribution weight
-                        </label>
-                        <NativeSelect
-                          id={`po-weight-${po.id}`}
-                          name="weight"
-                          defaultValue={String(existing?.weight ?? 3)}
-                          aria-label={`${po.code} contribution weight`}
-                        >
-                          {[1, 2, 3, 4, 5].map((w) => (
-                            <option key={w} value={w}>
-                              {w}
-                            </option>
-                          ))}
-                        </NativeSelect>
-                        <Button type="submit" size="sm" disabled={pending}>
-                          {existing ? 'Update weight' : 'Assign weight'}
-                        </Button>
-                        {existing && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={pending}
-                            onClick={() => deleteMutation.mutate(existing.id)}
+                          <label
+                            className="sr-only"
+                            htmlFor={`po-weight-${po.id}`}
                           >
-                            Remove
+                            {po.code} contribution weight
+                          </label>
+                          <NativeSelect
+                            id={`po-weight-${po.id}`}
+                            name="weight"
+                            defaultValue={String(existing?.weight ?? 3)}
+                            aria-label={`${po.code} contribution weight`}
+                          >
+                            {[1, 2, 3, 4, 5].map((w) => (
+                              <option key={w} value={w}>
+                                {w}
+                              </option>
+                            ))}
+                          </NativeSelect>
+                          <Button type="submit" size="sm" disabled={pending}>
+                            {existing ? 'Update weight' : 'Assign weight'}
                           </Button>
-                        )}
-                      </form>
-                    )}
-                  </div>
+                          {existing && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={pending}
+                              onClick={() => deleteMutation.mutate(existing.id)}
+                            >
+                              Remove
+                            </Button>
+                          )}
+                        </form>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : contributions.length > 0 ? (
+            <ul className="flex flex-col gap-1 text-sm">
+              {contributions.map((item) => (
+                <li key={item.id} className="flex items-center gap-2">
+                  <span className="font-medium">
+                    {item.program_outcome_code}
+                  </span>
+                  <Badge variant="outline">Weight {item.weight}/5</Badge>
                 </li>
-              );
-            })}
-          </ul>
-        ) : contributions.length > 0 ? (
-          <ul className="flex flex-col gap-1 text-sm">
-            {contributions.map((item) => (
-              <li key={item.id} className="flex items-center gap-2">
-                <span className="font-medium">{item.program_outcome_code}</span>
-                <Badge variant="outline">Weight {item.weight}/5</Badge>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            No course-to-PO contribution weights mapped.
-          </p>
-        )}
-      </section>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No course-to-PO contribution weights mapped.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     );
   },
 );

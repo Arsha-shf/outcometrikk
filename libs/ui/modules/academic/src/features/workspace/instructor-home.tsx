@@ -14,6 +14,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   DataTableRowActions,
   RecordDataTable,
   Dialog,
@@ -115,59 +119,63 @@ function EmptyTerm({
 /** Stacked bar: released (solid), unreleased (light), absent (hatched + warning glyph). */
 function ReadinessChart({ rows }: { rows: InstructorCourseRow[] }) {
   return (
-    <section aria-labelledby="readiness-h" className="space-y-3">
-      <h2 id="readiness-h" className="text-section-title">
-        Grading readiness by offering
-      </h2>
-      <ul className="space-y-3">
-        {rows.map((r) => {
-          const g = r.grades;
-          const w = (n: number) => `${g.total ? (n / g.total) * 100 : 0}%`;
-          return (
-            <li
-              key={r.id}
-              className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm"
-            >
-              <span className="font-medium">{r.label}</span>
-              <div
-                className="flex h-3 overflow-hidden rounded-sm bg-[var(--surface-subtle)]"
-                aria-hidden="true"
+    <Card className="gap-0 overflow-hidden">
+      <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+        <CardTitle id="readiness-h" className="text-base">
+          Grading readiness by offering
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 pt-5">
+        <ul className="space-y-3">
+          {rows.map((r) => {
+            const g = r.grades;
+            const w = (n: number) => `${g.total ? (n / g.total) * 100 : 0}%`;
+            return (
+              <li
+                key={r.id}
+                className="grid grid-cols-[8rem_1fr_auto] items-center gap-3 text-sm"
               >
-                <span style={{ width: w(g.released), background: NAVY }} />
-                <span
-                  style={{
-                    width: w(g.unreleased),
-                    background: NAVY,
-                    opacity: 0.4,
-                  }}
-                />
-                <span
-                  style={{
-                    width: w(g.absent),
-                    backgroundImage: `repeating-linear-gradient(45deg, ${NAVY} 0 2px, transparent 2px 5px)`,
-                    outline: `1px solid ${NAVY}`,
-                  }}
-                />
-              </div>
-              <span className="font-mono text-xs tabular-nums">
-                {g.released} released · {g.unreleased} unreleased ·{' '}
-                {g.absent > 0 && (
-                  <UserXIcon
-                    className="mr-1 inline size-3"
-                    aria-hidden="true"
+                <span className="font-medium">{r.label}</span>
+                <div
+                  className="flex h-3 overflow-hidden rounded-sm bg-[var(--surface-subtle)]"
+                  aria-hidden="true"
+                >
+                  <span style={{ width: w(g.released), background: NAVY }} />
+                  <span
+                    style={{
+                      width: w(g.unreleased),
+                      background: NAVY,
+                      opacity: 0.4,
+                    }}
                   />
-                )}
-                {g.absent} absent
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="text-xs opacity-70">
-        Solid: released. Light: graded, not yet released. Hatched: absent,
-        blocks outcome calculation.
-      </p>
-    </section>
+                  <span
+                    style={{
+                      width: w(g.absent),
+                      backgroundImage: `repeating-linear-gradient(45deg, ${NAVY} 0 2px, transparent 2px 5px)`,
+                      outline: `1px solid ${NAVY}`,
+                    }}
+                  />
+                </div>
+                <span className="font-mono text-xs tabular-nums">
+                  {g.released} released · {g.unreleased} unreleased ·{' '}
+                  {g.absent > 0 && (
+                    <UserXIcon
+                      className="mr-1 inline size-3"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {g.absent} absent
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-xs opacity-70">
+          Solid: released. Light: graded, not yet released. Hatched: absent,
+          blocks outcome calculation.
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -191,39 +199,45 @@ const ACTION_ICONS = {
 
 function ActionFeed({ actions }: { actions: InstructorAction[] }) {
   return (
-    <section aria-labelledby="actions-h" className="space-y-3">
-      <h2 id="actions-h" className="text-section-title">
-        Needs your action
-      </h2>
-      {actions.length === 0 ? (
-        <p className="text-sm opacity-70">Nothing is blocking you right now.</p>
-      ) : (
-        <ul className="divide-y rounded-md border">
-          {actions.map((a) => {
-            const Icon = ACTION_ICONS[a.kind];
-            return (
-              <li key={`${a.kind}-${a.offering_id}`}>
-                <Link
-                  href={
-                    a.tab === 'gradebook'
-                      ? `/instructor/gradebook?offering=${encodeURIComponent(a.offering_id)}`
-                      : courseSectionPath(
-                          a.offering_id,
-                          a.tab === 'publications' ? 'outcomes' : 'syllabus',
-                        )
-                  }
-                  className="flex items-center gap-3 p-3 text-sm hover:bg-[var(--surface-subtle)] focus-visible:outline focus-visible:outline-2"
-                >
-                  <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="font-medium">{a.offering_label}</span>
-                  <span className="opacity-80">{ACTION_COPY[a.kind](a)}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <Card className="gap-0 overflow-hidden">
+      <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+        <CardTitle id="actions-h" className="text-base">
+          Needs your action
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="pt-5">
+        {actions.length === 0 ? (
+          <p className="text-sm opacity-70">
+            Nothing is blocking you right now.
+          </p>
+        ) : (
+          <ul className="divide-y overflow-hidden rounded-[var(--radius-input)] border border-border/80">
+            {actions.map((a) => {
+              const Icon = ACTION_ICONS[a.kind];
+              return (
+                <li key={`${a.kind}-${a.offering_id}`}>
+                  <Link
+                    href={
+                      a.tab === 'gradebook'
+                        ? `/instructor/gradebook?offering=${encodeURIComponent(a.offering_id)}`
+                        : courseSectionPath(
+                            a.offering_id,
+                            a.tab === 'publications' ? 'outcomes' : 'syllabus',
+                          )
+                    }
+                    className="flex items-center gap-3 p-3 text-sm hover:bg-[var(--surface-subtle)] focus-visible:outline focus-visible:outline-2"
+                  >
+                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="font-medium">{a.offering_label}</span>
+                    <span className="opacity-80">{ACTION_COPY[a.kind](a)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -604,17 +618,21 @@ export function InstructorHome() {
         <>
           <ReadinessChart rows={homeData.offerings} />
           {!homeData.read_only && <ActionFeed actions={homeData.actions} />}
-          <section aria-labelledby="dir-h" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 id="dir-h" className="text-section-title">
-                Assigned offerings
-              </h2>
-              <Link href="/instructor/courses" className="text-sm underline">
-                All courses
-              </Link>
-            </div>
-            <CourseDirectory data={homeData} />
-          </section>
+          <Card className="gap-0 overflow-hidden">
+            <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle id="dir-h" className="text-base">
+                  Assigned offerings
+                </CardTitle>
+                <Link href="/instructor/courses" className="text-sm underline">
+                  All courses
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <CourseDirectory data={homeData} />
+            </CardContent>
+          </Card>
         </>
       )}
     </InstructorHomeState>

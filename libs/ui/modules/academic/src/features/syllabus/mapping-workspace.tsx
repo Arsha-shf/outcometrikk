@@ -40,9 +40,16 @@ export function SyllabusMappingWorkspace({
   });
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Mapping studio">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Mapping studio</h2>
+    <section className="flex flex-col gap-5" aria-label="Mapping studio">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-4">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+            Course design
+          </p>
+          <h2 className="text-xl font-semibold tracking-tight">
+            Mapping studio
+          </h2>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           {version && (
             <Badge variant={version.status === 'draft' ? 'warning' : 'success'}>

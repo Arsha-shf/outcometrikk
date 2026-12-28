@@ -74,7 +74,7 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-3 border-t pt-3"
+      className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border/80 bg-muted/15 p-4"
       noValidate
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

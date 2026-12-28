@@ -197,7 +197,7 @@ export function InstructorCourseWorkspace({
 
           return (
             <div className="flex w-full min-w-0 flex-col gap-5">
-              <header className="space-y-2">
+              <header className="space-y-3 rounded-[var(--radius-card)] border border-border/80 bg-card p-5 shadow-[var(--elevation-raised)]">
                 <Link href="/instructor/courses" className="text-sm underline">
                   My courses
                 </Link>
@@ -226,7 +226,10 @@ export function InstructorCourseWorkspace({
                     {poVersion ? `PO-Set v${poVersion}` : 'No PO-Set bound'}
                   </li>
                   {programs.map((p) => (
-                    <li key={p} className="rounded border px-2">
+                    <li
+                      key={p}
+                      className="rounded-[var(--radius-tag)] border border-border/80 bg-muted/35 px-2 py-0.5 text-xs font-medium"
+                    >
                       {p}
                     </li>
                   ))}

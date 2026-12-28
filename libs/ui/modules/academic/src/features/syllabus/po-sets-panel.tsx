@@ -5,6 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@outcometrik/access';
 import {
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Field,
   FieldGroup,
   FieldLabel,
@@ -73,35 +77,38 @@ export function ProgramOutcomeSets({ program }: { program: string }) {
           onActivated={() => client.invalidateQueries({ queryKey: key })}
         />
       ))}
-      <form
-        onSubmit={create}
-        className="flex flex-col gap-3 rounded border p-3"
-      >
-        <h4 className="font-medium">Register outcome set</h4>
-        <FieldGroup>
-          <Field>
-            <FieldLabel>
-              Version
-              <Input name="version" type="number" min="1" required />
-            </FieldLabel>
-          </Field>
-          <Field>
-            <FieldLabel>
-              Effective date
-              <Input name="effective_date" type="date" required />
-            </FieldLabel>
-          </Field>
-          <Field>
-            <FieldLabel>
-              Source reference
-              <Input name="source_reference" required />
-            </FieldLabel>
-          </Field>
-        </FieldGroup>
-        <Button type="submit" disabled={mutation.isPending}>
-          Register outcome set
-        </Button>
-      </form>
+      <Card className="gap-0 overflow-hidden">
+        <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+          <CardTitle>Register outcome set</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-5">
+          <form onSubmit={create} className="flex flex-col gap-3">
+            <FieldGroup>
+              <Field>
+                <FieldLabel>
+                  Version
+                  <Input name="version" type="number" min="1" required />
+                </FieldLabel>
+              </Field>
+              <Field>
+                <FieldLabel>
+                  Effective date
+                  <Input name="effective_date" type="date" required />
+                </FieldLabel>
+              </Field>
+              <Field>
+                <FieldLabel>
+                  Source reference
+                  <Input name="source_reference" required />
+                </FieldLabel>
+              </Field>
+            </FieldGroup>
+            <Button type="submit" disabled={mutation.isPending}>
+              Register outcome set
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </section>
   );
 }
@@ -159,148 +166,152 @@ function OutcomeSetEditor({
   }
 
   return (
-    <section
-      className="flex flex-col gap-3 rounded border p-3"
+    <Card
+      className="gap-0 overflow-hidden"
       aria-label={`Outcome set version ${set.version}`}
     >
-      <h4 className="font-medium">
-        Version {set.version} ·{' '}
-        {set.active ? 'active' : set.activated_at ? 'retired' : 'draft'}
-      </h4>
-      <p>
-        {set.effective_date} · {set.source_reference}
-      </p>
-      {query.isPending && (
-        <TableSkeleton label="Loading outcome definitions…" columns={3} />
-      )}
-      {query.isError && (
-        <ErrorState
-          title="Unable to load outcomes"
-          message={errorMessage(query.error)}
-          onRetry={() => void query.refetch()}
-        />
-      )}
-      {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
-      {query.data && (
-        <>
-          <p>{query.data.length} of 11 outcome definitions</p>
-          <ul>
-            {query.data.map((outcome) => (
-              <li key={outcome.id}>
-                {set.activated_at ? (
-                  <p>
-                    {outcome.code}: {outcome.label} — {outcome.description} (
-                    {outcome.source_reference})
-                  </p>
-                ) : (
-                  <form
-                    className="flex flex-col gap-2 border-b py-3"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const data = new FormData(event.currentTarget);
-                      mutation.mutate({
-                        path: `${set.id}/outcomes/${outcome.id}/`,
-                        method: 'PATCH',
-                        body: {
-                          label: data.get('label'),
-                          description: data.get('description'),
-                          source_reference: data.get('source_reference'),
-                        },
-                      });
-                    }}
-                  >
-                    <h5 className="font-medium">Edit {outcome.code}</h5>
-                    <FieldGroup>
-                      <Field>
-                        <FieldLabel>
-                          Label
-                          <Input
-                            name="label"
-                            defaultValue={outcome.label}
-                            required
-                          />
-                        </FieldLabel>
-                      </Field>
-                      <Field>
-                        <FieldLabel>
-                          Description
-                          <Input
-                            name="description"
-                            defaultValue={outcome.description}
-                            required
-                          />
-                        </FieldLabel>
-                      </Field>
-                      <Field>
-                        <FieldLabel>
-                          Source reference
-                          <Input
-                            name="source_reference"
-                            defaultValue={outcome.source_reference}
-                            required
-                          />
-                        </FieldLabel>
-                      </Field>
-                    </FieldGroup>
-                    <Button type="submit" disabled={mutation.isPending}>
-                      Save {outcome.code}
-                    </Button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {query.data && !set.activated_at && missing.length > 0 && (
-        <form onSubmit={add} className="flex flex-col gap-3">
-          <h5 className="font-medium">Add outcome definition</h5>
-          <FieldGroup>
-            <Field>
-              <FieldLabel>
-                Outcome
-                <NativeSelect name="order">
-                  {missing.map((number) => (
-                    <option key={number} value={number}>
-                      PO{number}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </FieldLabel>
-            </Field>
-            <Field>
-              <FieldLabel>
-                Label
-                <Input name="label" required />
-              </FieldLabel>
-            </Field>
-            <Field>
-              <FieldLabel>
-                Description
-                <Input name="description" required />
-              </FieldLabel>
-            </Field>
-            <Field>
-              <FieldLabel>
-                Source reference
-                <Input name="source_reference" required />
-              </FieldLabel>
-            </Field>
-          </FieldGroup>
-          <Button type="submit" disabled={mutation.isPending}>
-            Add definition
+      <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+        <CardTitle>
+          Version {set.version} ·{' '}
+          {set.active ? 'active' : set.activated_at ? 'retired' : 'draft'}
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {set.effective_date} · {set.source_reference}
+        </p>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 pt-5">
+        {query.isPending && (
+          <TableSkeleton label="Loading outcome definitions…" columns={3} />
+        )}
+        {query.isError && (
+          <ErrorState
+            title="Unable to load outcomes"
+            message={errorMessage(query.error)}
+            onRetry={() => void query.refetch()}
+          />
+        )}
+        {mutation.isError && <p role="alert">{errorMessage(mutation.error)}</p>}
+        {query.data && (
+          <>
+            <p>{query.data.length} of 11 outcome definitions</p>
+            <ul>
+              {query.data.map((outcome) => (
+                <li key={outcome.id}>
+                  {set.activated_at ? (
+                    <p>
+                      {outcome.code}: {outcome.label} — {outcome.description} (
+                      {outcome.source_reference})
+                    </p>
+                  ) : (
+                    <form
+                      className="flex flex-col gap-2 border-b py-3"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const data = new FormData(event.currentTarget);
+                        mutation.mutate({
+                          path: `${set.id}/outcomes/${outcome.id}/`,
+                          method: 'PATCH',
+                          body: {
+                            label: data.get('label'),
+                            description: data.get('description'),
+                            source_reference: data.get('source_reference'),
+                          },
+                        });
+                      }}
+                    >
+                      <h5 className="font-medium">Edit {outcome.code}</h5>
+                      <FieldGroup>
+                        <Field>
+                          <FieldLabel>
+                            Label
+                            <Input
+                              name="label"
+                              defaultValue={outcome.label}
+                              required
+                            />
+                          </FieldLabel>
+                        </Field>
+                        <Field>
+                          <FieldLabel>
+                            Description
+                            <Input
+                              name="description"
+                              defaultValue={outcome.description}
+                              required
+                            />
+                          </FieldLabel>
+                        </Field>
+                        <Field>
+                          <FieldLabel>
+                            Source reference
+                            <Input
+                              name="source_reference"
+                              defaultValue={outcome.source_reference}
+                              required
+                            />
+                          </FieldLabel>
+                        </Field>
+                      </FieldGroup>
+                      <Button type="submit" disabled={mutation.isPending}>
+                        Save {outcome.code}
+                      </Button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {query.data && !set.activated_at && missing.length > 0 && (
+          <form onSubmit={add} className="flex flex-col gap-3">
+            <h5 className="font-medium">Add outcome definition</h5>
+            <FieldGroup>
+              <Field>
+                <FieldLabel>
+                  Outcome
+                  <NativeSelect name="order">
+                    {missing.map((number) => (
+                      <option key={number} value={number}>
+                        PO{number}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </FieldLabel>
+              </Field>
+              <Field>
+                <FieldLabel>
+                  Label
+                  <Input name="label" required />
+                </FieldLabel>
+              </Field>
+              <Field>
+                <FieldLabel>
+                  Description
+                  <Input name="description" required />
+                </FieldLabel>
+              </Field>
+              <Field>
+                <FieldLabel>
+                  Source reference
+                  <Input name="source_reference" required />
+                </FieldLabel>
+              </Field>
+            </FieldGroup>
+            <Button type="submit" disabled={mutation.isPending}>
+              Add definition
+            </Button>
+          </form>
+        )}
+        {query.data && !set.activated_at && missing.length === 0 && (
+          <Button
+            variant="outline"
+            disabled={mutation.isPending}
+            onClick={() => mutation.mutate({ path: `${set.id}/activate/` })}
+          >
+            Activate version {set.version}
           </Button>
-        </form>
-      )}
-      {query.data && !set.activated_at && missing.length === 0 && (
-        <Button
-          variant="outline"
-          disabled={mutation.isPending}
-          onClick={() => mutation.mutate({ path: `${set.id}/activate/` })}
-        >
-          Activate version {set.version}
-        </Button>
-      )}
-    </section>
+        )}
+      </CardContent>
+    </Card>
   );
 }
