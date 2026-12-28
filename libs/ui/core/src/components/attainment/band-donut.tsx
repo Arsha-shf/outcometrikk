@@ -1,10 +1,12 @@
+import { Cell, Pie, PieChart, Tooltip } from 'recharts';
+import {
+  ChartContainer,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '../chart';
 import { SCORE_BANDS, type BandCounts } from './scale';
 
-const RADIUS = 40;
-const LENGTH = 2 * Math.PI * RADIUS;
-const GAP = 2;
-
-/** Share of grades per score band. The legend carries every number, so no table is needed. */
+/** Share of grades per score band. The legend carries every number. */
 export function BandDonut({
   label,
   counts,
@@ -13,7 +15,6 @@ export function BandDonut({
 }: {
   label: string;
   counts: BandCounts;
-  /** Records without a score. Drawn in neutral grey, never as a band. */
   excluded?: ReadonlyArray<{ label: string; count: number }>;
   unit?: string;
 }) {
@@ -24,52 +25,41 @@ export function BandDonut({
       count: counts[band.key],
       color: band.color as string,
     })),
-    ...unscored.map((item) => ({
-      ...item,
-      color: 'var(--border-strong)',
-    })),
+    ...unscored.map((item) => ({ ...item, color: 'var(--border-strong)' })),
   ];
   const scored = SCORE_BANDS.reduce((sum, band) => sum + counts[band.key], 0);
-  const total = slices.reduce((sum, slice) => sum + slice.count, 0);
   const drawn = slices.filter((slice) => slice.count > 0);
-  const gap = drawn.length > 1 ? GAP : 0;
+  const chartConfig = Object.fromEntries(
+    slices.map((slice) => [
+      slice.label,
+      { label: slice.label, color: slice.color },
+    ]),
+  ) satisfies ChartConfig;
 
   return (
     <div role="group" aria-label={label} className="flex items-center gap-5">
-      <div className="relative size-28 shrink-0">
-        <svg
-          viewBox="0 0 100 100"
-          aria-hidden="true"
-          className="size-full -rotate-90"
-        >
-          <circle
-            cx="50"
-            cy="50"
-            r={RADIUS}
-            fill="none"
-            stroke="var(--chart-track)"
-            strokeWidth="12"
-          />
-          {drawn.map((slice, index) => {
-            const before = drawn
-              .slice(0, index)
-              .reduce((sum, item) => sum + item.count, 0);
-            const length = (slice.count / total) * LENGTH;
-            return (
-              <circle
-                key={slice.label}
-                cx="50"
-                cy="50"
-                r={RADIUS}
-                fill="none"
-                stroke={slice.color}
-                strokeWidth="12"
-                strokeDasharray={`${Math.max(length - gap, 0.5)} ${LENGTH}`}
-                strokeDashoffset={-(before / total) * LENGTH}
-              />
-            );
-          })}
-        </svg>
+      <div className="relative size-28 shrink-0" aria-hidden="true">
+        <ChartContainer config={chartConfig} className="size-full">
+          <PieChart>
+            <Tooltip content={<ChartTooltipContent hideLabel />} />
+            <Pie
+              data={drawn}
+              dataKey="count"
+              nameKey="label"
+              innerRadius="62%"
+              outerRadius="92%"
+              paddingAngle={drawn.length > 1 ? 2 : 0}
+              stroke="var(--background)"
+              strokeWidth={2}
+              isAnimationActive
+              animationDuration={500}
+            >
+              {drawn.map((slice) => (
+                <Cell key={slice.label} fill={slice.color} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ChartContainer>
         <p className="absolute inset-0 flex flex-col items-center justify-center text-xs text-muted-foreground">
           <span className="text-xl leading-6 font-semibold tabular-nums text-foreground">
             {scored}

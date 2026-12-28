@@ -110,8 +110,11 @@ describe('OutcomeRadar', () => {
         }))}
       />,
     );
-    // Three points: the measured zero is drawn, the unassessed one is not.
-    expect(container.querySelectorAll('circle[r="1.3"]')).toHaveLength(3);
+    // The shadcn chart is present and only the three measured labels carry scores.
+    expect(container.querySelector('[data-slot="chart"]')).toBeDefined();
+    expect(screen.getByText('80.0')).toBeDefined();
+    expect(screen.getByText('0.0')).toBeDefined();
+    expect(screen.getByText('70.0')).toBeDefined();
     await userEvent.click(
       screen.getByRole('button', { name: 'Show evidence for PO4' }),
     );

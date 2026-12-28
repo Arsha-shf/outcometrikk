@@ -1,26 +1,34 @@
 'use client';
 
+import {
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  Tooltip,
+} from 'recharts';
+import {
+  ChartContainer,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '../chart';
 import { cn } from '../../utils/cn';
 
 export interface RadarPoint {
   id: string;
   code: string;
   title: string;
-  /** 0..100, or null when unassessed: a dashed axis with no point. */
   value: number | null;
   display: string;
   below?: boolean;
-  /** Full accessible name of the button, including the score. */
   actionLabel: string;
 }
 
-const RADIUS = 33;
 const LABEL_RADIUS = 43;
-const RINGS = [25, 50, 75, 100];
 
 function polar(index: number, count: number, radius: number) {
   const angle = (index / count) * 2 * Math.PI - Math.PI / 2;
-  // Rounded so the server and the browser print the same attribute.
   const at = (offset: number) => Number((50 + radius * offset).toFixed(3));
   return { x: at(Math.cos(angle)), y: at(Math.sin(angle)) };
 }
@@ -43,7 +51,7 @@ export function scoredRuns(values: readonly (number | null)[]): number[][] {
   return runs;
 }
 
-/** The whole outcome profile as one shape. Needs at least three scored outcomes. */
+/** The whole outcome profile as a responsive, interactive chart. */
 export function OutcomeRadar({
   label,
   points,
@@ -55,98 +63,66 @@ export function OutcomeRadar({
   threshold: number | null;
   onSelect: (id: string, trigger: HTMLElement) => void;
 }) {
-  const count = points.length;
-  const values = points.map((point) => point.value);
-  const closed = !values.includes(null);
-  const at = (index: number) =>
-    polar(index, count, (RADIUS * (values[index] ?? 0)) / 100);
+  const chartData = points.map((point) => ({
+    code: point.code,
+    title: point.title,
+    value: point.value,
+    target: threshold,
+    display: point.display,
+  }));
+  const chartConfig = {
+    value: { label: 'Score', color: 'var(--chart-value)' },
+    target: { label: 'Target', color: 'var(--chart-target)' },
+  } satisfies ChartConfig;
 
   return (
     <div className="mx-auto w-full max-w-sm">
       <div className="relative aspect-square">
-        <svg
-          viewBox="0 0 100 100"
+        <ChartContainer
+          config={chartConfig}
+          className="absolute inset-0 aspect-square h-full w-full"
           aria-hidden="true"
-          className="absolute inset-0 size-full"
         >
-          {RINGS.map((ring) => (
-            <circle
-              key={ring}
-              cx="50"
-              cy="50"
-              r={(RADIUS * ring) / 100}
-              fill="none"
-              stroke="var(--border-strong)"
-              strokeWidth="0.25"
+          <RadarChart
+            data={chartData}
+            margin={{ top: 8, right: 8, bottom: 8, left: 8 }}
+          >
+            <PolarGrid />
+            <PolarAngleAxis dataKey="code" tick={false} />
+            <PolarRadiusAxis
+              domain={[0, 100]}
+              ticks={[25, 50, 75, 100]}
+              tick={false}
             />
-          ))}
-          {points.map((point, index) => {
-            const end = polar(index, count, RADIUS);
-            return (
-              <line
-                key={point.id}
-                x1="50"
-                y1="50"
-                x2={end.x}
-                y2={end.y}
-                stroke="var(--border-strong)"
-                strokeWidth="0.25"
-                strokeDasharray={point.value === null ? '1 1' : undefined}
+            <Tooltip content={<ChartTooltipContent />} />
+            <Radar
+              dataKey="value"
+              name="Score"
+              fill="var(--color-value)"
+              fillOpacity={0.18}
+              stroke="var(--color-value)"
+              strokeWidth={2}
+              connectNulls={false}
+              isAnimationActive
+              animationDuration={500}
+            />
+            {threshold !== null && (
+              <Radar
+                dataKey="target"
+                name="Target"
+                fill="none"
+                stroke="var(--color-target)"
+                strokeWidth={2}
+                dot={false}
+                isAnimationActive
+                animationDuration={500}
               />
-            );
-          })}
-          {scoredRuns(values).map((run) => {
-            const outline = run
-              .map((index) => `${at(index).x},${at(index).y}`)
-              .join(' ');
-            const Outline = closed ? 'polygon' : 'polyline';
-            return (
-              <g key={run[0]}>
-                <polygon
-                  points={closed ? outline : `50,50 ${outline}`}
-                  fill="var(--chart-value)"
-                  fillOpacity="0.14"
-                />
-                <Outline
-                  points={outline}
-                  fill="none"
-                  stroke="var(--chart-value)"
-                  strokeWidth="0.6"
-                  strokeLinejoin="round"
-                />
-              </g>
-            );
-          })}
-          {threshold !== null && (
-            <circle
-              cx="50"
-              cy="50"
-              r={(RADIUS * threshold) / 100}
-              fill="none"
-              stroke="var(--chart-target)"
-              strokeWidth="0.6"
-            />
-          )}
-          {points.map(
-            (point, index) =>
-              point.value !== null && (
-                <circle
-                  key={point.id}
-                  cx={at(index).x}
-                  cy={at(index).y}
-                  r="1.3"
-                  fill={
-                    point.below ? 'var(--chart-below)' : 'var(--chart-value)'
-                  }
-                  stroke="var(--surface-raised)"
-                  strokeWidth="0.5"
-                />
-              ),
-          )}
-        </svg>
+            )}
+          </RadarChart>
+        </ChartContainer>
         <ul aria-label={label}>
           {points.map((point, index) => {
-            const spot = polar(index, count, LABEL_RADIUS);
+            const spot = polar(index, points.length, LABEL_RADIUS);
             return (
               <li
                 key={point.id}
