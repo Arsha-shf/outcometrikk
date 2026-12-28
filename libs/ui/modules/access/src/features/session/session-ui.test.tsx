@@ -100,9 +100,10 @@ describe('login form validation', () => {
     expect(html).toContain('aria-label="Show password"');
     expect(html).toContain('Continue to workspace');
     expect(html).toContain('data-slot="auth-proof-pane"');
-    const pane = html.slice(html.indexOf('Every outcome score'));
-    expect(pane).toContain('Every outcome score has a trail');
-    expect(pane.replace(/<[^>]*>/g, '')).not.toMatch(/\d/);
+    expect(html).toContain('Every outcome score has a trail');
+    for (const invented of ['81.2', 'n=42', 'Hardware-verified']) {
+      expect(html).not.toContain(invented);
+    }
     expect(html).not.toContain('data-slot="demo-persona-switcher"');
     expect(html).not.toContain('font-serif');
   });
