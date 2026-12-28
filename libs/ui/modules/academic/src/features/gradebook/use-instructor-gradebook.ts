@@ -28,6 +28,7 @@ import {
   validateGradeDraft,
   type GradeDraft,
 } from './gradebook-math';
+import { publicationsQueryKey } from './stale-publications-notice';
 
 /**
  * Custom hook encapsulating instructor gradebook queries, roster filtering/pagination,
@@ -253,21 +254,24 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     setCellErrors({});
   }, []);
 
-  const refreshBoard = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: boardKey }),
-      queryClient.invalidateQueries({ queryKey: workspaceKey }),
-      queryClient.invalidateQueries({
-        queryKey: ['academic', 'grade-history'],
-      }),
-    ]);
-  }, [queryClient, boardKey, workspaceKey]);
+const refreshBoard = useCallback(async () => {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: boardKey }),
+    queryClient.invalidateQueries({ queryKey: workspaceKey }),
+    queryClient.invalidateQueries({
+      queryKey: publicationsQueryKey(offeringId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['academic', 'grade-history'],
+    }),
+  ]);
+}, [queryClient, boardKey, workspaceKey, offeringId]);
 
-  const refreshLatestGrades = useCallback(async () => {
-    setConflictAlertMessage('');
-    setGradeSaveMessage('Refreshed latest grades from server.');
-    await refreshBoard();
-  }, [refreshBoard]);
+const refreshLatestGrades = useCallback(async () => {
+  setConflictAlertMessage('');
+  setGradeSaveMessage('Refreshed latest grades from server.');
+  await refreshBoard();
+}, [refreshBoard]);
 
   const selectOffering = useCallback(
     (nextOfferingId: string) => {

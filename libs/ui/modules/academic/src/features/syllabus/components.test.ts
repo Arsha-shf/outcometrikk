@@ -409,7 +409,7 @@ describe('UI-01 SyllabusMappingStudio', () => {
     );
     expect(approvedMarkup).toContain('Approved (locked / read-only)');
     expect(approvedMarkup).toContain('Locked / Read-Only:');
-    expect(approvedMarkup).toContain('Create revision');
+    expect(approvedMarkup).toContain('Create draft revision');
     expect(approvedMarkup).not.toContain('Save A→LO matrix');
     expect(approvedMarkup).not.toContain('Save LO→PO matrix');
     expect(approvedMarkup).not.toMatch(/<input\b[^>]*type="text"/);

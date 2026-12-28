@@ -26,6 +26,7 @@ import { GradeBatchCard } from './gradebook-batch-card';
 import { GradebookFiltersCard } from './gradebook-filters-card';
 import { GradebookMatrixCard } from './gradebook-matrix-card';
 import { useInstructorGradebook } from './use-instructor-gradebook';
+import { StalePublicationsNotice } from './stale-publications-notice';
 
 /**
  * Cohesive Coursewell × SevenUI instructor gradebook workspace presenting
@@ -196,6 +197,7 @@ export function InstructorGradebook({
                     </StatCard>
                   </div>
 
+                  <StalePublicationsNotice offeringId={gb.offeringId} />
                   <Tabs defaultValue="matrix" className="w-full">
                     <TabsList variant="line" className="w-full justify-start">
                       <TabsTrigger value="matrix">

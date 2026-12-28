@@ -18,7 +18,11 @@ vi.mock('@outcometrik/access', () => ({
 }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: string[] }) =>
-    queryKey[1] === 'instructor' ? mockState.workspace : mockState.board,
+    queryKey[1] === 'instructor'
+      ? mockState.workspace
+      : queryKey[1] === 'publications'
+        ? { data: [] }
+        : mockState.board,
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: () => ({
     isPending: false,
@@ -140,7 +144,7 @@ it('uses the saved grade limit and identifies each student input', () => {
   expect(markup).toContain('max="10"');
 });
 
-it('renders multi-assessment student×assessment matrix with distinct badges for Recorded zero, Missing, Exempt, Withdrawn, Released, and Unreleased', () => {
+it('renders multi-assessment student×assessment matrix with distinct badges for 0.0, ABSENT, EXEMPT, WITHDRAWN, Released, and Unreleased', () => {
   mockState.workspace = {
     data: {
       offerings: [
