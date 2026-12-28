@@ -153,26 +153,70 @@ const LAYERS: NodeKind[] = ['assessment', 'lo', 'po'];
  */
 export function layoutGraph(graph: OutcomeGraph) {
   const position = new Map<string, { layer: number; offset: number }>();
-  const rank = new Map<string, number>();
+  const orderedByLayer = new Map<NodeKind, MapNode[]>();
+
+  for (const kind of LAYERS) {
+    orderedByLayer.set(
+      kind,
+      graph.nodes
+        .filter((node) => node.kind === kind)
+        .sort((a, b) => a.code.localeCompare(b.code)),
+    );
+  }
+
+  const indexByLayer = (kind: NodeKind) =>
+    new Map(
+      (orderedByLayer.get(kind) ?? []).map((node, index) => [node.id, index]),
+    );
+
+  // Barycentric sweeps keep a node close to the average position of its
+  // neighbours. Running both directions reduces crossings without relocating
+  // the semantic layers or requiring a heavyweight layout dependency.
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (let layerIndex = 1; layerIndex < LAYERS.length; layerIndex += 1) {
+      const kind = LAYERS[layerIndex];
+      const previousKind = LAYERS[layerIndex - 1];
+      const previousIndex = indexByLayer(previousKind);
+      const current = orderedByLayer.get(kind) ?? [];
+      current.sort((a, b) => {
+        const score = (node: MapNode) => {
+          const neighbours = graph.edges
+            .filter((edge) => edge.target === node.id)
+            .map((edge) => previousIndex.get(edge.source))
+            .filter((index): index is number => index !== undefined);
+          return neighbours.length
+            ? neighbours.reduce((sum, index) => sum + index, 0) /
+                neighbours.length
+            : Number.POSITIVE_INFINITY;
+        };
+        return score(a) - score(b);
+      });
+    }
+
+    for (let layerIndex = LAYERS.length - 2; layerIndex >= 0; layerIndex -= 1) {
+      const kind = LAYERS[layerIndex];
+      const nextKind = LAYERS[layerIndex + 1];
+      const nextIndex = indexByLayer(nextKind);
+      const current = orderedByLayer.get(kind) ?? [];
+      current.sort((a, b) => {
+        const score = (node: MapNode) => {
+          const neighbours = graph.edges
+            .filter((edge) => edge.source === node.id)
+            .map((edge) => nextIndex.get(edge.target))
+            .filter((index): index is number => index !== undefined);
+          return neighbours.length
+            ? neighbours.reduce((sum, index) => sum + index, 0) /
+                neighbours.length
+            : Number.POSITIVE_INFINITY;
+        };
+        return score(a) - score(b);
+      });
+    }
+  }
+
   LAYERS.forEach((kind, layerIndex) => {
-    const layer = graph.nodes.filter((n) => n.kind === kind);
-    const score = (node: MapNode, index: number) => {
-      const feeds = graph.edges
-        .filter((e) => e.target === node.id)
-        .map((e) => rank.get(e.source) ?? 0);
-      return feeds.length
-        ? feeds.reduce((a, b) => a + b, 0) / feeds.length
-        : index;
-    };
-    const ordered =
-      layerIndex === 0
-        ? layer
-        : layer
-            .map((node, index) => ({ node, key: score(node, index) }))
-            .sort((a, b) => a.key - b.key)
-            .map((x) => x.node);
+    const ordered = orderedByLayer.get(kind) ?? [];
     ordered.forEach((node, index) => {
-      rank.set(node.id, index);
       position.set(node.id, {
         layer: layerIndex,
         offset: index - (ordered.length - 1) / 2,

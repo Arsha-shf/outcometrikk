@@ -28,6 +28,7 @@ import {
   Input,
 } from '@outcometrik/ui';
 import type { Syllabus } from './api';
+import { layoutGraph, type MapNode } from '../outcome-map/graph';
 
 type MappingKind = 'assessment-lo' | 'lo-po';
 type MappingNodeKind = 'assessment' | 'lo' | 'po';
@@ -52,8 +53,8 @@ interface EditingMapping {
   weight: string;
 }
 
-const NODE_GAP = 28;
-const LAYER_X = { assessment: 24, lo: 302, po: 580 } as const;
+const LAYER_X = { assessment: 24, lo: 300, po: 576 } as const;
+const ROW_HEIGHT = 124;
 const PORT_STYLE = {
   width: 10,
   height: 10,
@@ -112,6 +113,44 @@ function edgeKind(sourceKind: MappingNodeKind, targetKind: MappingNodeKind) {
   return null;
 }
 
+function buildMappingEdges(
+  aLoDraft: Record<string, string>,
+  loPoDraft: Record<string, string>,
+): Edge<MappingEdgeData>[] {
+  const result: Edge<MappingEdgeData>[] = [];
+  for (const [cellKey, weight] of Object.entries(aLoDraft)) {
+    if (!weight.trim() || Number(weight) <= 0) continue;
+    const [source, target] = cellKey.split(':');
+    if (!source || !target) continue;
+    result.push({
+      id: cellKey,
+      source,
+      target,
+      type: 'smoothstep',
+      data: { kind: 'assessment-lo', weight },
+      label: `${Number(weight)}%`,
+      markerEnd: { type: MarkerType.ArrowClosed },
+      style: { strokeWidth: 1.5 + Math.min(Number(weight) / 100, 1) * 2 },
+    });
+  }
+  for (const [cellKey, weight] of Object.entries(loPoDraft)) {
+    if (!weight.trim() || Number(weight) <= 0) continue;
+    const [source, target] = cellKey.split(':');
+    if (!source || !target) continue;
+    result.push({
+      id: cellKey,
+      source,
+      target,
+      type: 'smoothstep',
+      data: { kind: 'lo-po', weight },
+      label: `${weight} / 5`,
+      markerEnd: { type: MarkerType.ArrowClosed },
+      style: { strokeWidth: 1.5 + Number(weight) / 2 },
+    });
+  }
+  return result;
+}
+
 function MappingFlowEditorContent({
   version,
   programOutcomes,
@@ -167,31 +206,25 @@ function MappingFlowEditorContent({
     );
   };
 
-  const nodes = useMemo<Node<MappingNodeData>[]>(() => {
-    const layerIndex = { assessment: 0, lo: 0, po: 0 };
-    const result: Node<MappingNodeData>[] = [];
+  const edges = useMemo(
+    () => buildMappingEdges(aLoDraft, loPoDraft),
+    [aLoDraft, loPoDraft],
+  );
+
+  const nodeDefinitions = useMemo(() => {
+    const definitions: Array<{
+      id: string;
+      kind: MappingNodeKind;
+      code: string;
+      title: string;
+    }> = [];
     const add = (
       id: string,
       kind: MappingNodeKind,
       code: string,
       title: string,
     ) => {
-      const index = layerIndex[kind]++;
-      result.push({
-        id,
-        type: 'mapping',
-        position: {
-          x: LAYER_X[kind],
-          y: index * (NODE_GAP + 96),
-        },
-        data: {
-          id,
-          code,
-          title,
-          kind,
-          onDropOnNode: connectDroppedNode,
-        },
-      });
+      definitions.push({ id, kind, code, title });
     };
     version.assessments
       .filter((item) => item.is_active)
@@ -202,43 +235,55 @@ function MappingFlowEditorContent({
       add(item.id, 'lo', item.code, item.title || item.description),
     );
     programOutcomes.forEach((item) => add(item.id, 'po', item.code, ''));
-    return result;
+    return definitions;
   }, [programOutcomes, version.assessments, version.learning_outcomes]);
 
-  const edges = useMemo<Edge<MappingEdgeData>[]>(() => {
-    const result: Edge<MappingEdgeData>[] = [];
-    for (const [cellKey, weight] of Object.entries(aLoDraft)) {
-      if (!weight.trim() || Number(weight) <= 0) continue;
-      const [source, target] = cellKey.split(':');
-      if (!source || !target) continue;
-      result.push({
-        id: cellKey,
-        source,
-        target,
-        type: 'smoothstep',
-        data: { kind: 'assessment-lo', weight },
-        label: `${Number(weight)}%`,
-        markerEnd: { type: MarkerType.ArrowClosed },
-        style: { strokeWidth: 1.5 + Math.min(Number(weight) / 100, 1) * 2 },
-      });
-    }
-    for (const [cellKey, weight] of Object.entries(loPoDraft)) {
-      if (!weight.trim() || Number(weight) <= 0) continue;
-      const [source, target] = cellKey.split(':');
-      if (!source || !target) continue;
-      result.push({
-        id: cellKey,
-        source,
-        target,
-        type: 'smoothstep',
-        data: { kind: 'lo-po', weight },
-        label: `${weight} / 5`,
-        markerEnd: { type: MarkerType.ArrowClosed },
-        style: { strokeWidth: 1.5 + Number(weight) / 2 },
-      });
-    }
-    return result;
-  }, [aLoDraft, loPoDraft]);
+  const nodes = useMemo<Node<MappingNodeData>[]>(() => {
+    const connectedIds = new Set(
+      edges.flatMap((edge) => [edge.source, edge.target]),
+    );
+    const definitions = nodeDefinitions.filter((node) =>
+      connectedIds.has(node.id),
+    );
+    if (definitions.length === 0) return [];
+
+    const graphNodes: MapNode[] = definitions.map((node) => ({
+      ...node,
+      category: '',
+      offeringId: '',
+      course: '',
+    }));
+    const layout = layoutGraph({
+      nodes: graphNodes,
+      edges: edges.map((edge) => ({
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        label: String(edge.label ?? ''),
+        strength: 1,
+      })),
+    });
+    const layerCounts = new Map<MappingNodeKind, number>();
+    for (const node of definitions)
+      layerCounts.set(node.kind, (layerCounts.get(node.kind) ?? 0) + 1);
+    const maxLayerCount = Math.max(...layerCounts.values(), 1);
+
+    return definitions.map((definition) => {
+      const at = layout.get(definition.id);
+      return {
+        id: definition.id,
+        type: 'mapping',
+        position: {
+          x: LAYER_X[definition.kind],
+          y: ((at?.offset ?? 0) + (maxLayerCount - 1) / 2) * ROW_HEIGHT,
+        },
+        data: {
+          ...definition,
+          onDropOnNode: connectDroppedNode,
+        },
+      };
+    });
+  }, [connectDroppedNode, edges, nodeDefinitions]);
 
   const onConnect = (connection: Connection) => {
     if (!connection.source || !connection.target) return;
@@ -258,15 +303,15 @@ function MappingFlowEditorContent({
   const unmappedItems = useMemo(() => {
     const hasIncoming = new Set(edges.map((edge) => edge.target));
     const hasOutgoing = new Set(edges.map((edge) => edge.source));
-    return nodes.filter((node) => {
-      const kind = node.data.kind;
+    return nodeDefinitions.filter((node) => {
+      const kind = node.kind;
       return kind === 'assessment'
         ? !hasOutgoing.has(node.id)
         : kind === 'lo'
-          ? !hasIncoming.has(node.id) || !hasOutgoing.has(node.id)
+          ? !hasIncoming.has(node.id) && !hasOutgoing.has(node.id)
           : !hasIncoming.has(node.id);
     });
-  }, [edges, nodes]);
+  }, [edges, nodeDefinitions]);
 
   const startSidebarDrag = (
     event: React.DragEvent<HTMLButtonElement>,
@@ -369,12 +414,12 @@ function MappingFlowEditorContent({
                   onDragStart={(event) => startSidebarDrag(event, node.id)}
                   onClick={() =>
                     setMessage(
-                      `${node.data.code} is ready to connect on the canvas.`,
+                      `${node.code} is ready to connect on the canvas.`,
                     )
                   }
                   className="group flex min-h-11 w-full items-center gap-2 rounded-lg border border-border/80 bg-background px-2.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]/45 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none"
                   disabled={!editable}
-                  aria-label={`Drag ${node.data.code} to connect it`}
+                  aria-label={`Drag ${node.code} to connect it`}
                 >
                   <GripVertical
                     className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
@@ -382,14 +427,14 @@ function MappingFlowEditorContent({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
-                      {node.data.kind === 'assessment'
+                      {node.kind === 'assessment'
                         ? 'Assessment'
-                        : node.data.kind === 'lo'
+                        : node.kind === 'lo'
                           ? 'Learning outcome'
                           : 'Program outcome'}
                     </span>
                     <span className="block truncate text-sm font-medium">
-                      {node.data.code}
+                      {node.code}
                     </span>
                   </span>
                   <ArrowRight
@@ -401,7 +446,7 @@ function MappingFlowEditorContent({
             )}
           </div>
         </aside>
-        <div className="min-h-0 min-w-0">
+        <div className="relative min-h-0 min-w-0">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -444,6 +489,19 @@ function MappingFlowEditorContent({
             />
             <Controls position="top-right" showInteractive={false} />
           </ReactFlow>
+          {nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-8 text-center">
+              <div className="max-w-xs rounded-xl border border-dashed border-border bg-card/90 px-5 py-4 shadow-sm">
+                <p className="text-sm font-semibold">
+                  No connected mappings yet
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Use Matrix to create the first connection. Connected items
+                  will appear here automatically.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       {!editable && (
