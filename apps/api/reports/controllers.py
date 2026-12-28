@@ -1,10 +1,21 @@
-from django.http import HttpResponse
+import hashlib
+import json
+from uuid import UUID
+
+from django.core.exceptions import PermissionDenied
+from django.http import FileResponse, HttpResponse
 from rest_framework import status
 from rest_framework.exceptions import APIException, NotFound
 from rest_framework.negotiation import BaseContentNegotiation
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from academic.services import academic_service_provider
+from jobs.models import Job
+from jobs.services import JobIdempotencyConflict, JobService
+
+from .models import ReportExportArtifact
 from .serializers import ExportQuerySerializer
 from .services import (
     ExportNotFound,
@@ -57,12 +68,78 @@ class ReportExportController(APIView):
             export = service.export(**query.validated_data)
         except ExportNotFound as exc:
             raise NotFound from exc
-        except ExportTooLarge as exc:
-            raise ExportTooLargeError from exc
+        except ExportTooLarge:
+            payload = {key: str(value) for key, value in query.validated_data.items()}
+            idempotency_key = request.headers.get("Idempotency-Key", "").strip()
+            if not idempotency_key:
+                idempotency_key = (
+                    "export-"
+                    + hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+                )
+            try:
+                job, _ = academic_service_provider.provide(JobService).create(
+                    owner=request.user,
+                    task_name="reports.tasks.export",
+                    idempotency_key=idempotency_key,
+                    payload=payload,
+                )
+            except JobIdempotencyConflict as conflict:
+                raise ExportTooLargeError from conflict
+            response = Response(
+                {
+                    "job_id": str(job.pk),
+                    "status": job.status,
+                    "poll_url": f"/api/v1/jobs/{job.pk}/",
+                    "download_url": f"/api/v1/reports/exports/{job.pk}/download/",
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+            response["Location"] = f"/api/v1/jobs/{job.pk}/"
+            return response
         except ReportGenerationError as exc:
             raise ExportFailedError from exc
         response = HttpResponse(export.content, content_type=export.content_type)
         response["Content-Disposition"] = f'attachment; filename="{export.filename}"'
+        return response
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response
+
+
+class ReportExportDownloadController(APIView):
+    """Serve completed artifacts only after rechecking current report authorization."""
+
+    permission_classes = [IsAuthenticated]
+    service_provider = report_service_provider
+
+    def get(self, request, job_id):
+        try:
+            job = Job.objects.select_related("owner").get(pk=UUID(str(job_id)), owner=request.user)
+        except (Job.DoesNotExist, ValueError):
+            raise NotFound
+        if job.status != Job.Status.SUCCEEDED:
+            raise NotFound
+        artifact = ReportExportArtifact.objects.filter(job=job).first()
+        if artifact is None:
+            raise NotFound
+        payload = job.payload
+        service = self.service_provider.provide(ReportExportService, actor=request.user)
+        try:
+            service.authorize(
+                publication_id=UUID(str(payload["publication_id"])),
+                scope=str(payload["scope"]),
+                program_id=(
+                    UUID(str(payload["program_id"])) if payload.get("program_id") else None
+                ),
+                enforce_limit=False,
+            )
+        except (ExportNotFound, PermissionDenied, ExportTooLarge) as exc:
+            raise NotFound from exc
+        response = FileResponse(artifact.file.open("rb"), content_type=artifact.content_type)
+        response["Content-Disposition"] = f'attachment; filename="{artifact.filename}"'
         return response
 
     def finalize_response(self, request, response, *args, **kwargs):

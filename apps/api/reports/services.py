@@ -48,6 +48,14 @@ class RenderedExport:
     filename: str
 
 
+@dataclass(frozen=True)
+class AuthorizedReport:
+    report: Report
+    scopes: list[Scope]
+    include_evidence: bool
+    rows: int
+
+
 class ReportExportService:
     def __init__(self, *, actor, reader: PublicationReader | None = None, clock=timezone.now):
         self.actor = actor
@@ -59,7 +67,14 @@ class ReportExportService:
         return getattr(settings, "REPORT_EXPORT_MAX_ROWS", DEFAULT_MAX_ROWS)
 
     def export(
-        self, *, publication_id: UUID, format: str, scope: str, program_id: UUID | None = None
+        self,
+        *,
+        publication_id: UUID,
+        format: str,
+        scope: str,
+        program_id: UUID | None = None,
+        audit: bool = True,
+        enforce_limit: bool = True,
     ) -> RenderedExport:
         with traced_span(
             "reports.export",
@@ -69,35 +84,27 @@ class ReportExportService:
                 "reports.scope": scope,
             },
         ) as span:
-            if scope == "student":
-                report, scopes, include_evidence = self._student_report(publication_id)
-            elif scope == "cohort":
-                report, scopes, include_evidence = self._cohort_report(publication_id, program_id)
-            else:
-                raise ExportNotFound
-            # Defence in depth: whatever the reader returned must be exactly what was asked for.
-            if report.kind != scope or report.header.publication_id != publication_id:
-                raise ExportNotFound
-            lines = count_lines(report, include_evidence=include_evidence)
-            if lines > self.max_rows:
-                raise ExportTooLarge
+            authorized = self.authorize(
+                publication_id=publication_id,
+                scope=scope,
+                program_id=program_id,
+                enforce_limit=enforce_limit,
+            )
+            report = authorized.report
+            scopes = authorized.scopes
+            include_evidence = authorized.include_evidence
+            lines = authorized.rows
             generated_at = self.clock()
             content = self._render(report, format, include_evidence, generated_at)
-            with transaction.atomic():
-                AuditEvent.objects.create(
-                    actor=self.actor,
-                    scope=scopes[0],
-                    action="reports.exported",
-                    # Identifiers and counts only: never names, scores or other report content.
-                    metadata={
-                        "publication_id": str(publication_id),
-                        "run_id": str(report.header.run_id),
-                        "format": format,
-                        "kind": scope,
-                        "rows": lines,
-                        "evidence": include_evidence,
-                        "bytes": len(content),
-                    },
+            if audit:
+                self.record_audit(
+                    report=report,
+                    scopes=scopes,
+                    format=format,
+                    scope=scope,
+                    rows=lines,
+                    include_evidence=include_evidence,
+                    content_bytes=content,
                 )
             if span is not None:
                 span.set_attribute("reports.rows", lines)
@@ -107,6 +114,63 @@ class ReportExportService:
                 content=content,
                 content_type=CONTENT_TYPES[format],
                 filename=f"outcome-report-{scope}-{str(publication_id)[:8]}.{format}",
+            )
+
+    def authorize(
+        self,
+        *,
+        publication_id: UUID,
+        scope: str,
+        program_id: UUID | None = None,
+        enforce_limit: bool = True,
+    ) -> AuthorizedReport:
+        if scope == "student":
+            report, scopes, include_evidence = self._student_report(publication_id)
+        elif scope == "cohort":
+            report, scopes, include_evidence = self._cohort_report(publication_id, program_id)
+        else:
+            raise ExportNotFound
+        # Defence in depth: whatever the reader returned must be exactly what was asked for.
+        if report.kind != scope or report.header.publication_id != publication_id:
+            raise ExportNotFound
+        rows = count_lines(report, include_evidence=include_evidence)
+        if enforce_limit and rows > self.max_rows:
+            raise ExportTooLarge
+        return AuthorizedReport(report, scopes, include_evidence, rows)
+
+    def record_audit(
+        self,
+        *,
+        report: Report,
+        scopes: list[Scope],
+        format: str,
+        scope: str,
+        rows: int,
+        include_evidence: bool,
+        content_bytes: bytes,
+        job_id: UUID | None = None,
+    ) -> None:
+        metadata = {
+            "publication_id": str(report.header.publication_id),
+            "run_id": str(report.header.run_id),
+            "format": format,
+            "kind": scope,
+            "rows": rows,
+            "evidence": include_evidence,
+            "bytes": len(content_bytes),
+        }
+        if job_id is not None:
+            metadata["job_id"] = str(job_id)
+        with transaction.atomic():
+            query = AuditEvent.objects.filter(actor=self.actor, action="reports.exported")
+            if job_id is not None and query.filter(metadata__job_id=str(job_id)).exists():
+                return
+            AuditEvent.objects.create(
+                actor=self.actor,
+                scope=scopes[0],
+                action="reports.exported",
+                # Identifiers and counts only: never names, scores or other report content.
+                metadata=metadata,
             )
 
     def _student_report(self, publication_id):
