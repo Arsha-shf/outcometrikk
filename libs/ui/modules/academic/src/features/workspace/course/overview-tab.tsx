@@ -1,6 +1,7 @@
 'use client';
 
 import { RecordStateBadge } from '@outcometrik/ui';
+import { courseSectionPath } from './course-data';
 import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
@@ -199,7 +200,7 @@ export function OverviewTab({
                 <Link
                   className="underline"
                   aria-label={`Inspect ${student.name}`}
-                  href={`?tab=students&student=${student.enrollment_id}`}
+                  href={`${courseSectionPath(offering.id, 'students')}?student=${student.enrollment_id}`}
                 >
                   Inspect
                 </Link>

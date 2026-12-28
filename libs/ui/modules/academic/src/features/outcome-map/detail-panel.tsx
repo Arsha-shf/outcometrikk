@@ -194,7 +194,7 @@ export function DetailPanel(props: Props) {
                   : [
                       [
                         'Mapping studio',
-                        `/instructor/courses/${s.offeringId}?tab=mapping`,
+                        `/instructor/courses/${s.offeringId}/mapping`,
                       ],
                       [
                         'Gradebook',

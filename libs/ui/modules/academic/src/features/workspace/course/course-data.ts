@@ -13,6 +13,12 @@ export const TABS = [
 
 export type TabId = (typeof TABS)[number][0];
 
+export function courseSectionPath(offeringId: string, section: TabId): string {
+  return section === 'overview'
+    ? `/instructor/courses/${offeringId}`
+    : `/instructor/courses/${offeringId}/${section}`;
+}
+
 export interface GradeSummary {
   scored: number;
   absent: number;

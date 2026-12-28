@@ -8,6 +8,7 @@ import {
   groupGradesByAssessment,
   groupGradesByEnrollment,
   isActiveEnrollmentStatus,
+  courseSectionPath,
   replacedPoSetVersion,
   resolveTab,
   summarizeGrades,
@@ -41,6 +42,15 @@ describe('course-data helpers', () => {
     expect(resolveTab('publications')).toBe('outcomes');
     expect(resolveTab('unknown')).toBe('overview');
     expect(resolveTab(null)).toBe('overview');
+  });
+
+  it('builds page routes for course sections', () => {
+    expect(courseSectionPath('off-1', 'overview')).toBe(
+      '/instructor/courses/off-1',
+    );
+    expect(courseSectionPath('off-1', 'students')).toBe(
+      '/instructor/courses/off-1/students',
+    );
   });
 
   it('classifies withdrawn and incomplete enrollments as inactive', () => {

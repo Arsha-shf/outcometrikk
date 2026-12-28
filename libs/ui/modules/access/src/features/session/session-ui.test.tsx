@@ -324,6 +324,29 @@ describe('unauthorized redirect and role access', () => {
     });
   });
 
+  it('adds separate course pages to the instructor sidebar', () => {
+    const nav = buildDefaultRoleNav(
+      'instructor',
+      '/instructor/courses/cse301/students',
+    );
+
+    expect(nav.map((item) => item.href)).toEqual([
+      '/instructor',
+      '/instructor/courses',
+      '/instructor/gradebook',
+      '/instructor/courses/cse301',
+      '/instructor/courses/cse301/students',
+      '/instructor/courses/cse301/syllabus',
+      '/instructor/courses/cse301/mapping',
+      '/instructor/courses/cse301/map',
+      '/instructor/courses/cse301/outcomes',
+    ]);
+    expect(nav.find((item) => item.id === 'course-students')).toMatchObject({
+      label: 'Students',
+      active: true,
+    });
+  });
+
   it('builds coordinator governance nav items and marks active route', () => {
     const nav = buildDefaultRoleNav('coordinator', '/coordinator/approvals');
     expect(nav.map((item) => item.href)).toEqual([

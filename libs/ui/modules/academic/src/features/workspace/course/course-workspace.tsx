@@ -28,7 +28,11 @@ import {
   getInstructorHome,
   instructorHomeQueryKey,
 } from '../instructor-home-api';
-import { replacedPoSetVersion, resolveTab, TABS } from './course-data';
+import {
+  courseSectionPath,
+  replacedPoSetVersion,
+  resolveTab,
+} from './course-data';
 import { OverviewTab } from './overview-tab';
 import { ProvisionalOutcomesTab } from './provisional-tab';
 import { StudentsTab } from './students-tab';
@@ -56,22 +60,27 @@ const SyllabusWorkspace = dynamic(
 
 export function InstructorCourseWorkspace({
   offeringId,
+  section,
 }: {
   offeringId: string;
+  section?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get('tab');
+  const legacyTab = !section && requestedTab ? resolveTab(requestedTab) : null;
   const legacyGradebookTab = requestedTab === 'gradebook';
-  const tab = resolveTab(requestedTab);
+  const tab = resolveTab(section ?? requestedTab);
 
   useEffect(() => {
     if (legacyGradebookTab) {
       router.replace(
         `/instructor/gradebook?offering=${encodeURIComponent(offeringId)}`,
       );
+    } else if (legacyTab) {
+      router.replace(courseSectionPath(offeringId, legacyTab));
     }
-  }, [offeringId, router, legacyGradebookTab]);
+  }, [legacyGradebookTab, legacyTab, offeringId, router]);
 
   const workspace = useQuery({
     queryKey: ['academic', 'instructor'],
@@ -201,9 +210,7 @@ export function InstructorCourseWorkspace({
                     className="max-w-full"
                     value={offeringId}
                     onChange={(e) =>
-                      router.push(
-                        `/instructor/courses/${e.target.value}?tab=${tab}`,
-                      )
+                      router.push(courseSectionPath(e.target.value, tab))
                     }
                   >
                     {offerings.map((o) => (
@@ -225,21 +232,6 @@ export function InstructorCourseWorkspace({
                   ))}
                 </ul>
               </header>
-              <nav
-                aria-label="Course sections"
-                className="flex gap-1 overflow-x-auto border-b"
-              >
-                {TABS.map(([id, label]) => (
-                  <Link
-                    key={id}
-                    href={`?tab=${id}`}
-                    aria-current={tab === id ? 'page' : undefined}
-                    className="whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm aria-[current=page]:border-primary aria-[current=page]:font-semibold"
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </nav>
               {(tab === 'overview' || tab === 'students') &&
                 (board.isPending || (tab === 'overview' && !scoringReady)) && (
                   <TableSkeleton label="Loading grades…" columns={5} />
