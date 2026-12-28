@@ -1,16 +1,12 @@
 from __future__ import annotations
 
-from datetime import timedelta
-from random import SystemRandom
 from typing import Any
-from uuid import uuid4
 
 from catalog.models import CourseOffering
 from celery import shared_task
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
-from django.db import DatabaseError, transaction
-from django.utils import timezone
-from jobs.models import Job
+from django.db import DatabaseError
+from jobs.workflows import claim_job, requeue_job, retry_countdown, validation_payload
 
 from .services import (
     GradeImportConflict,
@@ -19,47 +15,12 @@ from .services import (
     RosterImportService,
 )
 
-RUNNING_CLAIM_TIMEOUT = timedelta(minutes=45)
-
-
-def _validation_payload(exc: ValidationError) -> dict[str, Any]:
-    if hasattr(exc, "message_dict"):
-        return {str(key): list(values) for key, values in exc.message_dict.items()}
-    return {"errors": [str(message) for message in exc.messages]}
-
-
-def _claim_job(job_id: str) -> Job | None:
-    with transaction.atomic():
-        job = Job.objects.select_for_update().select_related("owner").get(pk=job_id)
-        if job.status in {Job.Status.SUCCEEDED, Job.Status.FAILED, Job.Status.CANCELLED}:
-            return None
-        if job.status == Job.Status.RUNNING:
-            age = (timezone.now() - job.updated_at).total_seconds()
-            if age < RUNNING_CLAIM_TIMEOUT.total_seconds():
-                return None
-        job.status = Job.Status.RUNNING
-        job.execution_token = uuid4()
-        job.started_at = job.started_at or timezone.now()
-        job.save(update_fields=("status", "execution_token", "started_at", "updated_at"))
-        return job
-
-
-def _requeue(job: Job) -> None:
-    Job.objects.filter(
-        pk=job.pk, status=Job.Status.RUNNING, execution_token=job.execution_token
-    ).update(status=Job.Status.QUEUED, execution_token=None, updated_at=timezone.now())
-
-
-def _retry_countdown(task: Any) -> int:
-    ceiling = min(2**task.request.retries * 10, 300)
-    return SystemRandom().randint(0, ceiling)
-
 
 def _run_import(*, job_id: str, kind: str, task: Any) -> str:
     try:
-        job = _claim_job(job_id)
+        job = claim_job(job_id)
     except DatabaseError as exc:
-        raise task.retry(exc=exc, countdown=_retry_countdown(task))
+        raise task.retry(exc=exc, countdown=retry_countdown(task))
     if job is None:
         return str(job_id)
 
@@ -97,12 +58,12 @@ def _run_import(*, job_id: str, kind: str, task: Any) -> str:
             )
     except ValidationError as exc:
         job.mark_failed(
-            "validation_error", "The import failed validation.", _validation_payload(exc)
+            "validation_error", "The import failed validation.", validation_payload(exc)
         )
     except (DatabaseError, OSError) as exc:
         if task.request.retries < task.max_retries:
-            _requeue(job)
-            raise task.retry(exc=exc, countdown=_retry_countdown(task))
+            requeue_job(job)
+            raise task.retry(exc=exc, countdown=retry_countdown(task))
         job.mark_failed(
             "import_failed",
             "The import could not be completed.",

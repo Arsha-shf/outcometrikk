@@ -1,3 +1,7 @@
+import hashlib
+import json
+
+from academic.services import academic_service_provider
 from access.http import (
     DefaultApiPagination,
     controller,
@@ -9,6 +13,7 @@ from access.http import (
 from curriculum.models import ProgramOutcome
 from django.conf import settings
 from django.db.models import Q
+from jobs.services import JobIdempotencyConflict, JobService
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -127,6 +132,57 @@ class PublicationController(
             serializer.data,
             status=status.HTTP_200_OK if replayed else status.HTTP_201_CREATED,
         )
+
+    @post(
+        "async",
+        url_name="create-async",
+        permission_classes=[
+            IsAuthenticated,
+            scoped_permission("outcomes.publish", scope_field="run.program"),
+        ],
+    )
+    @validate_payload(PublicationCreateSerializer)
+    def create_async(self, request, *args, payload=None, **kwargs):
+        job_payload = {
+            "run_id": str(payload["run"].pk),
+            "expected_series_version": payload["expected_series_version"],
+            "expected_input_hash": payload["expected_input_hash"],
+            "audience": payload["audience"],
+            "idempotency_key": payload["idempotency_key"],
+            "term_id": str(payload["term"].pk) if payload.get("term") else None,
+            "trace_id": request.headers.get("X-Trace-ID", "")[:128],
+        }
+        explicit_key = request.headers.get("Idempotency-Key", "").strip()
+        key = explicit_key or (
+            "scoring:publication:"
+            + hashlib.sha256(json.dumps(job_payload, sort_keys=True).encode()).hexdigest()
+        )
+        try:
+            job, _ = academic_service_provider.provide(JobService).create(
+                owner=request.user,
+                task_name="scoring.tasks.publish",
+                idempotency_key=key,
+                payload=job_payload,
+            )
+        except JobIdempotencyConflict:
+            return Response(
+                {
+                    "code": "idempotency_conflict",
+                    "detail": "A request with this idempotency key already exists.",
+                },
+                status=409,
+            )
+        response = Response(
+            {
+                "job_id": str(job.pk),
+                "status": job.status,
+                "poll_url": f"/api/v1/jobs/{job.pk}/",
+                "workflow": "publication",
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+        response["Location"] = f"/api/v1/jobs/{job.pk}/"
+        return response
 
     @get("{id}/scores", url_name="scores")
     def scores(self, request, *args, **kwargs):

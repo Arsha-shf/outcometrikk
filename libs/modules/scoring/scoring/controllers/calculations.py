@@ -1,3 +1,4 @@
+from academic.services import academic_service_provider
 from access.http import (
     DefaultApiPagination,
     controller,
@@ -6,17 +7,19 @@ from access.http import (
     scoped_permission,
     validate_payload,
 )
+from jobs.services import JobIdempotencyConflict, JobService
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from scoring.models import CalculationRun
 from scoring.serializers import (
     CalculationRunSerializer,
     OfferingCalculationRunCreateSerializer,
     OutcomeScoreSerializer,
     ProgramCalculationRunCreateSerializer,
 )
-from scoring.services import CalculationService
+from scoring.services import CALC_POLICY_VERSION, ENGINE_VERSION, CalculationService
 
 
 @controller("calculation-runs", basename="calculation-run")
@@ -78,6 +81,83 @@ class CalculationRunController(
         return Response(
             CalculationRunSerializer(run).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+    def _queue_calculation(self, *, request, scope_kind: str, target) -> Response:
+        target_id = str(target.pk)
+        revision = target.input_revision
+        target_field = "offering_id" if scope_kind == "offering" else "program_id"
+        key = request.headers.get("Idempotency-Key", "").strip() or (
+            f"scoring:{scope_kind}:{target_id}:revision:{revision}:"
+            f"engine:{ENGINE_VERSION}:policy:{CALC_POLICY_VERSION}"
+        )
+        payload = {
+            "scope_kind": scope_kind,
+            target_field: target_id,
+            "input_revision": revision,
+            "trace_id": request.headers.get("X-Trace-ID", "")[:128],
+            "authorization_capability": (
+                "grades.view" if scope_kind == "offering" else "outcomes.view"
+            ),
+            "authorization_scope_id": target_id,
+        }
+        try:
+            job, _ = academic_service_provider.provide(JobService).create(
+                owner=request.user,
+                task_name="scoring.tasks.calculate",
+                idempotency_key=key,
+                payload=payload,
+            )
+        except JobIdempotencyConflict as _exc:
+            return Response(
+                {
+                    "code": "idempotency_conflict",
+                    "detail": "A job with this idempotency key already exists.",
+                },
+                status=409,
+            )
+        response = Response(
+            {
+                "job_id": str(job.pk),
+                "status": job.status,
+                "poll_url": f"/api/v1/jobs/{job.pk}/",
+                "workflow": "scoring",
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+        response["Location"] = f"/api/v1/jobs/{job.pk}/"
+        return response
+
+    @post(
+        "offering/async",
+        url_name="run-offering-async",
+        permission_classes=[
+            IsAuthenticated,
+            scoped_permission("grades.view", scope_field="offering"),
+        ],
+    )
+    @validate_payload(OfferingCalculationRunCreateSerializer)
+    def run_offering_async(self, request, *args, payload=None, **kwargs):
+        return self._queue_calculation(
+            request=request,
+            scope_kind=CalculationRun.ScopeKind.OFFERING,
+            target=payload["offering"],
+        )
+
+    @post(
+        "program/async",
+        url_name="run-program-async",
+        permission_classes=[
+            IsAuthenticated,
+            scoped_permission("outcomes.view", scope_field="program"),
+        ],
+    )
+    @validate_payload(ProgramCalculationRunCreateSerializer)
+    def run_program_async(self, request, *args, payload=None, **kwargs):
+        return self._queue_calculation(
+            request=request,
+            scope_kind=CalculationRun.ScopeKind.PROGRAM,
+            target=payload["program"],
         )
 
     @get("{id}/scores", url_name="scores")

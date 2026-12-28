@@ -114,6 +114,27 @@ def test_idempotency_key_cannot_change_request():
         )
 
 
+def test_trace_metadata_does_not_change_request_identity():
+    user = get_user_model().objects.create_user("job-trace-owner")
+    service = JobService(relay=Mock())
+    first, created = service.create(
+        owner=user,
+        task_name="scoring.tasks.calculate",
+        idempotency_key="scoring-1",
+        payload={"program_id": "program-1", "trace_id": "trace-a"},
+    )
+    replay, replayed = service.create(
+        owner=user,
+        task_name="scoring.tasks.calculate",
+        idempotency_key="scoring-1",
+        payload={"program_id": "program-1", "trace_id": "trace-b"},
+    )
+
+    assert created is True
+    assert replayed is False
+    assert replay.pk == first.pk
+
+
 def test_job_transitions_store_terminal_error_and_progress():
     user = get_user_model().objects.create_user("job-owner")
     job = Job.objects.create(

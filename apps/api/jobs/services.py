@@ -23,8 +23,11 @@ class JobIdempotencyConflict(ValueError):
 
 
 def request_fingerprint(task_name: str, payload: dict[str, Any]) -> str:
+    # Trace metadata is observability context, not request identity. A retry or
+    # replay may legitimately arrive with a different trace identifier.
+    fingerprint_payload = {key: value for key, value in payload.items() if key != "trace_id"}
     encoded = json.dumps(
-        {"task_name": task_name, "payload": payload},
+        {"task_name": task_name, "payload": fingerprint_payload},
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=True,

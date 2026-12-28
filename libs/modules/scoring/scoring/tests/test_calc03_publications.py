@@ -29,6 +29,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 from gradebook.services import EnrollmentService, GradeBatchService, GradeService
+from jobs.models import Job
 from rest_framework.test import APIClient
 
 from scoring.controllers.publications import PublicationController
@@ -273,6 +274,30 @@ def test_di_container_resolves_publication_service():
     stub = StubService()
     ctrl = PublicationController(service=stub)
     assert ctrl.service is stub
+
+
+def test_async_publication_request_is_durable_and_deduplicated(pub_world):
+    run, _ = CalculationService().run_offering(
+        offering=pub_world["offering"], actor=pub_world["coord"]
+    )
+    payload = {
+        "run": str(run.pk),
+        "expected_series_version": 0,
+        "expected_input_hash": run.input_hash,
+        "audience": Publication.Audience.STUDENT,
+        "idempotency_key": "async-publication-1",
+    }
+    client = _client(pub_world["coord"])
+
+    first = client.post("/api/v1/publications/async/", payload, format="json")
+    replay = client.post("/api/v1/publications/async/", payload, format="json")
+
+    assert first.status_code == 202
+    assert replay.status_code == 202
+    assert first.json()["job_id"] == replay.json()["job_id"]
+    job = Job.objects.get(pk=first.json()["job_id"])
+    assert job.task_name == "scoring.tasks.publish"
+    assert job.payload["run_id"] == str(run.pk)
 
 
 def test_only_authorized_role_can_publish_complete_run_and_records_audit(pub_world):

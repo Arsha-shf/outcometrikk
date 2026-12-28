@@ -18,6 +18,10 @@ Read and follow [the code style guide](docs/CODE_STYLE.md) before changing appli
 - For a new module, register its workspace package, Nx targets, dependencies, TypeScript paths, and Next.js transpilation where needed. Update the lockfile and relevant documentation.
 - Run affected tests, lint, and type checks; run the web build when changing module resolution or client/server boundaries. Report any checks blocked by the environment.
 
+## Security rules
+
+- Never expose raw exception text, stack traces, database errors, file paths, or other implementation details in API responses. Return a stable error code and a safe, generic client-facing detail; keep diagnostic exception details in internal logs with appropriate access controls. This prevents CodeQL `py/stack-trace-exposure` findings and applies to every controller, serializer, task, and error handler.
+
 ## React Compound Architecture skill (complex & organism components)
 
 The `react-compound-architecture` skill is installed at `.gemini/skills/react-compound-architecture/SKILL.md`.

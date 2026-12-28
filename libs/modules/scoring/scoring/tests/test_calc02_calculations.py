@@ -27,6 +27,7 @@ from catalog.services import InstructorAssignmentService
 from curriculum.services import SyllabusService
 from django.contrib.auth import get_user_model
 from gradebook.services import EnrollmentService, GradeBatchService, GradeService
+from jobs.models import Job
 from rest_framework.test import APIClient
 
 from scoring.controllers.calculations import CalculationRunController
@@ -1009,3 +1010,20 @@ def test_calculation_service_wireup_di_and_controller_injection():
     custom_service = CalculationService()
     controller = CalculationRunController(service=custom_service)
     assert controller.service is custom_service
+
+
+def test_async_calculation_request_is_durable_and_deterministically_deduplicated(calc_world):
+    client = _client(calc_world["coord"])
+    payload = {"offering": str(calc_world["offering1"].pk)}
+
+    first = client.post("/api/v1/calculation-runs/offering/async/", payload, format="json")
+    replay = client.post("/api/v1/calculation-runs/offering/async/", payload, format="json")
+
+    assert first.status_code == 202
+    assert replay.status_code == 202
+    assert first.json()["job_id"] == replay.json()["job_id"]
+    assert first["Location"] == first.json()["poll_url"]
+    job = Job.objects.get(pk=first.json()["job_id"])
+    assert job.task_name == "scoring.tasks.calculate"
+    assert job.payload["scope_kind"] == CalculationRun.ScopeKind.OFFERING
+    assert job.outbox.status == "pending"
