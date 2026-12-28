@@ -13,7 +13,7 @@ import { cn } from '../utils/cn';
 export const layerCardVariants = cva(
   [
     'group/layer-card relative flex min-w-0 rounded-(--layer-card-radius) bg-clip-padding px-(--layer-card-pad-x) py-(--layer-card-pad-y) text-sm text-card-foreground shadow-(--layer-card-shadow)',
-    'bg-[color:color-mix(in_oklch,var(--layer-card-fill),var(--destructive)_var(--layer-card-tone-mix))] border-[color:var(--layer-card-tone-border,var(--layer-card-border-color))]',
+    'bg-[color:color-mix(in_oklab,var(--layer-card-fill),var(--destructive)_var(--layer-card-tone-mix))] border-[color:var(--layer-card-tone-border,var(--layer-card-border-color))]',
     '[:where(&)]:[--layer-card-radius:var(--radius-xl,14px)]',
     '[:where(&)]:[--layer-card-pad-x:var(--layer-card-inset)] [:where(&)]:[--layer-card-pad-y:var(--layer-card-inset)] [:where(&)]:[--layer-card-fill:var(--layer-card-bg)] [:where(&)]:[--layer-card-shadow:0_0_#0000]',
     '[:where(&)]:[--layer-card-border-color:var(--hairline,var(--border))]',
@@ -26,11 +26,11 @@ export const layerCardVariants = cva(
     variants: {
       variant: {
         default:
-          'border [--layer-card-border-width:1px] [--layer-card-bg:var(--surface-tray,color-mix(in_oklch,var(--muted)_55%,transparent))] [--layer-card-panel-bg:var(--surface-panel,var(--card))]',
+          'border [--layer-card-border-width:1px] [--layer-card-bg:var(--surface-tray,color-mix(in_oklab,var(--muted)_55%,transparent))] [--layer-card-panel-bg:var(--surface-panel,var(--card))]',
         inverse:
-          'border [--layer-card-border-width:1px] [--layer-card-bg:var(--surface-panel,var(--card))] [--layer-card-panel-bg:var(--surface-tray,color-mix(in_oklch,var(--muted)_50%,var(--card)))]',
+          'border [--layer-card-border-width:1px] [--layer-card-bg:var(--surface-panel,var(--card))] [--layer-card-panel-bg:var(--surface-tray,color-mix(in_oklab,var(--muted)_50%,var(--card)))]',
         ghost:
-          'border-0 [--layer-card-border-width:0px] [--layer-card-bg:var(--surface-tray,color-mix(in_oklch,var(--muted)_55%,transparent))] [--layer-card-panel-bg:var(--surface-panel,var(--card))]',
+          'border-0 [--layer-card-border-width:0px] [--layer-card-bg:var(--surface-tray,color-mix(in_oklab,var(--muted)_55%,transparent))] [--layer-card-panel-bg:var(--surface-panel,var(--card))]',
       },
       size: {
         xs: '[--layer-card-panel-px:calc(var(--panel-pad,1.125rem)*0.5)] [--layer-card-panel-py:calc(var(--panel-pad,1.125rem)*0.5)] [--layer-card-bar-py:calc(var(--panel-pad,1.125rem)*0.125)]',
@@ -55,7 +55,7 @@ export const layerCardVariants = cva(
         default:
           '[--layer-card-tone-mix:0%] [--layer-card-tone-border:var(--layer-card-border-color)]',
         destructive:
-          '[--layer-card-tone-mix:7%] [--layer-card-tone-border:color-mix(in_oklch,var(--destructive)_35%,transparent)]',
+          '[--layer-card-tone-mix:7%] [--layer-card-tone-border:color-mix(in_oklab,var(--destructive)_35%,transparent)]',
       },
     },
     compoundVariants: [

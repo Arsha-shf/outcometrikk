@@ -4,7 +4,6 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Card,
   CardContent,
   CardDescription,
@@ -30,6 +29,7 @@ import {
 import { useStudentPublications } from '../hooks/use-student-profile';
 import { studentProfileErrorMessage } from '../errors';
 import type { StudentPublication } from '../types';
+import { FreshnessTag } from '../../status-tags';
 
 const StudentPublicationsQuery = createQueryState({
   formatError: studentProfileErrorMessage,
@@ -144,11 +144,7 @@ export function StudentSnapshotsPanel() {
                     key: 'status',
                     header: 'Status',
                     value: (pub) => freshnessLabel(pub),
-                    cell: (pub) => (
-                      <Badge variant={pub.stale ? 'destructive' : 'outline'}>
-                        {freshnessLabel(pub)}
-                      </Badge>
-                    ),
+                    cell: (pub) => <FreshnessTag publication={pub} />,
                   },
                   {
                     key: 'actions',

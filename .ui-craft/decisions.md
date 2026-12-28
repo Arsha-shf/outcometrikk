@@ -26,6 +26,22 @@ audience and PO-set version.
 
 <!-- Add new decisions above this comment, newest first. -->
 
+### 2026-12-28 — Motion is feedback, never decoration (UI-25)
+
+**Status**: accepted
+
+Three classes in `animations.css` cover it: `motion-pop` (menus, popovers, tooltips),
+`motion-reveal` (evidence and panels the user opened) and `motion-saved` (a cell that was just
+saved). Nothing animates on page load. Do not use `animate-in` classes: that plugin is not installed.
+
+### 2026-12-28 — Outcome Map opens on the problem (UI-25)
+
+**Status**: accepted
+
+The coordinator's map shows published means, marks outcomes below target, and offers one action:
+trace the cause. Selecting an item moves in on its chain. Zoomed out, cards show only a large name
+and score. Notes sit under the map so late data never pushes it down.
+
 ### 2026-12-27 — Outcome Map: card flow and table
 
 **Status**: accepted

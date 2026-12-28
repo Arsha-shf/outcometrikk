@@ -24,7 +24,7 @@ export const CohortPublicationSummary = memo(function CohortPublicationSummary({
       className="space-y-3"
     >
       {stale && (
-        <Alert variant="destructive">
+        <Alert variant="warning">
           <AlertTitle>Stale publication snapshot</AlertTitle>
           <AlertDescription>
             Grades or mappings changed after this was published. The figures

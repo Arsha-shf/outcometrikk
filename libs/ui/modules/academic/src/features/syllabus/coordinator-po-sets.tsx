@@ -57,7 +57,11 @@ function PoSetStatusBadge({ poSet }: { poSet: ProgramOutcomeSet }) {
   return <StatusDot variant="warning" label={`v${poSet.version} Draft`} />;
 }
 
-export function CoordinatorPOSetManager() {
+export function CoordinatorPOSetManager({
+  initialProgramId,
+}: {
+  initialProgramId?: string;
+} = {}) {
   const {
     workspaceQuery,
     programs,
@@ -65,7 +69,7 @@ export function CoordinatorPOSetManager() {
     setSelectedProgramId,
     poSetsQuery,
     poSets,
-  } = useCoordinatorProgramScope();
+  } = useCoordinatorProgramScope(initialProgramId);
 
   const [selectedSetId, setSelectedSetId] = useState<string>('');
   const activeSet =
@@ -165,7 +169,7 @@ export function CoordinatorPOSetManager() {
 
             <AcademicQuery.Ready>
               <div
-                className="grid gap-3 md:grid-cols-3"
+                className="grid grid-cols-1 gap-3 md:grid-cols-3"
                 role="listbox"
                 aria-label="PO set versions"
               >
@@ -265,7 +269,7 @@ export function CoordinatorPOSetManager() {
                 </div>
               </CardHeader>
 
-              <CardContent className="space-y-4 pt-5">
+              <CardContent className="space-y-4">
                 <AcademicQuery
                   query={outcomesQuery}
                   isEmpty={(items) => items.length === 0}

@@ -16,8 +16,14 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useEffect } from 'react';
-import { KIND_LABEL, layoutGraph, nodeName, type MapNode } from './graph';
+import { useEffect, useRef } from 'react';
+import {
+  KIND_LABEL,
+  layoutGraph,
+  nodeName,
+  tracePath,
+  type MapNode,
+} from './graph';
 import type { MapViewProps } from './view-props';
 import { NodeCard } from './node-card';
 
@@ -27,7 +33,7 @@ type FlowData = Record<string, unknown> & {
 };
 
 const COLUMN = 288;
-const ROW = 190;
+const ROW = 280;
 
 const PORT = {
   width: 10,
@@ -38,12 +44,13 @@ const PORT = {
 
 function MapFlowNode({ data }: NodeProps<Node<FlowData>>) {
   const { node, props } = data;
+  const far = useViewportStore((state) => state.transform[2] < FAR_ZOOM);
   return (
     <>
       {node.kind !== 'assessment' && (
         <Handle type="target" position={Position.Top} className="!opacity-0" />
       )}
-      <NodeCard node={node} {...props} />
+      <NodeCard node={node} far={far} {...props} />
       {node.kind !== 'po' && (
         <Handle type="source" position={Position.Bottom} style={PORT} />
       )}
@@ -51,16 +58,37 @@ function MapFlowNode({ data }: NodeProps<Node<FlowData>>) {
   );
 }
 
-/** Never shrinks names below a readable size; large maps pan instead. */
-const FIT = { padding: 0.08, minZoom: 0.55, maxZoom: 1.1 };
+/** Below this zoom, cards switch to their large-name form. */
+const FAR_ZOOM = 0.72;
+/** A bare number would mean pixels. */
+const FIT = {
+  padding: { x: '1%', y: '6%' } as const,
+  minZoom: 0.4,
+  maxZoom: 1.1,
+};
+const MOVE_MS = 320;
 
-/** Refits when the canvas changes width, e.g. when the evidence panel opens. */
-function Refit() {
+/**
+ * Selecting an item moves in on its evidence chain; clearing it moves back out.
+ * Also refits when the canvas changes width, e.g. when the evidence panel opens.
+ */
+function Refit({ graph, selected }: Pick<MapViewProps, 'graph' | 'selected'>) {
   const { fitView } = useReactFlow();
   const width = useViewportStore((state) => state.width);
+  const moved = useRef(false);
   useEffect(() => {
-    void fitView(FIT);
-  }, [fitView, width]);
+    const chain = tracePath(graph, selected).nodes;
+    const still =
+      !moved.current ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (width > 0) moved.current = true;
+    void fitView({
+      ...FIT,
+      nodes: chain.size > 0 ? [...chain].map((id) => ({ id })) : undefined,
+      duration: still ? 0 : MOVE_MS,
+    });
+    // The graph object is rebuilt on every render; its size changes only with its content.
+  }, [fitView, width, selected, graph.nodes.length]);
   return null;
 }
 
@@ -131,7 +159,7 @@ function Flow(props: MapViewProps) {
       nodeTypes={nodeTypes}
       fitView
       fitViewOptions={FIT}
-      minZoom={0.2}
+      minZoom={0.3}
       nodesDraggable={false}
       nodesConnectable={false}
       nodesFocusable={false}
@@ -149,7 +177,7 @@ function Flow(props: MapViewProps) {
         } as React.CSSProperties
       }
     >
-      <Refit />
+      <Refit graph={graph} selected={props.selected} />
       <Background
         variant={BackgroundVariant.Dots}
         gap={16}

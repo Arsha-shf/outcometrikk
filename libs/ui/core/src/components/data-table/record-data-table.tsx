@@ -53,6 +53,8 @@ export interface RecordDataTableProps<T> {
   toolbar?: ReactNode;
   emptyMessage?: ReactNode;
   pageSize?: number;
+  /** For short lists: no search, filters or paging, only the sortable table. */
+  simple?: boolean;
 }
 
 function filterOptions<T>(rows: readonly T[], filter: RecordTableFilter<T>) {
@@ -80,6 +82,7 @@ function RecordTableContent<T>({
   searchLabel,
   toolbar,
   emptyMessage,
+  simple = false,
 }: RecordDataTableProps<T>) {
   const sortAccessors = useMemo(
     () =>
@@ -114,23 +117,28 @@ function RecordTableContent<T>({
   const search = searchLabel ?? `Search ${itemLabel}`;
   return (
     <>
-      <DataTableToolbar className="justify-start gap-2">
-        <DataTableSearch label={search} placeholder={search} />
-        {facets?.map((filter) => (
-          <DataTableFilter
-            key={filter.key}
-            filterKey={filter.key}
-            label={filter.label}
-            allLabel={`${filter.label}: All`}
-            options={filter.options}
-          />
-        ))}
-        <DataTableClearFilters />
-        {toolbar}
-      </DataTableToolbar>
+      {!simple && (
+        <DataTableToolbar className="justify-start gap-2">
+          <DataTableSearch label={search} placeholder={search} />
+          {facets?.map((filter) => (
+            <DataTableFilter
+              key={filter.key}
+              filterKey={filter.key}
+              label={filter.label}
+              allLabel={`${filter.label}: All`}
+              options={filter.options}
+            />
+          ))}
+          <DataTableClearFilters />
+          {toolbar}
+        </DataTableToolbar>
+      )}
       <DataTableContainer>
         <DataTableContent>
-          {caption && <DataTableCaption>{caption}</DataTableCaption>}
+          {/* Names the table for screen readers; the heading above says it on screen. */}
+          {caption && (
+            <DataTableCaption className="sr-only">{caption}</DataTableCaption>
+          )}
           <DataTableHeader>
             <DataTableRow interactive={false}>
               {columns.map((column) => (
@@ -174,11 +182,13 @@ function RecordTableContent<T>({
           </DataTableBody>
         </DataTableContent>
       </DataTableContainer>
-      <DataTablePagination
-        itemLabel={itemLabel}
-        totalCount={model.totalCount}
-        page={model.page}
-      />
+      {!simple && (
+        <DataTablePagination
+          itemLabel={itemLabel}
+          totalCount={model.totalCount}
+          page={model.page}
+        />
+      )}
     </>
   );
 }
@@ -190,7 +200,7 @@ export function RecordDataTable<T>(props: RecordDataTableProps<T>) {
       density="compact"
       defaultSort={props.defaultSort}
       defaultSearch={props.defaultSearch}
-      pageSize={props.pageSize}
+      pageSize={props.simple ? Math.max(props.rows.length, 1) : props.pageSize}
     >
       <RecordTableContent {...props} />
     </DataTable>

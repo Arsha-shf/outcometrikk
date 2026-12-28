@@ -129,11 +129,11 @@ export const ALoMatrixSection = memo(function ALoMatrixSection({
                           }
                         >
                           {diag.status === 'MAPPED'
-                            ? `MAPPED (Σ=${formatWeightNumber(diag.totalAssessmentWeight)})`
-                            : 'UNMAPPED'}
+                            ? `Mapped (Σ=${formatWeightNumber(diag.totalAssessmentWeight)})`
+                            : 'Unmapped'}
                         </Badge>
                         {diag.isOrphan && (
-                          <Badge variant="secondary">ORPHAN</Badge>
+                          <Badge variant="secondary">No assessment</Badge>
                         )}
                       </div>
                     )}

@@ -198,7 +198,7 @@ export function SyllabusApprovalQueue({
           </div>
         </CardHeader>
 
-        <CardContent className="pt-5">
+        <CardContent>
           <AcademicQuery
             query={syllabiQuery}
             isEmpty={() => filteredSyllabi.length === 0}

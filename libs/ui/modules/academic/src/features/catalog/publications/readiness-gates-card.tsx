@@ -46,7 +46,7 @@ export const ReadinessGatesCard = memo(function ReadinessGatesCard({
           publication series.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3 pt-5">
+      <CardContent className="space-y-3">
         <div className="flex items-start justify-between gap-3 rounded-[var(--radius-input,6px)] border border-border p-3">
           <div className="flex items-start gap-2.5">
             {hasActivePoSet ? (

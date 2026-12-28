@@ -110,6 +110,11 @@ function cellText(
     return String(value).slice(0, 10);
   }
 
+  if (key === 'status' || key === 'season') {
+    const text = String(value);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
   return String(value);
 }
 

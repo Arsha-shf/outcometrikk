@@ -8,6 +8,7 @@ import {
   groupGradesByAssessment,
   groupGradesByEnrollment,
   isActiveEnrollmentStatus,
+  replacedPoSetVersion,
   resolveTab,
   summarizeGrades,
   gradeDistribution,
@@ -189,5 +190,33 @@ describe('gradeDistribution', () => {
     });
     expect(excluded).toContainEqual({ label: 'Absent', count: 1 });
     expect(excluded).toContainEqual({ label: 'Not graded', count: 1 });
+  });
+});
+
+describe('replacedPoSetVersion', () => {
+  const sets = [
+    { version: 1, active: false },
+    { version: 2, active: true },
+  ];
+  const approved = (po_set_version: number) => ({
+    status: 'approved' as const,
+    po_set_version,
+  });
+
+  it('names the retired set of a course that can no longer be calculated', () => {
+    expect(replacedPoSetVersion([approved(1)], sets)).toBe(1);
+  });
+
+  it('leaves courses alone when they can be calculated or it is not known yet', () => {
+    expect(replacedPoSetVersion([approved(1), approved(2)], sets)).toBeNull();
+    expect(
+      replacedPoSetVersion(
+        [approved(1), { status: 'draft', po_set_version: 1 }],
+        sets,
+      ),
+    ).toBeNull();
+    expect(replacedPoSetVersion([], sets)).toBeNull();
+    expect(replacedPoSetVersion(undefined, sets)).toBeNull();
+    expect(replacedPoSetVersion([approved(1)], undefined)).toBeNull();
   });
 });

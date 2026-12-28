@@ -36,6 +36,8 @@ export function useAverages(
     })),
   });
   const averages = new Map<string, string>();
+  /** The same figures unformatted, for finding the weakest input. */
+  const means = new Map<string, number>();
   if (enabled)
     for (const node of nodes) {
       if (node.kind === 'assessment') continue;
@@ -52,6 +54,8 @@ export function useAverages(
       const values = rows.flatMap((s) =>
         s.value === null ? [] : [Number(s.value)],
       );
+      if (values.length)
+        means.set(node.id, values.reduce((a, b) => a + b, 0) / values.length);
       averages.set(
         node.id,
         values.length
@@ -61,6 +65,7 @@ export function useAverages(
     }
   return {
     averages,
+    means,
     loading: enabled && results.some((r) => r.isLoading),
     failed: enabled && results.some((r) => r.isError),
   };

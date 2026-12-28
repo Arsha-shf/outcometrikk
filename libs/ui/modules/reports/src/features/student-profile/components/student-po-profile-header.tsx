@@ -5,7 +5,6 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -17,10 +16,10 @@ import {
 import {
   formatPublishedTimestamp,
   formatSnapshotLabel,
-  freshnessLabel,
   shortHash,
 } from '../format';
 import type { StudentPublication } from '../types';
+import { FreshnessTag } from '../../status-tags';
 
 export const StudentPOProfileHeader = memo(function StudentPOProfileHeader({
   publication,
@@ -50,9 +49,7 @@ export const StudentPOProfileHeader = memo(function StudentPOProfileHeader({
             Official results, frozen at the moment your program published them.
           </CardDescription>
         </div>
-        <Badge variant={publication.stale ? 'secondary' : 'default'}>
-          {freshnessLabel(publication)}
-        </Badge>
+        <FreshnessTag publication={publication} />
       </div>
 
       <Field>

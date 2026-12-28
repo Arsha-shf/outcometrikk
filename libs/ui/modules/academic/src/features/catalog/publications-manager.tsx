@@ -11,6 +11,7 @@ import {
 } from '../workspace/coordinator-program-scope-presentation';
 import { useCoordinatorProgramScope } from '../workspace/use-coordinator-program-scope';
 import { getCatalogRows } from './api';
+import { termPeriod } from './program-links';
 import {
   getCalculationRuns,
   getProgramPublications,
@@ -110,6 +111,7 @@ export function CoordinatorPublicationsManager({
     () =>
       (termsQuery.data ?? []).map((t) => ({
         id: t.id,
+        isCurrent: termPeriod(t) === 'Active',
         label:
           `${String(t.year ?? '')} ${String(t.season ?? '').replace(/^./, (c) => c.toUpperCase())}`.trim(),
       })),

@@ -46,8 +46,8 @@
   --text-muted: #5d6e85;
   --text-muted: oklch(52% 0.025 254);
 
-  --border-hairline: color-mix(in oklch, var(--text-primary) 9%, transparent);
-  --border-strong: color-mix(in oklch, var(--text-primary) 18%, transparent);
+  --border-hairline: color-mix(in oklab, var(--text-primary) 9%, transparent);
+  --border-strong: color-mix(in oklab, var(--text-primary) 18%, transparent);
 
   /* Primary Accent (Oxford Navy) + Subordinate Brand Crest Gold */
   --accent-primary: #1a3a6c;
@@ -103,9 +103,11 @@
   --shadow-lg:
     0 4px 12px oklch(22% 0.04 254 / 0.1), 0 20px 40px oklch(22% 0.04 254 / 0.16);
 
+  /* Mix in oklab, never oklch: the CSS minifier rewrites these tokens as lab(), whose hue
+     is lost in an oklch mix and tints the surface pink in production builds. */
   /* SevenUI Layered Surfaces, Optical Elevation, Control & Density Tokens */
   --surface-tray: color-mix(
-    in oklch,
+    in oklab,
     var(--surface-canvas) 45%,
     var(--surface-subtle)
   );
@@ -117,6 +119,8 @@
   --elevation-inset: inset 0 1px 2px oklch(22% 0.04 254 / 0.06);
   --elevation-raised:
     0 1px 2px oklch(22% 0.04 254 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.8);
+  --elevation-floating:
+    0 2px 4px oklch(22% 0.04 254 / 0.06), 0 10px 24px oklch(22% 0.04 254 / 0.12);
   --elevation-overlay: 0 28px 56px -24px oklch(20% 0.04 254 / 0.24);
   --control-h: 2rem;
   --control-px: 0.75rem;
@@ -224,20 +228,21 @@
   --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.55);
 
   --surface-tray: color-mix(
-    in oklch,
+    in oklab,
     var(--surface-canvas) 35%,
     var(--surface-raised)
   );
   --surface-panel: color-mix(
-    in oklch,
+    in oklab,
     var(--surface-raised),
     var(--text-primary) 4%
   );
-  --surface-inset: color-mix(in oklch, var(--surface-canvas), black 25%);
+  --surface-inset: color-mix(in oklab, var(--surface-canvas), black 25%);
   --elevation-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
   --elevation-inset: inset 0 1px 2px rgb(0 0 0 / 0.4);
   --elevation-raised:
     0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --elevation-floating: 0 12px 28px rgb(0 0 0 / 0.5);
   --elevation-overlay: 0 30px 60px -30px rgb(0 0 0 / 0.8);
 
   --destructive-foreground: oklch(16% 0.03 254);
@@ -352,7 +357,9 @@
   h3 {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.025em;
+    /* Tight tracking belongs to page titles only: at 14-16px it closes the word gaps. */
+    letter-spacing: -0.005em;
+    word-spacing: 0.06em;
     line-height: 1.18;
     text-wrap: balance;
     color: var(--text-primary);

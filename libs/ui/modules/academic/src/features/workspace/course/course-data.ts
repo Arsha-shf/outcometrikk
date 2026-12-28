@@ -1,5 +1,6 @@
 import { bandOf, type BandCounts } from '@outcometrik/ui';
 import type { GradeRecord } from '../../gradebook/api';
+import type { ProgramOutcomeSet, Syllabus } from '../../syllabus/api';
 
 export const TABS = [
   ['overview', 'Overview'],
@@ -189,4 +190,24 @@ export function gradeDistribution(
       },
     ],
   };
+}
+
+/**
+ * The server calculates only against the active PO set, or previews a draft. A course whose
+ * approved syllabus uses a retired set cannot be calculated: returns that set's version.
+ */
+export function replacedPoSetVersion(
+  syllabi: readonly Pick<Syllabus, 'status' | 'po_set_version'>[] | undefined,
+  poSets: readonly Pick<ProgramOutcomeSet, 'version' | 'active'>[] | undefined,
+): number | null {
+  const active = poSets?.find((set) => set.active)?.version;
+  if (!syllabi || active === undefined) return null;
+  const approved = syllabi.filter((s) => s.status === 'approved');
+  if (
+    approved.length === 0 ||
+    syllabi.some((s) => s.status === 'draft') ||
+    approved.some((s) => s.po_set_version === active)
+  )
+    return null;
+  return Math.max(...approved.map((s) => s.po_set_version ?? 0)) || null;
 }

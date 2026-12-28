@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { UsersIcon } from 'lucide-react';
@@ -307,11 +308,11 @@ function InstructorOfferingsSection({
                   </DialogHeader>
                   <div className="mt-4">
                     <Button asChild variant="outline" size="sm">
-                      <a
+                      <Link
                         href={`/instructor/gradebook?offering=${encodeURIComponent(activeSyllabusOffering.id)}`}
                       >
                         Open gradebook
-                      </a>
+                      </Link>
                     </Button>
                     <SyllabusWorkspace
                       offering={activeSyllabusOffering.id}

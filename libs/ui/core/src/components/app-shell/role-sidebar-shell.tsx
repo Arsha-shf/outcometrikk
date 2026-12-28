@@ -182,7 +182,8 @@ function RoleSidebarShellInner({
                 (workspaceSwitcher
                   ? 'text-[11.5px] [&_svg]:size-3.5'
                   : 'text-xs [&_svg]:size-3.5'),
-              hasChildren && !compact && 'flex-1 pr-8',
+              !compact && 'min-w-0 flex-1',
+              hasChildren && !compact && 'pr-8',
               compact && 'w-full',
             ),
           )}
@@ -418,8 +419,8 @@ function RoleSidebarShellInner({
       </AppShellSidebar>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Coursewell-style unified top utility bar across all desktop workspaces */}
-        {activeNavPath[0]?.id !== 'overview' && activeNavPath.length > 0 && (
+        {/* Coursewell-style unified top utility bar. On every page, so titles stay at one height */}
+        {activeNavPath.length > 0 && (
           <header
             data-slot="role-topbar"
             className="sticky top-0 z-20 hidden h-14 items-center border-b border-[var(--hairline)] bg-[var(--surface-panel)]/95 px-6 backdrop-blur-xs md:flex"

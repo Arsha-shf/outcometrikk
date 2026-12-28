@@ -36,6 +36,7 @@ import {
   DataTableRow,
 } from '@outcometrik/ui';
 import type { Dashboard } from './types';
+import { RoleSummary } from './role-summary';
 import { StatusDot } from './status-dot';
 
 interface UsersPanelProps {
@@ -289,39 +290,7 @@ export function UsersPanel({
                         </div>
                       </DataTableCell>
                       <DataTableCell>
-                        <div className="flex flex-col gap-2">
-                          {user.roles.map((assignment) => (
-                            <div
-                              key={assignment.id}
-                              className="flex flex-wrap items-center gap-2"
-                            >
-                              <Badge variant="secondary">
-                                {data.roles.find(
-                                  (role) => role.slug === assignment.role_id,
-                                )?.name ?? assignment.role_id}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {
-                                  data.scopes.find(
-                                    (scope) => scope.id === assignment.scope_id,
-                                  )?.label
-                                }
-                              </span>
-                            </div>
-                          ))}
-                          {user.grants.length > 0 && (
-                            <span className="text-xs text-muted-foreground">
-                              {user.grants.length} direct{' '}
-                              {user.grants.length === 1 ? 'grant' : 'grants'}
-                            </span>
-                          )}
-                          {user.roles.length === 0 &&
-                            user.grants.length === 0 && (
-                              <span className="text-xs text-muted-foreground">
-                                No access assigned
-                              </span>
-                            )}
-                        </div>
+                        <RoleSummary user={user} data={data} />
                       </DataTableCell>
                       <DataTableCell>
                         <StatusDot

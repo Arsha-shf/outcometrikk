@@ -54,7 +54,7 @@ export const PoSetLedgerTable = memo(function PoSetLedgerTable({
           header: 'Authoritative description',
           value: (o) => o.description,
           cell: (o) => (
-            <span className="block max-w-xl whitespace-normal">
+            <span className="block min-w-80 whitespace-normal">
               {o.description}
             </span>
           ),
@@ -63,7 +63,14 @@ export const PoSetLedgerTable = memo(function PoSetLedgerTable({
           key: 'source',
           header: 'Source reference',
           value: (o) => o.source_reference,
-          cell: (o) => o.source_reference || '—',
+          cell: (o) => (
+            <span
+              className="block max-w-56 truncate text-muted-foreground"
+              title={o.source_reference}
+            >
+              {o.source_reference || '—'}
+            </span>
+          ),
         },
         ...(isDraft
           ? [

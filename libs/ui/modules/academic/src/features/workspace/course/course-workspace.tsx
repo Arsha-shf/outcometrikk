@@ -22,13 +22,13 @@ import {
   getGradeBatches,
   getGrades,
 } from '../../gradebook/api';
-import { getSyllabi } from '../../syllabus/api';
+import { getProgramOutcomeSets, getSyllabi } from '../../syllabus/api';
 import { getInstructorWorkspace } from '../api';
 import {
   getInstructorHome,
   instructorHomeQueryKey,
 } from '../instructor-home-api';
-import { resolveTab, TABS } from './course-data';
+import { replacedPoSetVersion, resolveTab, TABS } from './course-data';
 import { CourseScores } from './scores';
 import { OverviewTab } from './overview-tab';
 import { StudentsTab } from './students-tab';
@@ -99,6 +99,22 @@ export function InstructorCourseWorkspace({
     },
     enabled: Boolean(offering),
   });
+
+  // Tags cover this term only, but every course of a program shares its PO sets.
+  const scoringProgramId = home.data?.offerings
+    .flatMap((r) => r.programs)
+    .find((p) => p.title === offering?.program)?.id;
+  const poSets = useQuery({
+    queryKey: ['academic', 'po-sets', scoringProgramId],
+    queryFn: ({ signal }) =>
+      getProgramOutcomeSets(scoringProgramId ?? '', signal),
+    enabled: Boolean(scoringProgramId),
+  });
+  const replacedPoSet = replacedPoSetVersion(syllabi.data, poSets.data);
+  const scoringReady =
+    !home.isPending &&
+    !syllabi.isPending &&
+    !(scoringProgramId && poSets.isPending);
 
   return (
     <AcademicQuery query={workspace}>
@@ -225,7 +241,7 @@ export function InstructorCourseWorkspace({
                 ))}
               </nav>
               {(tab === 'overview' || tab === 'students') &&
-                board.isPending && (
+                (board.isPending || (tab === 'overview' && !scoringReady)) && (
                   <TableSkeleton label="Loading grades…" columns={5} />
                 )}
               {(tab === 'overview' || tab === 'students') && board.isError && (
@@ -235,8 +251,12 @@ export function InstructorCourseWorkspace({
                   onRetry={() => void board.refetch()}
                 />
               )}
-              {tab === 'overview' && gradeData && (
-                <OverviewTab {...gradeData} syllabus={approved} />
+              {tab === 'overview' && gradeData && scoringReady && (
+                <OverviewTab
+                  {...gradeData}
+                  syllabus={approved}
+                  replacedPoSet={replacedPoSet}
+                />
               )}
               {tab === 'students' && gradeData && (
                 <StudentsTab {...gradeData} />
@@ -277,7 +297,13 @@ export function InstructorCourseWorkspace({
                     .map((o) => ({ offeringId: o.id, label: o.label }))}
                 />
               )}
-              {tab === 'outcomes' && <CourseScores offeringId={offeringId} />}
+              {tab === 'outcomes' && (
+                <CourseScores
+                  offeringId={offeringId}
+                  ready={scoringReady}
+                  replacedPoSet={replacedPoSet}
+                />
+              )}
             </div>
           );
         }}

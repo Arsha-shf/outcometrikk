@@ -29,6 +29,7 @@ import {
   type GovernancePublication,
   type PublicationAudience,
 } from '../publications-api';
+import { COORDINATOR_DASHBOARD_QUERY_KEY } from '../../academic-query';
 
 function shortHash(hash: string): string {
   return hash.length > 12 ? hash.slice(0, 12) : hash;
@@ -40,7 +41,7 @@ interface RunPublishCardProps {
   hasApprovedSyllabus: boolean;
   latestRun: CalculationRun | null;
   publications: GovernancePublication[];
-  terms: Array<{ id: string; label: string }>;
+  terms: Array<{ id: string; label: string; isCurrent?: boolean }>;
 }
 
 /**
@@ -61,7 +62,10 @@ export function RunPublishCard({
   const termSelectId = useId();
 
   const [audience, setAudience] = useState<PublicationAudience>('faculty');
-  const [selectedTermId, setSelectedTermId] = useState<string>('');
+  // Starts on the current term, which is the snapshot the dashboard reads.
+  const [pickedTermId, setSelectedTermId] = useState<string | null>(null);
+  const selectedTermId =
+    pickedTermId ?? terms.find((t) => t.isCurrent)?.id ?? '';
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [conflictState, setConflictState] = useState<{
     code: string;
@@ -134,6 +138,9 @@ export function RunPublishCard({
           queryKey: ['academic', 'publications', programId],
         }),
         queryClient.invalidateQueries({
+          queryKey: COORDINATOR_DASHBOARD_QUERY_KEY,
+        }),
+        queryClient.invalidateQueries({
           queryKey: ['reports', 'coordinator-publications'],
         }),
         queryClient.invalidateQueries({
@@ -168,7 +175,7 @@ export function RunPublishCard({
           {nextSeriesVersion}. Existing publications remain immutable.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4">
         <FieldGroup className="grid gap-3 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor={audienceSelectId}>Audience</FieldLabel>

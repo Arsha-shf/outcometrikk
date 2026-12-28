@@ -295,7 +295,7 @@ export function CoursePoWeightsMatrix({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4">
         {saveWeightMutation.isError && (
           <Alert variant="destructive">
             <AlertTitle>Unable to save relevance weight</AlertTitle>

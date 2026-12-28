@@ -96,19 +96,45 @@ export function DataTableFilter({
 }: DataTableFilterProps) {
   const { filters, setFilter } = useDataTable();
   return (
-    <div data-slot="data-table-filter" className={cn('min-w-32', className)} {...props}>
-      <NativeSelect size="sm" aria-label={label} value={filters[filterKey] ?? ''} onChange={(event) => setFilter(filterKey, event.target.value)}>
+    <div
+      data-slot="data-table-filter"
+      className={cn('max-w-full min-w-32', className)}
+      {...props}
+    >
+      <NativeSelect
+        size="sm"
+        aria-label={label}
+        value={filters[filterKey] ?? ''}
+        onChange={(event) => setFilter(filterKey, event.target.value)}
+      >
         <NativeSelectOption value="">{allLabel}</NativeSelectOption>
-        {options.map((option) => <NativeSelectOption key={option.value} value={option.value}>{option.label}</NativeSelectOption>)}
+        {options.map((option) => (
+          <NativeSelectOption key={option.value} value={option.value}>
+            {option.label}
+          </NativeSelectOption>
+        ))}
       </NativeSelect>
     </div>
   );
 }
 
-export function DataTableClearFilters({ children = 'Reset filters', ...props }: React.ComponentProps<'button'>) {
+export function DataTableClearFilters({
+  children = 'Reset filters',
+  ...props
+}: React.ComponentProps<'button'>) {
   const { filters, clearFilters } = useDataTable();
   if (!Object.values(filters).some(Boolean)) return null;
-  return <Button type="button" variant="ghost" size="xs" onClick={clearFilters} {...props}>{children}</Button>;
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="xs"
+      onClick={clearFilters}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
 }
 
 /** Select-all header checkbox supporting mixed indeterminate selection across pages. */
@@ -199,17 +225,14 @@ export function DataTablePagination({
   page: pageProp,
   ...props
 }: DataTablePaginationProps) {
-  const {
-    page,
-    pageSize,
-    totalCount,
-    setPage,
-    selectedIds,
-    clearSelection,
-  } = useDataTable();
+  const { page, pageSize, totalCount, setPage, selectedIds, clearSelection } =
+    useDataTable();
 
   const resolvedTotalCount = totalCountProp ?? totalCount;
-  const totalPages = Math.max(1, Math.ceil(resolvedTotalCount / Math.max(1, pageSize)));
+  const totalPages = Math.max(
+    1,
+    Math.ceil(resolvedTotalCount / Math.max(1, pageSize)),
+  );
   const currentPage = Math.min(pageProp ?? page, totalPages);
 
   const start = resolvedTotalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;

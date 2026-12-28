@@ -8,8 +8,15 @@ export const metadata: Metadata = {
 export default async function CoordinatorOutcomeMapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ program?: string; term?: string }>;
+  searchParams: Promise<{ program?: string; term?: string; trace?: string }>;
 }) {
-  const { program, term } = await searchParams;
-  return <OutcomeMapView programId={program} termId={term} />;
+  const { program, term, trace } = await searchParams;
+  return (
+    <OutcomeMapView
+      key={trace}
+      programId={program}
+      termId={term}
+      trace={trace}
+    />
+  );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FileSpreadsheetIcon, LayersIcon, TableIcon } from 'lucide-react';
 import { errorMessage, SessionMenu } from '@outcometrik/access';
 import {
@@ -138,7 +139,7 @@ export function InstructorGradebook({
 
               {gb.board.data && gb.assessments.length > 0 && (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <StatCard density="compact" tone="accent">
                       <StatCardHeader>
                         <StatCardLabel>Graded students</StatCardLabel>
@@ -312,7 +313,7 @@ export function InstructorGradebook({
 
           {!embedded && (
             <Button asChild variant="outline" className="self-start">
-              <a href="/instructor">Back to instructor dashboard</a>
+              <Link href="/instructor">Back to instructor dashboard</Link>
             </Button>
           )}
         </Container>

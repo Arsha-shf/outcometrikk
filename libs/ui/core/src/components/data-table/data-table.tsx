@@ -97,16 +97,19 @@ export function DataTable({
     [setSort],
   );
 
-  const setFilter = React.useCallback((key: string, value: string) => {
-    setFilters((current) => {
-      if ((current[key] ?? '') === value) return current;
-      const next = { ...current };
-      if (value) next[key] = value;
-      else delete next[key];
-      return next;
-    });
-    setPage(1);
-  }, [setFilters, setPage]);
+  const setFilter = React.useCallback(
+    (key: string, value: string) => {
+      setFilters((current) => {
+        if ((current[key] ?? '') === value) return current;
+        const next = { ...current };
+        if (value) next[key] = value;
+        else delete next[key];
+        return next;
+      });
+      setPage(1);
+    },
+    [setFilters, setPage],
+  );
 
   const clearFilters = React.useCallback(() => {
     setFilters({});
@@ -225,7 +228,7 @@ export function DataTableContainer({
     <div
       data-slot="data-table-container"
       className={cn(
-        'relative w-full overflow-x-auto rounded-[var(--radius-xl,14px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] shadow-[var(--elevation-raised)] [scrollbar-gutter:stable]',
+        'relative w-full overflow-x-auto rounded-[var(--radius-xl,14px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] shadow-[var(--elevation-raised)]',
         className,
       )}
       {...props}
@@ -406,7 +409,7 @@ export function DataTableCaption({
   return (
     <caption
       data-slot="data-table-caption"
-      className={cn('mt-3 text-sm text-muted-foreground', className)}
+      className={cn('px-3.5 py-3 text-xs text-muted-foreground', className)}
       {...props}
     />
   );

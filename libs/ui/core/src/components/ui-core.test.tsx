@@ -131,7 +131,7 @@ describe('Status primitives', () => {
 });
 
 describe('Table, Skeleton, Empty, and Alert primitives', () => {
-  it('renders Table with scrollbar-gutter, sticky header, and numeric cells', () => {
+  it('renders Table with a full-width sticky header, and numeric cells', () => {
     const { container } = render(
       <Table>
         <TableHeader sticky>
@@ -151,7 +151,7 @@ describe('Table, Skeleton, Empty, and Alert primitives', () => {
 
     expect(
       container.querySelector('[data-slot="table-container"]')?.className,
-    ).toContain('[scrollbar-gutter:stable]');
+    ).not.toContain('scrollbar-gutter');
     expect(
       container.querySelector('[data-slot="table-header"]')?.className,
     ).toContain('sticky top-0');

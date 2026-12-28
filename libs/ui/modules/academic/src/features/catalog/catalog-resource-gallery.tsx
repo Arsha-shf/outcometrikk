@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import {
   ArrowRightIcon,
@@ -130,7 +131,7 @@ export function CatalogResourceGallery({
 
             return (
               <li key={item.id}>
-                <a
+                <Link
                   href={`/admin/academic/${item.id}`}
                   className="group flex h-full w-full items-start gap-3 rounded-xl border border-[var(--border-hairline)] bg-card p-3 text-left transition-[border-color,background-color] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
                 >
@@ -165,7 +166,7 @@ export function CatalogResourceGallery({
                       <ArrowRightIcon className="size-3" aria-hidden="true" />
                     </span>
                   </span>
-                </a>
+                </Link>
               </li>
             );
           })}

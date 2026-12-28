@@ -69,7 +69,6 @@ export interface SyllabusMappingValidation {
   orphaned_learning_outcomes: string[];
   unreachable_program_outcomes: string[];
   errors: string[];
-
 }
 export interface Syllabus {
   id: string;
@@ -86,7 +85,6 @@ export interface Syllabus {
 
   assessment_lo_mappings?: AssessmentLOMapping[];
   lo_po_mappings?: LOPOMapping[];
-
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -386,6 +384,26 @@ export interface ProgramOutcomeSet {
   effective_date: string | null;
   source_reference: string;
 }
+/**
+ * The API reports every set that was ever activated as active. Only the one most recently
+ * in effect is used for calculation, so earlier ones are marked inactive here.
+ */
+export function retireSupersededSets<
+  T extends Pick<ProgramOutcomeSet, 'active' | 'effective_date'>,
+>(sets: T[], today = new Date().toLocaleDateString('en-CA')): T[] {
+  const current = sets
+    .filter((s) => s.active && s.effective_date && s.effective_date <= today)
+    .map((s) => s.effective_date ?? '')
+    .sort()
+    .at(-1);
+  if (!current) return sets;
+  return sets.map((s) =>
+    s.active && s.effective_date && s.effective_date < current
+      ? { ...s, active: false }
+      : s,
+  );
+}
+
 export async function getProgramOutcomeSets(
   program: string,
   signal?: AbortSignal,
@@ -428,7 +446,7 @@ export async function getProgramOutcomeSets(
         source_reference: item.source_reference,
       });
     }
-    if (data.next === null) return results;
+    if (data.next === null) return retireSupersededSets(results);
     page += 1;
   }
 }

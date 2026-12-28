@@ -1,7 +1,12 @@
 import { PageHeader } from '@outcometrik/ui';
 import { CoordinatorPOSetManager } from '@outcometrik/academic';
 
-export default function CoordinatorPOSetsPage() {
+export default async function CoordinatorPOSetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ program?: string }>;
+}) {
+  const { program } = await searchParams;
   return (
     <section
       aria-labelledby="coordinator-po-sets-title"
@@ -12,7 +17,10 @@ export default function CoordinatorPOSetsPage() {
         title="Versioned PO1–PO11 set manager"
         description="Inspect historical and active Program Outcome sets, author new draft revisions, and activate immutable PO sets for accreditation."
       />
-      <CoordinatorPOSetManager />
+      <CoordinatorPOSetManager
+        key={program ?? 'default'}
+        initialProgramId={program}
+      />
     </section>
   );
 }

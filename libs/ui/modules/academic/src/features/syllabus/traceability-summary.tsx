@@ -57,15 +57,14 @@ export const TraceabilitySummarySection = memo(
                   value: (r) => r.totalAssessmentWeight,
                   cell: (r) =>
                     r.assessmentShares.map((s) => s.shareLabel).join(' + ') ||
-                    'None (UNMAPPED)',
+                    'None',
                 },
                 {
                   key: 'weight',
                   header: 'LO→PO Weights',
                   value: (r) => r.poLinks.length,
                   cell: (r) =>
-                    r.poLinks.map((s) => s.poShareLabel).join(', ') ||
-                    'None (NOT_ASSESSED)',
+                    r.poLinks.map((s) => s.poShareLabel).join(', ') || 'None',
                 },
                 {
                   key: 'status',
@@ -79,11 +78,11 @@ export const TraceabilitySummarySection = memo(
                         }
                       >
                         {row.loStatus === 'MAPPED'
-                          ? `MAPPED (Σ=${formatWeightNumber(row.totalAssessmentWeight)})`
-                          : 'UNMAPPED'}
+                          ? `Mapped (Σ=${formatWeightNumber(row.totalAssessmentWeight)})`
+                          : 'Unmapped'}
                       </Badge>
                       {row.isOrphan && (
-                        <Badge variant="secondary">ORPHAN</Badge>
+                        <Badge variant="secondary">No assessment</Badge>
                       )}
                     </div>
                   ),
@@ -101,22 +100,22 @@ export const TraceabilitySummarySection = memo(
             <span className="font-medium">Live draft diagnostics:</span>
             {liveDiagnostics.unmappedLOs.length > 0 && (
               <Badge variant="secondary">
-                UNMAPPED: {liveDiagnostics.unmappedLOs.join(', ')}
+                Unmapped: {liveDiagnostics.unmappedLOs.join(', ')}
               </Badge>
             )}
             {liveDiagnostics.orphanedLOs.length > 0 && (
               <Badge variant="secondary">
-                ORPHAN: {liveDiagnostics.orphanedLOs.join(', ')}
+                No assessment: {liveDiagnostics.orphanedLOs.join(', ')}
               </Badge>
             )}
             {liveDiagnostics.unreachablePOs.length > 0 && (
               <Badge variant="destructive">
-                UNREACHABLE: {liveDiagnostics.unreachablePOs.join(', ')}
+                No evidence: {liveDiagnostics.unreachablePOs.join(', ')}
               </Badge>
             )}
             {liveDiagnostics.unassessedPOs.length > 0 && (
               <Badge variant="secondary">
-                NOT_ASSESSED: {liveDiagnostics.unassessedPOs.join(', ')}
+                Not assessed: {liveDiagnostics.unassessedPOs.join(', ')}
               </Badge>
             )}
             {liveDiagnostics.unmappedLOs.length === 0 &&
@@ -128,6 +127,11 @@ export const TraceabilitySummarySection = memo(
               )}
           </div>
 
+          {!report && (
+            <p className="text-muted-foreground">
+              Checking approval readiness on the server…
+            </p>
+          )}
           {report && (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">

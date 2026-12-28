@@ -229,7 +229,7 @@ function DirectoryRecords({
           header: 'Mapped POs',
           value: (o) => o.mapped_pos.length,
           cell: (o) => (
-            <>
+            <span className="block max-w-64 whitespace-normal">
               {o.mapped_pos.length > 0
                 ? o.mapped_pos
                     .map(
@@ -238,7 +238,7 @@ function DirectoryRecords({
                     )
                     .join(', ')
                 : 'None mapped'}
-            </>
+            </span>
           ),
         },
         {
@@ -246,7 +246,7 @@ function DirectoryRecords({
           header: 'Provisional PO means',
           value: (o) => o.po_means.length,
           cell: (o) => (
-            <>
+            <span className="block max-w-64 whitespace-normal tabular-nums">
               {o.po_means.length > 0 ? (
                 o.po_means
                   .map((m) => `${m.code} ${m.mean} (n=${m.n})`)
@@ -254,7 +254,7 @@ function DirectoryRecords({
               ) : (
                 <NotAssessedText />
               )}
-            </>
+            </span>
           ),
         },
         {

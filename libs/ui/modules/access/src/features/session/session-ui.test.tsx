@@ -88,7 +88,7 @@ describe('login form validation', () => {
     ).toContain('maximum allowed length');
   });
 
-  it('renders split-pane recipe-auth form with specific CTA, password toggle, and tinted navy proof panel', () => {
+  it('renders split-pane recipe-auth form with specific CTA, password toggle, and a proof panel without invented figures', () => {
     const html = renderWithProviders(
       <SignIn onSignedIn={() => undefined} showDemoPersonas={false} />,
     );
@@ -100,9 +100,9 @@ describe('login form validation', () => {
     expect(html).toContain('aria-label="Show password"');
     expect(html).toContain('Continue to workspace');
     expect(html).toContain('data-slot="auth-proof-pane"');
-    expect(html).toContain('Verified cohort attainment');
-    expect(html).toContain('81.2');
-    expect(html).toContain('ROUND_HALF_UP');
+    const pane = html.slice(html.indexOf('Every outcome score'));
+    expect(pane).toContain('Every outcome score has a trail');
+    expect(pane.replace(/<[^>]*>/g, '')).not.toMatch(/\d/);
     expect(html).not.toContain('data-slot="demo-persona-switcher"');
     expect(html).not.toContain('font-serif');
   });
@@ -315,7 +315,9 @@ describe('unauthorized redirect and role access', () => {
       '/instructor/courses',
       '/instructor/gradebook',
     ]);
-    expect(nav.find((item) => item.href === '/instructor/courses')).toMatchObject({
+    expect(
+      nav.find((item) => item.href === '/instructor/courses'),
+    ).toMatchObject({
       label: 'My courses',
       active: true,
     });

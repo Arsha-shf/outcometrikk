@@ -102,7 +102,7 @@ export function buildDefaultRoleNav(
       {
         id: 'approvals',
         section: 'Curriculum',
-        label: 'Syllabus approvals & weights',
+        label: 'Approvals & PO weights',
         href: '/coordinator/approvals',
         icon: <ClipboardCheckIcon />,
         active: currentPath.startsWith('/coordinator/approvals'),

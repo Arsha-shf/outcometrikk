@@ -72,7 +72,7 @@ export function GradebookFiltersCard({
 
   return (
     <LayerCard size="sm">
-      <LayerCardPanel className="grid gap-3 md:grid-cols-12 md:items-end">
+      <LayerCardPanel className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
         <Field className="md:col-span-5">
           <FieldLabel htmlFor="gradebook-offering" className="text-xs">
             Course offering

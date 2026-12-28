@@ -7,7 +7,13 @@ import {
 } from './dashboard-shell';
 
 /** Program-wide Outcome Map: every offering of the selected program and term. */
-export function CoordinatorOutcomeMap(props: CoordinatorViewProps) {
+export function CoordinatorOutcomeMap({
+  initialTrace,
+  ...props
+}: CoordinatorViewProps & {
+  /** Program outcome code to open already traced. */
+  initialTrace?: string;
+}) {
   return (
     <CoordinatorDashboardShell title="Outcome map" {...props}>
       {(data) =>
@@ -21,6 +27,8 @@ export function CoordinatorOutcomeMap(props: CoordinatorViewProps) {
             offeringId={data.offerings[0].id}
             programId={data.selected_program}
             programWide
+            initialTrace={initialTrace}
+            published={{ outcomes: data.outcomes, threshold: data.threshold }}
             courses={data.offerings.map((o) => ({
               offeringId: o.id,
               label: o.label,

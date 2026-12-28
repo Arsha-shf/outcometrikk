@@ -239,7 +239,7 @@ function Row({
       {expandable && open && (
         <div
           id={detailId}
-          className="mb-3 ml-2 border-l-2 border-primary py-1 pl-3 text-sm"
+          className="motion-reveal mb-3 ml-2 border-l-2 border-primary py-1 pl-3 text-sm"
         >
           {row.detail}
         </div>
