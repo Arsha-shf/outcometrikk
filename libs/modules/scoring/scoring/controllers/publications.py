@@ -25,6 +25,7 @@ from scoring.serializers import (
     PublicationSerializer,
 )
 from scoring.services import PublicationConflict, PublicationService
+from scoring.services.published_cache import PublishedProjectionCache
 from scoring.services.student_profile import build_student_po_profile
 
 
@@ -44,6 +45,7 @@ class PublicationController(
     def __init__(self, service: PublicationService | None = None, **kwargs):
         super().__init__(**kwargs)
         self.service = service or PublicationService()
+        self.published_cache = PublishedProjectionCache()
 
     def get_queryset(self):
         filters = dict(self.request.query_params.items())
@@ -197,19 +199,36 @@ class PublicationController(
         publication = self.get_object()
         if publication.audience != Publication.Audience.STUDENT:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
-        rows = self.service.list_scores(
-            publication=publication,
-            actor=request.user,
-            student=request.user,
+        threshold = getattr(settings, "OUTCOME_ATTAINMENT_THRESHOLD", None)
+        cache_key = self.published_cache.key(
+            "student-profile",
+            publication.pk,
+            publication.series_version,
+            publication.input_hash,
+            request.user.pk,
+            publication.po_set_version,
+            threshold,
         )
-        outcomes = ProgramOutcome.objects.filter(
-            outcome_set__program_id=publication.program_id,
-            outcome_set__version=publication.po_set_version,
-        ).order_by("ordering", "id")
-        profile = build_student_po_profile(
-            rows,
-            outcomes,
-            threshold=getattr(settings, "OUTCOME_ATTAINMENT_THRESHOLD", None),
+
+        def compute() -> list[dict]:
+            rows = self.service.list_scores(
+                publication=publication,
+                actor=request.user,
+                student=request.user,
+            )
+            outcomes = ProgramOutcome.objects.filter(
+                outcome_set__program_id=publication.program_id,
+                outcome_set__version=publication.po_set_version,
+            ).order_by("ordering", "id")
+            return build_student_po_profile(rows, outcomes, threshold=threshold)
+
+        profile = self.published_cache.get_or_set(
+            cache_key,
+            compute,
+            is_valid=lambda value: (
+                isinstance(value, list)
+                and all(isinstance(item, dict) and "value" in item for item in value)
+            ),
         )
         return Response(
             {

@@ -18,6 +18,7 @@ from wireup import injectable
 from ..models import CalculationRun, OutcomeScore, Publication
 from ..scoping import _staff_publication_scope_ids
 from .publications import PublicationService
+from .published_cache import PublishedProjectionCache
 
 _ZERO = Decimal(0)
 _TWO = Decimal(2)
@@ -119,6 +120,7 @@ class CohortAnalyticsService:
             auth_service=self.auth_service
         )
         self.actor = actor
+        self.published_cache = PublishedProjectionCache()
 
     def get_visible_publications(self, *, actor: Any = None, **filters):
         """Return publications visible to staff actors with outcomes.view or publication access."""
@@ -484,21 +486,47 @@ class CohortAnalyticsService:
             pub_qs = pub_qs.defer("run__manifest")
         publication = pub_qs.get(pk=publication.pk)
 
-        rows = self._filtered_po_score_rows(
-            publication=publication,
-            course_id=course_id,
-            term_id=term_id,
-        )
-        po_entries = self._load_po_entries(publication.program_id, publication.po_set_version)
+        # Staleness is a live PostgreSQL invariant. Check it outside the cache so
+        # an immutable published payload can be reused without hiding new inputs.
         is_stale = self.publication_service.is_stale(publication=publication)
-        return self._assemble_cohort_summary(
-            publication=publication,
-            rows=rows,
-            base_po_entries=po_entries,
-            is_stale=is_stale,
-            course_id=course_id,
-            term_id=term_id,
+        cache_key = self.published_cache.key(
+            "cohort",
+            publication.pk,
+            publication.series_version,
+            publication.input_hash,
+            course_id or "all",
+            term_id or "all",
         )
+
+        def compute() -> dict[str, Any]:
+            rows = self._filtered_po_score_rows(
+                publication=publication,
+                course_id=course_id,
+                term_id=term_id,
+            )
+            po_entries = self._load_po_entries(publication.program_id, publication.po_set_version)
+            return self._assemble_cohort_summary(
+                publication=publication,
+                rows=rows,
+                base_po_entries=po_entries,
+                is_stale=False,
+                course_id=course_id,
+                term_id=term_id,
+            )
+
+        summary = dict(
+            self.published_cache.get_or_set(
+                cache_key,
+                compute,
+                is_valid=lambda value: (
+                    isinstance(value, dict)
+                    and isinstance(value.get("outcomes"), list)
+                    and value.get("publication_id") == str(publication.pk)
+                ),
+            )
+        )
+        summary["publication_status"] = "stale" if is_stale else "published"
+        return summary
 
     def compare_trends(self, *, publications: list[Publication]) -> dict[str, Any]:
         """Compare compatible publications across terms/cohorts.

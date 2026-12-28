@@ -16,7 +16,7 @@
     "max_queries": null
   },
   "gradebook_full": {
-    "p95_ms": 800,
+    "p95_ms": 336,
     "max_queries": null
   },
   "gradebook_page_200": {
@@ -24,7 +24,7 @@
     "max_queries": null
   },
   "evidence_student_drilldown": {
-    "p95_ms": 300,
+    "p95_ms": 39,
     "max_queries": null
   },
   "evidence_staff_drilldown": {
@@ -32,7 +32,7 @@
     "max_queries": null
   },
   "publication_list_staff": {
-    "p95_ms": 500,
+    "p95_ms": 26,
     "max_queries": null
   },
   "publication_list_student": {
@@ -64,11 +64,11 @@
     "max_queries": null
   },
   "export_cohort_csv": {
-    "p95_ms": 2000,
+    "p95_ms": 18,
     "max_queries": 20
   },
   "export_cohort_pdf": {
-    "p95_ms": 40,
+    "p95_ms": 38,
     "max_queries": 20
   },
   "export_student_csv": {

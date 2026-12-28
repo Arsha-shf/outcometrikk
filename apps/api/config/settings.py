@@ -329,6 +329,10 @@ CELERY_BEAT_SCHEDULE = {
 DJANGO_CACHE_URL = os.getenv("DJANGO_CACHE_URL", "").strip()
 _CACHE_KEY_PREFIX = os.getenv("DJANGO_CACHE_KEY_PREFIX", "outcometrik")
 _CACHE_DEFAULT_TIMEOUT = parse_positive_int("DJANGO_CACHE_DEFAULT_TIMEOUT", 300)
+PUBLISHED_CACHE_TIMEOUT = parse_positive_int("PUBLISHED_CACHE_TIMEOUT", 300)
+PUBLISHED_CACHE_LOCK_TIMEOUT = parse_positive_int("PUBLISHED_CACHE_LOCK_TIMEOUT", 5)
+PUBLISHED_CACHE_LOCK_WAIT = parse_positive_float("PUBLISHED_CACHE_LOCK_WAIT", 0.25)
+PUBLISHED_CACHE_LOCK_POLL = parse_positive_float("PUBLISHED_CACHE_LOCK_POLL", 0.02)
 if DJANGO_CACHE_URL:
     if not DJANGO_CACHE_URL.startswith(("redis://", "rediss://", "unix://")):
         raise ImproperlyConfigured(
