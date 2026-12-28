@@ -33,6 +33,7 @@ runs:
   using: composite
   steps:
     - name: Report test results
+      if: hashFiles(inputs.path) != ''
       uses: dorny/test-reporter@v3
       with:
         name: ${{ inputs.name }}
@@ -40,7 +41,7 @@ runs:
         reporter: ${{ inputs.reporter }}
 
     - name: Upload test report artifact
-      if: inputs.upload-artifact == 'true' && inputs.artifact-path != ''
+      if: inputs.upload-artifact == 'true' && inputs.artifact-path != '' && hashFiles(inputs.artifact-path) != ''
       uses: actions/upload-artifact@v6
       with:
         name: ${{ inputs.artifact-name }}
@@ -48,7 +49,7 @@ runs:
         retention-days: ${{ inputs.retention-days }}
 
     - name: Upload test report artifact
-      if: inputs.upload-artifact == 'true' && inputs.artifact-path == ''
+      if: inputs.upload-artifact == 'true' && inputs.artifact-path == '' && hashFiles(inputs.path) != ''
       uses: actions/upload-artifact@v6
       with:
         name: ${{ inputs.artifact-name }}
