@@ -514,3 +514,39 @@ export function applyGradeImport(input: GradeImportApplyRequest) {
     201,
   );
 }
+
+export interface OfferingPublication {
+  id: string;
+  offering: string | null;
+  series_version: number;
+  audience: string;
+  published_at: string;
+  stale: boolean;
+}
+
+export function isOfferingPublication(
+  value: unknown,
+): value is OfferingPublication {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as OfferingPublication).id === 'string' &&
+    typeof (value as OfferingPublication).series_version === 'number' &&
+    typeof (value as OfferingPublication).audience === 'string' &&
+    typeof (value as OfferingPublication).published_at === 'string' &&
+    typeof (value as OfferingPublication).stale === 'boolean'
+  );
+}
+
+/** Publications of one offering, each carrying the derived `stale` flag. */
+export function getOfferingPublications(
+  offering: string,
+  signal?: AbortSignal,
+) {
+  return requestAllPages(
+    '/api/v1/publications/',
+    new URLSearchParams({ offering, page_size: '200' }),
+    signal,
+    isOfferingPublication,
+  );
+}

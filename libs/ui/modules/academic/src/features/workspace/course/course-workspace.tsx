@@ -29,14 +29,16 @@ import {
   instructorHomeQueryKey,
 } from '../instructor-home-api';
 import { replacedPoSetVersion, resolveTab, TABS } from './course-data';
-import { CourseScores } from './scores';
 import { OverviewTab } from './overview-tab';
+import { ProvisionalOutcomesTab } from './provisional-tab';
 import { StudentsTab } from './students-tab';
 
-const SyllabusMappingStudio = dynamic(() =>
-  import('../../syllabus/syllabus-mapping-studio').then(
-    (m) => m.SyllabusMappingStudio,
-  ),
+const SyllabusMappingWorkspace = dynamic(
+  () =>
+    import('../../syllabus/mapping-workspace').then(
+      (mod) => mod.SyllabusMappingWorkspace,
+    ),
+  { loading: () => <Skeleton className="h-64 w-full" /> },
 );
 
 const OutcomeMap = dynamic(
@@ -175,8 +177,6 @@ export function InstructorCourseWorkspace({
             (a, b) => b.version - a.version,
           );
           const approved = versions.find((s) => s.status === 'approved');
-          const mappingVersion =
-            versions.find((s) => s.status === 'draft') ?? approved;
           const canDraft = !(row && home.data?.read_only);
           const gradeData = board.data
             ? {
@@ -269,20 +269,13 @@ export function InstructorCourseWorkspace({
                   canApprove={false}
                 />
               )}
-              {tab === 'mapping' &&
-                (mappingVersion ? (
-                  <SyllabusMappingStudio
-                    key={mappingVersion.id}
-                    version={mappingVersion}
-                    canDraft={canDraft && mappingVersion.status === 'draft'}
-                    programId={programId}
-                    onSaved={() => syllabi.refetch()}
-                  />
-                ) : (
-                  <p className="text-sm">
-                    Create a syllabus draft to start mapping.
-                  </p>
-                ))}
+              {tab === 'mapping' && (
+                <SyllabusMappingWorkspace
+                  offering={offeringId}
+                  programId={programId}
+                  canDraft={canDraft}
+                />
+              )}
               {tab === 'map' && (
                 <OutcomeMap
                   key={offeringId}
@@ -298,11 +291,7 @@ export function InstructorCourseWorkspace({
                 />
               )}
               {tab === 'outcomes' && (
-                <CourseScores
-                  offeringId={offeringId}
-                  ready={scoringReady}
-                  replacedPoSet={replacedPoSet}
-                />
+                <ProvisionalOutcomesTab offering={currentOffering} />
               )}
             </div>
           );

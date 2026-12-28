@@ -113,6 +113,7 @@ INSTALLED_APPS = [
     "scoring.apps.ScoringConfig",
     "academic",
     "reports",
+    "jobs.apps.JobsConfig",
 ]
 
 MIDDLEWARE = [
@@ -151,6 +152,7 @@ WIREUP = WireupSettings(
         "gradebook.services.roster_import",
         "academic.services.workspaces",
         "curriculum.services.policy_decisions",
+        "jobs.services",
     ],
     auto_inject_views=False,
 )
@@ -233,6 +235,8 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT", str(BASE_DIR / "media")))
+MEDIA_URL = "/media/"
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
@@ -314,6 +318,12 @@ CELERY_TASK_TIME_LIMIT = 2100
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_WORKER_SEND_TASK_EVENTS = True
 CELERY_WORKER_ENABLE_REMOTE_CONTROL = True
+CELERY_BEAT_SCHEDULE = {
+    "jobs.relay-outbox": {
+        "task": "jobs.relay_outbox",
+        "schedule": 5.0,
+    },
+}
 
 DJANGO_CACHE_URL = os.getenv("DJANGO_CACHE_URL", "").strip()
 _CACHE_KEY_PREFIX = os.getenv("DJANGO_CACHE_KEY_PREFIX", "outcometrik")

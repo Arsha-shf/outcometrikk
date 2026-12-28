@@ -5,6 +5,25 @@ result backend. Django's disposable cache uses the separate `valkey-cache`
 service. PostgreSQL remains authoritative for business state; Celery results
 are short-lived execution metadata only.
 
+## Durable job outbox
+
+Job creation writes the `jobs_job` row and its `jobs_outboxmessage` row in the
+same PostgreSQL transaction. The outbox row is the delivery source of truth;
+the best-effort relay wake-up is only an optimization and may fail without
+losing the job.
+
+Celery Beat runs `jobs.relay_outbox` every five seconds. The relay claims rows
+with PostgreSQL row locks, publishes them with the job UUID as the deterministic
+Celery task ID, and marks them sent only after publish succeeds. Failed
+publishes return to `pending` with exponential backoff. A stale processing
+claim is recoverable after five minutes; rows that exceed ten attempts become
+`dead` and the job becomes terminally failed for operator recovery.
+
+Delivery is at-least-once: a relay crash after publishing and before marking
+the outbox row sent can publish a duplicate. Every consumer must therefore be
+idempotent on the durable job ID and must pass only IDs and immutable scalar
+payloads to Celery. Do not use the Celery result backend as the job ledger.
+
 ## Queue contract
 
 The configured durable queues are `default`, `scoring`, `imports`, `reports`,

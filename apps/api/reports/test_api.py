@@ -119,10 +119,12 @@ def test_default_wiring_reports_everything_as_not_found(world, published, monkey
     assert response.status_code == 404
 
 
-def test_too_large_is_413(world, published, settings):
+def test_too_large_is_queued(world, published, settings):
     settings.REPORT_EXPORT_MAX_ROWS = 1
     response = get(client_for(world["coord_a"]), **cohort_query(world, published))
-    assert response.status_code == 413
+    assert response.status_code == 202
+    assert response.data["status"] == "queued"
+    assert response.data["poll_url"].startswith("/api/v1/jobs/")
 
 
 def test_render_failure_is_503_without_leaking_details(world, published, monkeypatch):
