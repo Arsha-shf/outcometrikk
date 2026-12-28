@@ -17,6 +17,13 @@ import type {
   Syllabus,
   SyllabusMappingValidation,
 } from '../api';
+import {
+  MATRIX_CELL_CLASS,
+  MATRIX_CORNER_CLASS,
+  MATRIX_ROW_HEADER_CLASS,
+  MATRIX_SCROLL_CLASS,
+  useMatrixCrosshair,
+} from '../matrix-crosshair';
 
 interface SyllabusMatrixPreviewProps {
   syllabus: Syllabus;
@@ -31,6 +38,8 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
   validation,
   validationPending,
 }: SyllabusMatrixPreviewProps) {
+  const aLoCrosshair = useMatrixCrosshair();
+  const loPoCrosshair = useMatrixCrosshair();
   const { aLoByCell, aLoRowSum, loPoByCell } = useMemo(() => {
     const aLoMap = new Map<string, string>();
     const rowSumMap = new Map<string, number>();
@@ -116,18 +125,22 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
           Assessment × Learning Outcome (A×LO) matrix preview
         </h4>
         <div className="overflow-x-auto rounded-[var(--radius-card,10px)] border border-border">
-          <Table>
+          <Table containerClassName={MATRIX_SCROLL_CLASS} {...aLoCrosshair}>
             <TableCaption className="pb-2">
               A×LO weights for syllabus v{syllabus.version}.
             </TableCaption>
             <TableHeader className="bg-[var(--surface-subtle)]">
               <TableRow>
-                <TableHead scope="col">Assessment</TableHead>
-                {syllabus.learning_outcomes.map((lo) => (
+                <TableHead scope="col" className={MATRIX_CORNER_CLASS}>
+                  Assessment
+                </TableHead>
+                {syllabus.learning_outcomes.map((lo, colIndex) => (
                   <TableHead
                     key={lo.id}
                     scope="col"
-                    className="tabular-mono text-right"
+                    data-col={colIndex}
+                    title={lo.description}
+                    className={`tabular-mono text-right ${MATRIX_CELL_CLASS}`}
                   >
                     {lo.code}
                   </TableHead>
@@ -138,31 +151,37 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {syllabus.assessments.map((assessment) => {
+              {syllabus.assessments.map((assessment, rowIndex) => {
                 const rowSum = aLoRowSum.get(assessment.id) ?? 0;
                 return (
                   <TableRow key={assessment.id}>
                     <th
                       scope="row"
-                      className="p-2.5 text-left text-xs font-medium whitespace-nowrap"
+                      data-row={rowIndex}
+                      className={`p-2.5 text-left text-xs font-medium whitespace-nowrap ${MATRIX_ROW_HEADER_CLASS}`}
                     >
                       <span className="tabular-mono">{assessment.code}</span>{' '}
                       <span className="text-muted-foreground">
                         ({assessment.kind}, max {assessment.max_points})
                       </span>
                     </th>
-                    {syllabus.learning_outcomes.map((lo) => {
+                    {syllabus.learning_outcomes.map((lo, colIndex) => {
                       const weight = aLoByCell.get(`${assessment.id}:${lo.id}`);
                       return (
                         <TableCell
                           key={lo.id}
-                          className="tabular-mono text-right text-xs"
+                          data-row={rowIndex}
+                          data-col={colIndex}
+                          className={`tabular-mono text-right text-xs ${MATRIX_CELL_CLASS}`}
                         >
                           {weight ?? '—'}
                         </TableCell>
                       );
                     })}
-                    <TableCell className="tabular-mono text-right text-xs font-semibold">
+                    <TableCell
+                      data-row={rowIndex}
+                      className={`tabular-mono text-right text-xs font-semibold ${MATRIX_CELL_CLASS}`}
+                    >
                       {rowSum.toFixed(2)}
                     </TableCell>
                   </TableRow>
@@ -179,18 +198,21 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
           Learning Outcome × Program Outcome (LO×PO) matrix preview
         </h4>
         <div className="overflow-x-auto rounded-[var(--radius-card,10px)] border border-border">
-          <Table>
+          <Table containerClassName={MATRIX_SCROLL_CLASS} {...loPoCrosshair}>
             <TableCaption className="pb-2">
               LO×PO mapping weights (1–5) for syllabus v{syllabus.version}.
             </TableCaption>
             <TableHeader className="bg-[var(--surface-subtle)]">
               <TableRow>
-                <TableHead scope="col">Learning outcome</TableHead>
-                {programOutcomes.map((po) => (
+                <TableHead scope="col" className={MATRIX_CORNER_CLASS}>
+                  Learning outcome
+                </TableHead>
+                {programOutcomes.map((po, colIndex) => (
                   <TableHead
                     key={po.id}
                     scope="col"
-                    className="tabular-mono text-center"
+                    data-col={colIndex}
+                    className={`tabular-mono text-center ${MATRIX_CELL_CLASS}`}
                     title={po.label}
                   >
                     {po.code}
@@ -199,23 +221,26 @@ export const SyllabusMatrixPreview = memo(function SyllabusMatrixPreview({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {syllabus.learning_outcomes.map((lo) => (
+              {syllabus.learning_outcomes.map((lo, rowIndex) => (
                 <TableRow key={lo.id}>
                   <th
                     scope="row"
-                    className="p-2.5 text-left text-xs font-medium"
+                    data-row={rowIndex}
+                    className={`p-2.5 text-left text-xs font-medium ${MATRIX_ROW_HEADER_CLASS}`}
                   >
                     <span className="tabular-mono">{lo.code}</span>
                     <span className="block max-w-[220px] truncate font-normal text-muted-foreground">
                       {lo.description}
                     </span>
                   </th>
-                  {programOutcomes.map((po) => {
+                  {programOutcomes.map((po, colIndex) => {
                     const weight = loPoByCell.get(`${lo.id}:${po.id}`);
                     return (
                       <TableCell
                         key={po.id}
-                        className="tabular-mono text-center text-xs"
+                        data-row={rowIndex}
+                        data-col={colIndex}
+                        className={`tabular-mono text-center text-xs ${MATRIX_CELL_CLASS}`}
                       >
                         {weight !== undefined ? (
                           <span className="inline-flex size-6 items-center justify-center rounded-[4px] bg-[var(--accent-soft)] font-semibold text-[var(--accent-primary)]">

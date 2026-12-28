@@ -39,6 +39,13 @@ import {
   SyllabusStatusDot,
   validateCoursePoRelevanceWeight,
 } from './validation';
+import {
+  MATRIX_CELL_CLASS,
+  MATRIX_CORNER_CLASS,
+  MATRIX_ROW_HEADER_CLASS,
+  MATRIX_SCROLL_CLASS,
+  useMatrixCrosshair,
+} from '../matrix-crosshair';
 
 interface CoursePoWeightsMatrixProps {
   programId: string;
@@ -62,6 +69,7 @@ export function CoursePoWeightsMatrix({
   const [weightDrafts, setWeightDrafts] = useState<Record<string, string>>({});
   const [weightErrors, setWeightErrors] = useState<Record<string, string>>({});
   const [matrixFeedback, setMatrixFeedback] = useState<string | null>(null);
+  const crosshair = useMatrixCrosshair();
 
   const programCoursesQuery = useQuery({
     queryKey: ['academic', 'program-courses', 'all'],
@@ -326,7 +334,7 @@ export function CoursePoWeightsMatrix({
           </Empty>
         ) : (
           <div className="overflow-x-auto rounded-[var(--radius-card,10px)] border border-border">
-            <Table>
+            <Table containerClassName={MATRIX_SCROLL_CLASS} {...crosshair}>
               <TableCaption className="pb-3">
                 Course→PO 1–5 relevance weights for courses linked to the
                 selected program. Draft syllabi are editable; approved syllabi
@@ -334,13 +342,16 @@ export function CoursePoWeightsMatrix({
               </TableCaption>
               <TableHeader className="bg-[var(--surface-subtle)]">
                 <TableRow>
-                  <TableHead scope="col">Course</TableHead>
+                  <TableHead scope="col" className={MATRIX_CORNER_CLASS}>
+                    Course
+                  </TableHead>
                   <TableHead scope="col">Syllabus</TableHead>
-                  {programOutcomes.map((po) => (
+                  {programOutcomes.map((po, colIndex) => (
                     <TableHead
                       key={po.id}
                       scope="col"
-                      className="tabular-mono text-center"
+                      data-col={colIndex}
+                      className={`tabular-mono text-center ${MATRIX_CELL_CLASS}`}
                       title={po.label}
                     >
                       {po.code}
@@ -349,13 +360,14 @@ export function CoursePoWeightsMatrix({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {coursePoRows.map((row) => {
+                {coursePoRows.map((row, rowIndex) => {
                   const isDraft = row.syllabus?.status === 'draft';
                   return (
                     <TableRow key={row.courseId}>
                       <th
                         scope="row"
-                        className="p-2.5 text-left align-middle font-medium"
+                        data-row={rowIndex}
+                        className={`p-2.5 text-left align-middle font-medium ${MATRIX_ROW_HEADER_CLASS}`}
                       >
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="tabular-mono font-semibold">
@@ -389,7 +401,7 @@ export function CoursePoWeightsMatrix({
                           <NotAssessedText label="— No syllabus" />
                         )}
                       </TableCell>
-                      {programOutcomes.map((po) => {
+                      {programOutcomes.map((po, colIndex) => {
                         const existing = row.contributionsByPo.get(po.id);
                         const syllabusId = row.syllabus?.id ?? '';
                         const cellKey = `${syllabusId}:${po.id}`;
@@ -402,7 +414,9 @@ export function CoursePoWeightsMatrix({
                         return (
                           <TableCell
                             key={po.id}
-                            className="p-1.5 text-center align-middle"
+                            data-row={rowIndex}
+                            data-col={colIndex}
+                            className={`p-1.5 text-center align-middle ${MATRIX_CELL_CLASS}`}
                           >
                             {isDraft && row.syllabus ? (
                               <Input
