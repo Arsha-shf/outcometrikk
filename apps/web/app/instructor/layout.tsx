@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { RoleLayoutShell } from '../_components/role-layout-shell';
 
 export const metadata: Metadata = {
@@ -10,5 +10,9 @@ export const metadata: Metadata = {
 export default function InstructorLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  return <RoleLayoutShell role="instructor">{children}</RoleLayoutShell>;
+  return (
+    <Suspense>
+      <RoleLayoutShell role="instructor">{children}</RoleLayoutShell>
+    </Suspense>
+  );
 }

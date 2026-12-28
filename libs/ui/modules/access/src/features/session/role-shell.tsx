@@ -8,12 +8,9 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   ClipboardCheckIcon,
-  EyeIcon,
   FileTextIcon,
   LayersIcon,
   LayoutDashboardIcon,
-  NetworkIcon,
-  UsersIcon,
   WorkflowIcon,
 } from 'lucide-react';
 
@@ -32,6 +29,8 @@ import {
 
 import { errorMessage, signOut } from './api';
 import { useSession } from './components';
+import { buildInstructorNav } from './instructor-navigation';
+import { isExactRoute, isRouteOrChild } from './navigation-path';
 
 import {
   formatShellUser,
@@ -46,6 +45,7 @@ export interface RoleWorkspaceShellProps {
   workspaceSwitcher?: (compact: boolean) => React.ReactNode;
   navItems?: ShellNavItem[];
   currentPath?: string;
+  currentSearch?: string;
   currentHash?: string;
   linkComponent?: ShellLinkComponent;
   onRedirect?: (target: string) => void;
@@ -63,8 +63,10 @@ export function buildDefaultRoleNav(
   role: WorkspaceRole,
   currentPath = '',
   _currentHash = '',
+  currentSearch = '',
 ): ShellNavItem[] {
   void _currentHash;
+  const pathname = currentPath || '/';
 
   if (role === 'admin') return [];
 
@@ -76,7 +78,8 @@ export function buildDefaultRoleNav(
         label: 'Overview',
         href: '/coordinator',
         icon: <LayoutDashboardIcon />,
-        active: currentPath === '/coordinator' || currentPath === '',
+        active:
+          isExactRoute(pathname, '/coordinator') || isExactRoute(pathname, '/'),
       },
       {
         id: 'courses',
@@ -84,7 +87,7 @@ export function buildDefaultRoleNav(
         label: 'Program courses',
         href: '/coordinator/courses',
         icon: <BookOpenIcon />,
-        active: currentPath.startsWith('/coordinator/courses'),
+        active: isRouteOrChild(pathname, '/coordinator/courses'),
       },
       {
         id: 'outcome-map',
@@ -92,7 +95,7 @@ export function buildDefaultRoleNav(
         label: 'Outcome map',
         href: '/coordinator/outcome-map',
         icon: <WorkflowIcon />,
-        active: currentPath.startsWith('/coordinator/outcome-map'),
+        active: isRouteOrChild(pathname, '/coordinator/outcome-map'),
       },
       {
         id: 'analytics',
@@ -100,7 +103,7 @@ export function buildDefaultRoleNav(
         label: 'Cohort analytics & trends',
         href: '/coordinator/analytics',
         icon: <BarChart3Icon />,
-        active: currentPath.startsWith('/coordinator/analytics'),
+        active: isRouteOrChild(pathname, '/coordinator/analytics'),
       },
       {
         id: 'approvals',
@@ -108,7 +111,7 @@ export function buildDefaultRoleNav(
         label: 'Approvals & PO weights',
         href: '/coordinator/approvals',
         icon: <ClipboardCheckIcon />,
-        active: currentPath.startsWith('/coordinator/approvals'),
+        active: isRouteOrChild(pathname, '/coordinator/approvals'),
       },
       {
         id: 'po-sets',
@@ -116,7 +119,7 @@ export function buildDefaultRoleNav(
         label: 'PO1–PO11 set manager',
         href: '/coordinator/po-sets',
         icon: <LayersIcon />,
-        active: currentPath.startsWith('/coordinator/po-sets'),
+        active: isRouteOrChild(pathname, '/coordinator/po-sets'),
       },
       {
         id: 'publications',
@@ -124,102 +127,12 @@ export function buildDefaultRoleNav(
         label: 'Calculations & publications',
         href: '/coordinator/publications',
         icon: <FileTextIcon />,
-        active: currentPath.startsWith('/coordinator/publications'),
+        active: isRouteOrChild(pathname, '/coordinator/publications'),
       },
     ];
   }
 
-  if (role === 'instructor') {
-    const baseNav: ShellNavItem[] = [
-      {
-        id: 'overview',
-        section: 'Teaching',
-        label: 'Overview',
-        href: '/instructor',
-        icon: <BookOpenIcon />,
-        active: currentPath === '/instructor' || currentPath === '',
-      },
-      {
-        id: 'courses',
-        section: 'Teaching',
-        label: 'My courses',
-        href: '/instructor/courses',
-        icon: <BookOpenIcon />,
-        active: currentPath.startsWith('/instructor/courses'),
-      },
-      {
-        id: 'gradebook',
-        section: 'Teaching',
-        label: 'Gradebook',
-        href: '/instructor/gradebook',
-        icon: <ClipboardCheckIcon />,
-        active: currentPath.startsWith('/instructor/gradebook'),
-      },
-    ];
-
-    const match = /^\/instructor\/courses\/([^/]+)(?:\/([^/]+))?$/.exec(
-      currentPath,
-    );
-    if (!match) return baseNav;
-
-    const offeringId = decodeURIComponent(match[1]);
-    const currentSection = match[2] ?? 'overview';
-    return [
-      ...baseNav.map((item) =>
-        item.id === 'courses'
-          ? { ...item, active: currentPath === '/instructor/courses' }
-          : item,
-      ),
-      {
-        id: 'course-overview',
-        section: 'Current course',
-        label: 'Overview',
-        href: `/instructor/courses/${offeringId}`,
-        icon: <BookOpenIcon />,
-        active: currentSection === 'overview',
-      },
-      {
-        id: 'course-students',
-        section: 'Current course',
-        label: 'Students',
-        href: `/instructor/courses/${offeringId}/students`,
-        icon: <UsersIcon />,
-        active: currentSection === 'students',
-      },
-      {
-        id: 'course-syllabus',
-        section: 'Current course',
-        label: 'Syllabus & assessments',
-        href: `/instructor/courses/${offeringId}/syllabus`,
-        icon: <FileTextIcon />,
-        active: currentSection === 'syllabus',
-      },
-      {
-        id: 'course-mapping',
-        section: 'Current course',
-        label: 'Mapping studio',
-        href: `/instructor/courses/${offeringId}/mapping`,
-        icon: <NetworkIcon />,
-        active: currentSection === 'mapping',
-      },
-      {
-        id: 'course-outcome-map',
-        section: 'Current course',
-        label: 'Outcome map',
-        href: `/instructor/courses/${offeringId}/map`,
-        icon: <WorkflowIcon />,
-        active: currentSection === 'map',
-      },
-      {
-        id: 'course-outcomes',
-        section: 'Current course',
-        label: 'Provisional outcomes',
-        href: `/instructor/courses/${offeringId}/outcomes`,
-        icon: <EyeIcon />,
-        active: currentSection === 'outcomes',
-      },
-    ];
-  }
+  if (role === 'instructor') return buildInstructorNav(pathname, currentSearch);
 
   return [
     {
@@ -227,21 +140,21 @@ export function buildDefaultRoleNav(
       label: 'PO profile',
       href: '/student',
       icon: <AwardIcon />,
-      active: currentPath === '/student' || currentPath === '',
+      active: isExactRoute(pathname, '/student') || isExactRoute(pathname, '/'),
     },
     {
       id: 'courses',
       label: 'My courses',
       href: '/student/courses',
       icon: <BookOpenIcon />,
-      active: currentPath.startsWith('/student/courses'),
+      active: isRouteOrChild(pathname, '/student/courses'),
     },
     {
       id: 'reports',
       label: 'Snapshots & reports',
       href: '/student/reports',
       icon: <FileTextIcon />,
-      active: currentPath.startsWith('/student/reports'),
+      active: isRouteOrChild(pathname, '/student/reports'),
     },
   ];
 }
@@ -253,6 +166,7 @@ export function RoleWorkspaceShell({
   workspaceSwitcher,
   navItems,
   currentPath,
+  currentSearch = '',
   currentHash = '',
   linkComponent,
   onRedirect,
@@ -293,7 +207,8 @@ export function RoleWorkspaceShell({
   }, [redirectTarget, onRedirect]);
 
   const resolvedNavItems =
-    navItems ?? buildDefaultRoleNav(role, currentPath, currentHash);
+    navItems ??
+    buildDefaultRoleNav(role, currentPath, currentHash, currentSearch);
 
   const user = session.data?.user
     ? formatShellUser(session.data.user, role)

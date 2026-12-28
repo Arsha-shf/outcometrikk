@@ -56,6 +56,10 @@ jobs:
       should_comment: ${{ steps.performance-gate.outputs.should_comment }}
       can_promote: ${{ steps.performance-gate.outputs.can_promote }}
       run_k6_smoke: ${{ steps.performance-gate.outputs.run_k6_smoke }}
+      run_nextjs: ${{ steps.performance-gate.outputs.run_nextjs }}
+      run_python: ${{ steps.performance-gate.outputs.run_python }}
+      run_db: ${{ steps.performance-gate.outputs.run_db }}
+      run_k6: ${{ steps.performance-gate.outputs.run_k6 }}
       fail_on_regression: ${{ steps.performance-gate.outputs.fail_on_regression }}
       fail_on_target_miss: ${{ steps.performance-gate.outputs.fail_on_target_miss }}
       is_main_baseline_run: ${{ steps.performance-gate.outputs.is_main_baseline_run }}
@@ -73,7 +77,7 @@ jobs:
   nextjs-bundle:
     name: Next.js Bundle
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true'
+    if: needs.gate.outputs.run_nextjs == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -90,7 +94,7 @@ jobs:
   python-benchmarks:
     name: Python Micro-Benchmarks
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true'
+    if: needs.gate.outputs.run_python == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -108,7 +112,7 @@ jobs:
   db-query-plans:
     name: DB Query Plans & Budgets
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true'
+    if: needs.gate.outputs.run_db == 'true'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -165,7 +169,7 @@ jobs:
   k6-smoke:
     name: k6 Smoke Load Test
     needs: [gate]
-    if: needs.gate.outputs.should_run == 'true' && needs.gate.outputs.run_k6_smoke == 'true'
+    if: needs.gate.outputs.run_k6 == 'true' && needs.gate.outputs.run_k6_smoke == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

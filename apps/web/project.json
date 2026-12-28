@@ -23,6 +23,13 @@
       ],
       "outputs": ["{projectRoot}/.next"]
     },
+    "analyze": {
+      "command": "next analyze",
+      "options": {
+        "cwd": "apps/web"
+      },
+      "cache": false
+    },
     "start": {
       "command": "next start",
       "options": {

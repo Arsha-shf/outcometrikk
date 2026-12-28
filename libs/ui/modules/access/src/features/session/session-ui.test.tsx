@@ -340,11 +340,53 @@ describe('unauthorized redirect and role access', () => {
       '/instructor/courses/cse301/mapping',
       '/instructor/courses/cse301/map',
       '/instructor/courses/cse301/outcomes',
+      '/instructor/gradebook?offering=cse301',
     ]);
     expect(nav.find((item) => item.id === 'course-students')).toMatchObject({
       label: 'Students',
       active: true,
     });
+  });
+
+  it('keeps the current course sidebar for deep links with a trailing slash or query', () => {
+    const nav = buildDefaultRoleNav(
+      'instructor',
+      '/instructor/courses/cse301/syllabus/',
+      '',
+      'preview=1',
+    );
+
+    expect(nav.find((item) => item.id === 'course-syllabus')).toMatchObject({
+      active: true,
+    });
+    expect(nav.find((item) => item.id === 'course-gradebook')).toMatchObject({
+      href: '/instructor/gradebook?offering=cse301',
+    });
+  });
+
+  it('restores the current course sidebar from an offering-scoped gradebook link', () => {
+    const nav = buildDefaultRoleNav(
+      'instructor',
+      '/instructor/gradebook',
+      '',
+      'offering=cse301',
+    );
+
+    expect(nav.find((item) => item.id === 'course-gradebook')).toMatchObject({
+      active: true,
+    });
+    expect(nav.find((item) => item.id === 'course-overview')?.href).toBe(
+      '/instructor/courses/cse301',
+    );
+  });
+
+  it('does not confuse similarly prefixed routes with instructor routes', () => {
+    const nav = buildDefaultRoleNav(
+      'coordinator',
+      '/coordinator/courses-archive',
+    );
+
+    expect(nav.find((item) => item.id === 'courses')?.active).toBe(false);
   });
 
   it('builds coordinator governance nav items and marks active route', () => {

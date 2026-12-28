@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { RoleWorkspaceShell, type WorkspaceRole } from '@outcometrik/access';
 
 export function RoleLayoutShell({
@@ -19,8 +19,10 @@ export function RoleLayoutShell({
   children: ReactNode;
 }) {
   const pathname = usePathname() || `/${role}`;
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [hash, setHash] = useState('');
+  const currentSearch = searchParams.toString();
 
   useEffect(() => {
     if (!trackHash) return;
@@ -42,6 +44,7 @@ export function RoleLayoutShell({
       role={role}
       brandSubtitle="Acıbadem CSE"
       currentPath={pathname}
+      currentSearch={currentSearch}
       currentHash={hash}
       workspaceSwitcher={workspaceSwitcher}
       navItems={navItems}
