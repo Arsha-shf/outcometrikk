@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { errorMessage } from '@outcometrik/access';
 import {
   Alert,
@@ -36,6 +36,7 @@ export function SyllabusMappingStudio({
   initialALoOverrides,
   initialLoPoOverrides,
   onSaved,
+  focusProgramOutcomeId,
 }: {
   version: Syllabus;
   canDraft: boolean;
@@ -44,8 +45,18 @@ export function SyllabusMappingStudio({
   initialALoOverrides?: Record<string, string>;
   initialLoPoOverrides?: Record<string, string>;
   onSaved: () => void;
+  focusProgramOutcomeId?: string | null;
 }) {
   const [view, setView] = useState<'matrices' | 'table' | 'graph'>('matrices');
+  useEffect(() => {
+    if (!focusProgramOutcomeId) return;
+    setView('matrices');
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(`mapping-po-${focusProgramOutcomeId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [focusProgramOutcomeId]);
   const studio = useSyllabusMappingStudio({
     version,
     canDraft,
@@ -55,6 +66,11 @@ export function SyllabusMappingStudio({
     initialLoPoOverrides,
     onSaved,
   });
+  const views = [
+    ['matrices', 'Matrix'] as const,
+    ['table', 'Table'] as const,
+    ['graph', 'Graph'] as const,
+  ];
 
   return (
     <Card
@@ -65,32 +81,6 @@ export function SyllabusMappingStudio({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle>Curriculum mapping matrices</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-pressed={view === 'table'}
-              onClick={() =>
-                setView((current) =>
-                  current === 'table' ? 'matrices' : 'table',
-                )
-              }
-            >
-              {view === 'table' ? 'Edit matrices' : 'Accessible data table'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-pressed={view === 'graph'}
-              onClick={() =>
-                setView((current) =>
-                  current === 'graph' ? 'matrices' : 'graph',
-                )
-              }
-            >
-              {view === 'graph' ? 'Edit matrices' : 'Graph editor'}
-            </Button>
             <Badge variant={studio.editable ? 'outline' : 'secondary'}>
               {studio.versionStateLabel}
             </Badge>
@@ -121,10 +111,29 @@ export function SyllabusMappingStudio({
       </CardHeader>
 
       <CardContent className="flex flex-col gap-5 pt-5">
-        <p className="text-xs text-muted-foreground">
-          Weights: A→LO ≥ 0 · LO→PO 1–5 (0 = unmapped) · Arrows to navigate
-          cells.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Mapping views"
+            className="inline-flex rounded-lg border border-border/80 bg-muted/55 p-1"
+          >
+            {views.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={view === value}
+                onClick={() => setView(value)}
+                className={`min-h-9 rounded-md px-3 text-sm font-medium transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${view === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            A→LO percentages · LO→PO weights 1–5 · click a PO above to jump here
+          </p>
+        </div>
 
         {version.status === 'approved' && (
           <Alert>

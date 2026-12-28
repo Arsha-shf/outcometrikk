@@ -30,11 +30,13 @@ export const CoursePOContributionSection = memo(
     programId,
     canApprove,
     onChanged,
+    onSelectPO,
   }: {
     syllabus: Syllabus;
     programId?: string;
     canApprove: boolean;
     onChanged: () => void;
+    onSelectPO?: (programOutcomeId: string) => void;
   }) {
     const poSetsQuery = useQuery({
       queryKey: ['academic', 'po-sets', programId],
@@ -127,14 +129,40 @@ export const CoursePOContributionSection = memo(
                     c.program_outcome === po.id ||
                     c.program_outcome_code === po.code,
                 );
+                const mapped = Boolean(existing);
                 return (
                   <li
                     key={po.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-input)] border border-border/80 bg-muted/20 px-3 py-2.5 text-sm transition-colors duration-150 hover:bg-muted/35 motion-reduce:transition-none"
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-input)] border px-3 py-2.5 text-sm transition-[background-color,border-color,opacity] duration-150 motion-reduce:transition-none ${mapped ? 'border-[var(--accent-border)] bg-[var(--accent-soft)]/55' : 'border-border/70 bg-muted/15 opacity-70 hover:opacity-100'}`}
                   >
-                    <div>
-                      <span className="font-medium">{po.code}</span>: {po.label}
-                    </div>
+                    <button
+                      type="button"
+                      className="group min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      onClick={() => onSelectPO?.(po.id)}
+                      aria-label={`Jump to connect ${po.code}`}
+                    >
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate">
+                          <span className="font-semibold">{po.code}</span>{' '}
+                          <span className="text-muted-foreground">
+                            {po.label}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs font-medium text-muted-foreground group-hover:text-foreground">
+                          {mapped ? 'Edit mapping →' : 'Connect →'}
+                        </span>
+                      </span>
+                      <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-subtle)]">
+                        <span
+                          className={`block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${mapped ? 'bg-[var(--accent-primary)]' : 'bg-transparent'}`}
+                          style={{
+                            width: mapped
+                              ? `${(existing?.weight ?? 0) * 20}%`
+                              : '0%',
+                          }}
+                        />
+                      </span>
+                    </button>
                     <div className="flex flex-wrap items-center gap-2">
                       {existing ? (
                         <Badge variant="outline">

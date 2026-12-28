@@ -15,6 +15,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { AlertCircle, ArrowRight, GripVertical } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   Button,
@@ -32,9 +33,11 @@ type MappingKind = 'assessment-lo' | 'lo-po';
 type MappingNodeKind = 'assessment' | 'lo' | 'po';
 
 interface MappingNodeData extends Record<string, unknown> {
+  id: string;
   code: string;
   title: string;
   kind: MappingNodeKind;
+  onDropOnNode: (sourceId: string, targetId: string) => void;
 }
 
 interface MappingEdgeData extends Record<string, unknown> {
@@ -66,7 +69,21 @@ function MappingNode({ data }: NodeProps<Node<MappingNodeData>>) {
         ? 'Learning outcome'
         : 'Program outcome';
   return (
-    <div className="min-w-[210px] rounded-lg border bg-card px-3 py-2 shadow-sm">
+    <div
+      className="min-w-[210px] rounded-lg border bg-card px-3 py-2 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-[var(--accent-border)] hover:shadow-md focus-within:border-[var(--accent-border)] motion-reduce:transition-none"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('application/x-outcometrik-node'))
+          event.preventDefault();
+      }}
+      onDrop={(event) => {
+        const sourceId = event.dataTransfer.getData(
+          'application/x-outcometrik-node',
+        );
+        if (!sourceId) return;
+        event.preventDefault();
+        data.onDropOnNode(sourceId, data.id);
+      }}
+    >
       {data.kind !== 'assessment' && (
         <Handle type="target" position={Position.Left} style={PORT_STYLE} />
       )}
@@ -122,6 +139,34 @@ function MappingFlowEditorContent({
     return result;
   }, [programOutcomes, version.assessments, version.learning_outcomes]);
 
+  const openEditor = (source: string, target: string, kind: MappingKind) => {
+    const value =
+      kind === 'assessment-lo'
+        ? (aLoDraft[`${source}:${target}`] ?? '')
+        : (loPoDraft[`${source}:${target}`] ?? '');
+    setMessage(null);
+    setEditing({ source, target, kind, weight: value });
+  };
+
+  const connectDroppedNode = (itemId: string, targetId: string) => {
+    const itemKind = nodeKinds.get(itemId);
+    const targetKind = nodeKinds.get(targetId);
+    if (!itemKind || !targetKind || itemId === targetId) return;
+    const forward = edgeKind(itemKind, targetKind);
+    if (forward) {
+      openEditor(itemId, targetId, forward);
+      return;
+    }
+    const reverse = edgeKind(targetKind, itemKind);
+    if (reverse) {
+      openEditor(targetId, itemId, reverse);
+      return;
+    }
+    setMessage(
+      'Connect assessments to learning outcomes, or learning outcomes to program outcomes.',
+    );
+  };
+
   const nodes = useMemo<Node<MappingNodeData>[]>(() => {
     const layerIndex = { assessment: 0, lo: 0, po: 0 };
     const result: Node<MappingNodeData>[] = [];
@@ -139,7 +184,13 @@ function MappingFlowEditorContent({
           x: LAYER_X[kind],
           y: index * (NODE_GAP + 96),
         },
-        data: { code, title, kind },
+        data: {
+          id,
+          code,
+          title,
+          kind,
+          onDropOnNode: connectDroppedNode,
+        },
       });
     };
     version.assessments
@@ -189,15 +240,6 @@ function MappingFlowEditorContent({
     return result;
   }, [aLoDraft, loPoDraft]);
 
-  const openEditor = (source: string, target: string, kind: MappingKind) => {
-    const value =
-      kind === 'assessment-lo'
-        ? (aLoDraft[`${source}:${target}`] ?? '')
-        : (loPoDraft[`${source}:${target}`] ?? '');
-    setMessage(null);
-    setEditing({ source, target, kind, weight: value });
-  };
-
   const onConnect = (connection: Connection) => {
     if (!connection.source || !connection.target) return;
     const kind = edgeKind(
@@ -211,6 +253,27 @@ function MappingFlowEditorContent({
       return;
     }
     openEditor(connection.source, connection.target, kind);
+  };
+
+  const unmappedItems = useMemo(() => {
+    const hasIncoming = new Set(edges.map((edge) => edge.target));
+    const hasOutgoing = new Set(edges.map((edge) => edge.source));
+    return nodes.filter((node) => {
+      const kind = node.data.kind;
+      return kind === 'assessment'
+        ? !hasOutgoing.has(node.id)
+        : kind === 'lo'
+          ? !hasIncoming.has(node.id) || !hasOutgoing.has(node.id)
+          : !hasIncoming.has(node.id);
+    });
+  }, [edges, nodes]);
+
+  const startSidebarDrag = (
+    event: React.DragEvent<HTMLButtonElement>,
+    nodeId: string,
+  ) => {
+    event.dataTransfer.effectAllowed = 'link';
+    event.dataTransfer.setData('application/x-outcometrik-node', nodeId);
   };
 
   const apply = () => {
@@ -272,48 +335,116 @@ function MappingFlowEditorContent({
           {message}
         </p>
       )}
-      <div className="h-[560px] overflow-hidden rounded-lg border bg-muted/20">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          nodeTypes={nodeTypes}
-          nodesDraggable={false}
-          nodesConnectable={editable}
-          fitView
-          fitViewOptions={{ padding: 0.18 }}
-          minZoom={0.45}
-          onConnect={onConnect}
-          isValidConnection={(connection) => {
-            if (!connection.source || !connection.target) return false;
-            return Boolean(
-              edgeKind(
-                nodeKinds.get(connection.source) ?? 'assessment',
-                nodeKinds.get(connection.target) ?? 'assessment',
-              ),
-            );
-          }}
-          onEdgeClick={(_, edge) => {
-            const data = edge.data;
-            if (data) openEditor(edge.source, edge.target, data.kind);
-          }}
-          proOptions={{ hideAttribution: false }}
-          style={
-            {
-              '--xy-background-color': 'transparent',
-              '--xy-edge-stroke': 'var(--border-strong)',
-              '--xy-edge-stroke-selected': 'var(--brand-gold)',
-              '--xy-controls-button-background-color': 'var(--surface-raised)',
-              '--xy-controls-button-color': 'var(--text-primary)',
-            } as React.CSSProperties
-          }
-        >
-          <Background
-            variant={BackgroundVariant.Dots}
-            gap={16}
-            color="var(--border-strong)"
-          />
-          <Controls position="top-right" showInteractive={false} />
-        </ReactFlow>
+      <div className="grid h-[560px] min-h-0 overflow-hidden rounded-xl border border-border/80 bg-muted/15 shadow-[var(--elevation-inset)] lg:grid-cols-[232px_minmax(0,1fr)]">
+        <aside className="flex min-h-0 flex-col border-b border-border/80 bg-card/85 lg:border-r lg:border-b-0">
+          <div className="border-b border-border/70 px-3 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <h6 className="text-sm font-semibold">Unmapped items</h6>
+              <span className="tabular-nums rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                {unmappedItems.length}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Drag an item onto a compatible node to connect it.
+            </p>
+          </div>
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
+            {unmappedItems.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[var(--accent-border)] bg-[var(--accent-soft)]/40 px-3 py-6 text-center text-xs">
+                <AlertCircle
+                  className="size-4 text-[var(--accent-primary)]"
+                  aria-hidden="true"
+                />
+                <p className="font-medium">Everything is connected</p>
+                <p className="text-muted-foreground">
+                  Your mapping has no visible gaps.
+                </p>
+              </div>
+            ) : (
+              unmappedItems.map((node) => (
+                <button
+                  key={node.id}
+                  type="button"
+                  draggable={editable}
+                  onDragStart={(event) => startSidebarDrag(event, node.id)}
+                  onClick={() =>
+                    setMessage(
+                      `${node.data.code} is ready to connect on the canvas.`,
+                    )
+                  }
+                  className="group flex min-h-11 w-full items-center gap-2 rounded-lg border border-border/80 bg-background px-2.5 py-2 text-left transition-[background-color,border-color,transform] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]/45 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none"
+                  disabled={!editable}
+                  aria-label={`Drag ${node.data.code} to connect it`}
+                >
+                  <GripVertical
+                    className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+                      {node.data.kind === 'assessment'
+                        ? 'Assessment'
+                        : node.data.kind === 'lo'
+                          ? 'Learning outcome'
+                          : 'Program outcome'}
+                    </span>
+                    <span className="block truncate text-sm font-medium">
+                      {node.data.code}
+                    </span>
+                  </span>
+                  <ArrowRight
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
+        <div className="min-h-0 min-w-0">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            nodeTypes={nodeTypes}
+            nodesDraggable={false}
+            nodesConnectable={editable}
+            fitView
+            fitViewOptions={{ padding: 0.18 }}
+            minZoom={0.45}
+            onConnect={onConnect}
+            isValidConnection={(connection) => {
+              if (!connection.source || !connection.target) return false;
+              return Boolean(
+                edgeKind(
+                  nodeKinds.get(connection.source) ?? 'assessment',
+                  nodeKinds.get(connection.target) ?? 'assessment',
+                ),
+              );
+            }}
+            onEdgeClick={(_, edge) => {
+              const data = edge.data;
+              if (data) openEditor(edge.source, edge.target, data.kind);
+            }}
+            proOptions={{ hideAttribution: false }}
+            style={
+              {
+                '--xy-background-color': 'transparent',
+                '--xy-edge-stroke': 'var(--border-strong)',
+                '--xy-edge-stroke-selected': 'var(--brand-gold)',
+                '--xy-controls-button-background-color':
+                  'var(--surface-raised)',
+                '--xy-controls-button-color': 'var(--text-primary)',
+              } as React.CSSProperties
+            }
+          >
+            <Background
+              variant={BackgroundVariant.Dots}
+              gap={16}
+              color="var(--border-strong)"
+            />
+            <Controls position="top-right" showInteractive={false} />
+          </ReactFlow>
+        </div>
       </div>
       {!editable && (
         <p className="text-xs text-muted-foreground">

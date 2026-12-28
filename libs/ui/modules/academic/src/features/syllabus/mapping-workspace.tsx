@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '@outcometrik/access';
 import { Badge, Button } from '@outcometrik/ui';
@@ -28,12 +28,17 @@ export function SyllabusMappingWorkspace({
     queryFn: ({ signal }) => getSyllabi(offering, signal),
   });
   const versions = useMemo(() => query.data ?? [], [query.data]);
+  const [focusedProgramOutcomeId, setFocusedProgramOutcomeId] = useState<
+    string | null
+  >(null);
   const draft = versions.find((item) => item.status === 'draft');
   const approved = [...versions]
     .filter((item) => item.status === 'approved')
     .sort((a, b) => b.version - a.version)[0];
   const version: Syllabus | undefined = draft ?? approved;
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  const focusProgramOutcome = (programOutcomeId: string) =>
+    setFocusedProgramOutcomeId(programOutcomeId);
   const revise = useMutation({
     mutationFn: (source: Syllabus) => changeSyllabus(`${source.id}/revise/`),
     onSuccess: refresh,
@@ -95,6 +100,7 @@ export function SyllabusMappingWorkspace({
             programId={programId}
             canApprove={false}
             onChanged={() => void refresh()}
+            onSelectPO={focusProgramOutcome}
           />
           <SyllabusMappingStudio
             key={version.id}
@@ -102,6 +108,7 @@ export function SyllabusMappingWorkspace({
             canDraft={canDraft}
             programId={programId}
             onSaved={() => void refresh()}
+            focusProgramOutcomeId={focusedProgramOutcomeId}
           />
         </>
       )}
