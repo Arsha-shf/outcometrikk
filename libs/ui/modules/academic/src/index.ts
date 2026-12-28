@@ -70,6 +70,7 @@ export {
   InstructorHome,
   InstructorCourses,
 } from './features/workspace/instructor-home';
+export { InstructorStudents } from './features/workspace/instructor-students';
 export type {
   InstructorHomeData,
   InstructorCourseRow,

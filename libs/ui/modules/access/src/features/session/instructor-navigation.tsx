@@ -26,6 +26,13 @@ const INSTRUCTOR_BASE_NAV = [
     icon: <BookOpenIcon />,
   },
   {
+    id: 'students',
+    section: 'Teaching',
+    label: 'Students',
+    href: '/instructor/students',
+    icon: <UsersIcon />,
+  },
+  {
     id: 'gradebook',
     section: 'Teaching',
     label: 'Gradebook',
@@ -137,9 +144,11 @@ export function buildInstructorNav(
         ? pathname === '/instructor' || pathname === '/'
         : item.id === 'courses'
           ? pathname === '/instructor/courses'
-          : item.id === 'gradebook' && !course
-            ? pathname === '/instructor/gradebook'
-            : false,
+          : item.id === 'students'
+            ? pathname === '/instructor/students'
+            : item.id === 'gradebook' && !course
+              ? pathname === '/instructor/gradebook'
+              : false,
   }));
 
   if (!course) return baseNav;
