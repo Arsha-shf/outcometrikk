@@ -8,6 +8,31 @@ deployment after the first runner finishes. Default lock and statement timeouts
 are 5 seconds and 15 minutes, configurable with `--lock-timeout` and
 `--statement-timeout` (positive integer followed by `ms`, `s`, or `min`).
 
+## Production pre-cutover gate
+
+Production blue/green deployments must run the serialized boundary before
+traffic is switched to the candidate:
+
+```bash
+python manage.py pre_cutover_migrate \
+  --deployment-id "$DEPLOYMENT_ID" \
+  --candidate-url "$CANDIDATE_HEALTH_URL"
+```
+
+The command validates all inputs, inspects the migration plan, creates and
+verifies a backup whose prefix is the deployment ID, waits a bounded interval
+for the PostgreSQL advisory lock, applies migrations with bounded
+`lock_timeout` and `statement_timeout`, runs Django system and candidate health
+checks, and emits `CUTOVER_ALLOWED` only after every gate succeeds. Any failed
+gate exits non-zero and traffic must remain on the active slot.
+
+The runner never executes rollback SQL. Application rollback may return traffic
+to the active slot, but production schema recovery is forward-only and requires
+an explicit operator decision. Structured phase evidence includes the
+deployment ID, target, phase, outcome, duration, timeout policy, lock identity,
+and correlation ID; backup command output and exception details are not exposed
+in the operator error.
+
 `--plan-only` prints the pending plan without applying it. `--check` exits
 unsuccessfully when migrations remain. The runner never fakes or reverses migrations.
 Use additive schema changes compatible with both old and new application versions.
