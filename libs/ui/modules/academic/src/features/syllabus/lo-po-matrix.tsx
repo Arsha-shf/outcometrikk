@@ -19,10 +19,17 @@ import type {
   LiveMappingDiagnostics,
   LivePODiagnostic,
 } from './syllabus-validation';
+import {
+  MATRIX_CELL_CLASS,
+  MATRIX_CORNER_CLASS,
+  MATRIX_ROW_HEADER_CLASS,
+  MATRIX_SCROLL_CLASS,
+  useMatrixCrosshair,
+} from './matrix-crosshair';
 
 export interface LoPoMatrixSectionProps {
   version: Syllabus;
-  programOutcomes: ReadonlyArray<{ id: string; code: string }>;
+  programOutcomes: ReadonlyArray<{ id: string; code: string; label?: string }>;
   editable: boolean;
   loPoDraft: Record<string, string>;
   dirtyLoPoCount: number;
@@ -59,6 +66,7 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
   onSubmit,
   onKeyDown,
 }: LoPoMatrixSectionProps) {
+  const crosshair = useMatrixCrosshair();
   if (version.learning_outcomes.length === 0 || programOutcomes.length === 0) {
     return null;
   }
@@ -92,18 +100,26 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
           </div>
         )}
       </div>
-      <Table>
+      <Table containerClassName={MATRIX_SCROLL_CLASS} {...crosshair}>
         <TableCaption>
           Learning Outcome to Program Outcome (LO→PO) integer weight matrix (1
           to 5, or 0 for unmapped)
         </TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Learning Outcome</TableHead>
-            {programOutcomes.map((po) => {
+            <TableHead scope="col" className={MATRIX_CORNER_CLASS}>
+              Learning Outcome
+            </TableHead>
+            {programOutcomes.map((po, colIndex) => {
               const diag = poDiagMap.get(po.id);
               return (
-                <TableHead key={po.id} scope="col">
+                <TableHead
+                  key={po.id}
+                  scope="col"
+                  data-col={colIndex}
+                  title={po.label}
+                  className={MATRIX_CELL_CLASS}
+                >
                   <div className="flex flex-col gap-1">
                     <span>{po.code}</span>
                     {diag && (
@@ -134,7 +150,8 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
               <TableRow key={lo.id}>
                 <th
                   scope="row"
-                  className="p-2 text-left align-middle font-medium whitespace-nowrap"
+                  data-row={rowIndex}
+                  className={`p-2 text-left align-middle font-medium whitespace-nowrap ${MATRIX_ROW_HEADER_CLASS}`}
                 >
                   <div className="flex flex-wrap items-center gap-1">
                     <span>{lo.code}</span>
@@ -142,6 +159,12 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
                       <Badge variant="secondary">ORPHAN</Badge>
                     )}
                   </div>
+                  <span
+                    title={lo.description}
+                    className="block max-w-[220px] truncate text-xs font-normal text-muted-foreground"
+                  >
+                    {lo.description}
+                  </span>
                 </th>
                 {programOutcomes.map((po, colIndex) => {
                   const cellKey = `${lo.id}:${po.id}`;
@@ -150,7 +173,12 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
                     liveDiagnostics.loPoValidation.errorByCell[cellKey];
                   const errorId = `lopo-err-${version.id}-${lo.id}-${po.id}`;
                   return (
-                    <TableCell key={po.id}>
+                    <TableCell
+                      key={po.id}
+                      data-row={rowIndex}
+                      data-col={colIndex}
+                      className={MATRIX_CELL_CLASS}
+                    >
                       {editable ? (
                         <div>
                           <Input

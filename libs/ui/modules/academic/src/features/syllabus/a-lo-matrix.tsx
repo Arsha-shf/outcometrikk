@@ -19,6 +19,13 @@ import {
   type LiveLODiagnostic,
   type LiveMappingDiagnostics,
 } from './syllabus-validation';
+import {
+  MATRIX_CELL_CLASS,
+  MATRIX_CORNER_CLASS,
+  MATRIX_ROW_HEADER_CLASS,
+  MATRIX_SCROLL_CLASS,
+  useMatrixCrosshair,
+} from './matrix-crosshair';
 
 export interface ALoMatrixSectionProps {
   version: Syllabus;
@@ -55,6 +62,7 @@ export const ALoMatrixSection = memo(function ALoMatrixSection({
   onSubmit,
   onKeyDown,
 }: ALoMatrixSectionProps) {
+  const crosshair = useMatrixCrosshair();
   if (
     version.assessments.length === 0 ||
     version.learning_outcomes.length === 0
@@ -92,17 +100,25 @@ export const ALoMatrixSection = memo(function ALoMatrixSection({
           </div>
         )}
       </div>
-      <Table>
+      <Table containerClassName={MATRIX_SCROLL_CLASS} {...crosshair}>
         <TableCaption>
           Assessment to Learning Outcome (A→LO) relative weight matrix
         </TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead scope="col">Assessment</TableHead>
-            {version.learning_outcomes.map((lo) => {
+            <TableHead scope="col" className={MATRIX_CORNER_CLASS}>
+              Assessment
+            </TableHead>
+            {version.learning_outcomes.map((lo, colIndex) => {
               const diag = loDiagMap.get(lo.id);
               return (
-                <TableHead key={lo.id} scope="col">
+                <TableHead
+                  key={lo.id}
+                  scope="col"
+                  data-col={colIndex}
+                  title={lo.description}
+                  className={MATRIX_CELL_CLASS}
+                >
                   <div className="flex flex-col gap-1">
                     <span>{lo.code}</span>
                     {diag && (
@@ -132,7 +148,8 @@ export const ALoMatrixSection = memo(function ALoMatrixSection({
             <TableRow key={assessment.id}>
               <th
                 scope="row"
-                className="p-2 text-left align-middle font-medium whitespace-nowrap"
+                data-row={rowIndex}
+                className={`p-2 text-left align-middle font-medium whitespace-nowrap ${MATRIX_ROW_HEADER_CLASS}`}
               >
                 {assessment.code}{' '}
                 <span className="text-xs font-normal text-muted-foreground">
@@ -147,7 +164,12 @@ export const ALoMatrixSection = memo(function ALoMatrixSection({
                   liveDiagnostics.aLoValidation.errorByCell[cellKey];
                 const errorId = `alo-err-${version.id}-${assessment.id}-${lo.id}`;
                 return (
-                  <TableCell key={lo.id}>
+                  <TableCell
+                    key={lo.id}
+                    data-row={rowIndex}
+                    data-col={colIndex}
+                    className={MATRIX_CELL_CLASS}
+                  >
                     {editable ? (
                       <div>
                         <Input
