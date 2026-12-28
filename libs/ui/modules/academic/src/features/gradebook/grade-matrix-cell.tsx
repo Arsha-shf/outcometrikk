@@ -27,7 +27,9 @@ import {
   GRADE_STATES,
   computeNextGridCell,
   isDraftDirty,
+  isDraftStale,
   stateLabel,
+  validateGradeDraft,
   type GradeDraft,
 } from './gradebook-math';
 
@@ -93,8 +95,10 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
   cellError,
   onDraftChange,
   onDiscardDraft,
+  onKeepDraft,
+  onResolveConflict,
   onSaveCell,
-  writesPending,
+  cellsLocked,
 }: {
   enrollmentId: string;
   studentName: string;
@@ -110,8 +114,10 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
   cellError: string | null;
   onDraftChange: (cellKey: string, nextDraft: GradeDraft) => void;
   onDiscardDraft: (cellKey: string) => void;
+  onKeepDraft: (cellKey: string) => void;
+  onResolveConflict: () => void;
   onSaveCell: (params: SaveCellInput) => Promise<unknown>;
-  writesPending: boolean;
+  cellsLocked: boolean;
 }) {
   const cellKey = `${enrollmentId}:${assessment.id}`;
   const defaultDraft: GradeDraft = {
@@ -146,38 +152,105 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
     enrollmentStatus === 'enrolled' && (Boolean(grade) || Boolean(batch));
   const dirty = isDraftDirty(draftOverlay, grade);
 
+  const stale = isDraftStale(draftOverlay, grade);
+  // Locked inputs stay focusable (read-only), so saving never drops focus.
+  const locked = cellsLocked || save.isPending;
+
   function updateDraft(patch: Partial<GradeDraft>) {
+    if (locked) return;
     save.reset();
     onDraftChange(cellKey, { ...draft, ...patch });
   }
 
+  // Only a scored grade carries points; the server rejects anything else.
+  function changeState(next: GradeState) {
+    updateDraft({
+      state: next,
+      points:
+        next === 'scored' && grade?.state === 'scored'
+          ? (grade.points_earned ?? '')
+          : '',
+    });
+  }
+
+  function discard() {
+    save.reset();
+    onDiscardDraft(cellKey);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    save.mutate();
+    if (!locked && !stale) save.mutate();
+  }
+
+  function moveFocus(origin: HTMLElement, key: string) {
+    const table = origin.closest('table');
+    let position = { rowIndex, colIndex };
+    for (;;) {
+      const next = computeNextGridCell(
+        position.rowIndex,
+        position.colIndex,
+        rowCount,
+        colCount,
+        key,
+      );
+      if (
+        !next ||
+        (next.rowIndex === position.rowIndex &&
+          next.colIndex === position.colIndex)
+      ) {
+        return;
+      }
+      const target = table?.querySelector<HTMLElement>(
+        `[data-grid-focus="${next.rowIndex}-${next.colIndex}"]`,
+      );
+      // Withdrawn students' cells are disabled: step over them.
+      if (target && !target.matches(':disabled')) {
+        target.focus();
+        if (target instanceof HTMLInputElement) target.select();
+        return;
+      }
+      position = next;
+    }
   }
 
   function handleCellKeyDown(event: KeyboardEvent<HTMLElement>) {
+    const target = event.currentTarget;
     if (event.key === 'Escape' && draftOverlay) {
       event.preventDefault();
-      save.reset();
-      onDiscardDraft(cellKey);
+      discard();
       return;
     }
-    if (event.altKey || event.ctrlKey) {
-      const next = computeNextGridCell(
-        rowIndex,
-        colIndex,
-        rowCount,
-        colCount,
-        event.key,
-      );
-      if (next && typeof document !== 'undefined') {
-        event.preventDefault();
-        const target = document.querySelector<HTMLElement>(
-          `[data-grid-focus="${next.rowIndex}-${next.colIndex}"]`,
-        );
-        target?.focus();
+    if (event.key === 'Enter') {
+      // Spreadsheet behaviour: save if changed, then go to the next student.
+      event.preventDefault();
+      if (locked || stale) return;
+      if (dirty) {
+        save.mutate();
+        const check = validateGradeDraft({
+          draft,
+          scoreLimit,
+          reasonRequired,
+        });
+        if (!check.valid) return;
       }
+      moveFocus(target, 'ArrowDown');
+      return;
+    }
+    const vertical = event.key === 'ArrowUp' || event.key === 'ArrowDown';
+    const isTextField =
+      target instanceof HTMLInputElement && target.type === 'text';
+    // Plain up/down in a number input would silently change the score.
+    const jump =
+      event.altKey ||
+      (event.ctrlKey && !isTextField) ||
+      (vertical &&
+        !event.shiftKey &&
+        target instanceof HTMLInputElement &&
+        target.type === 'number');
+    if (jump && event.key.startsWith('Arrow')) {
+      event.preventDefault();
+      moveFocus(target, event.key);
     }
   }
 
@@ -193,11 +266,12 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
   return (
     <DataTableCell
       data-grid-cell={`${rowIndex}-${colIndex}`}
+      data-unsaved={dirty ? 'true' : undefined}
       className={`w-px border-l border-[var(--hairline,var(--border))] px-2.5 py-1.5 align-middle whitespace-nowrap ${
-        isInvalid
+        isInvalid || stale
           ? 'bg-destructive/5 ring-1 ring-inset ring-destructive/40'
           : dirty
-            ? 'bg-[var(--accent-soft)]/35'
+            ? 'bg-[var(--accent-soft)]/35 shadow-[inset_3px_0_0_var(--accent-primary)]'
             : ''
       }`}
     >
@@ -223,6 +297,7 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
               </FieldLabel>
               <Input
                 id={`points-${inputIdSuffix}`}
+                data-grid-focus={`${rowIndex}-${colIndex}`}
                 type="number"
                 inputMode="decimal"
                 min="0"
@@ -235,7 +310,8 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
                 onChange={(event) =>
                   updateDraft({ points: event.target.value })
                 }
-                disabled={!canSave || save.isPending || writesPending}
+                disabled={!canSave}
+                readOnly={locked}
                 aria-invalid={isInvalid}
                 aria-describedby={`points-help-${inputIdSuffix}`}
                 className="tabular-mono h-7 w-[68px] px-2 text-right text-xs"
@@ -252,13 +328,14 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
           </FieldLabel>
           <NativeSelect
             id={`state-${inputIdSuffix}`}
-            data-grid-focus={`${rowIndex}-${colIndex}`}
+            data-grid-focus={
+              state === 'scored' ? undefined : `${rowIndex}-${colIndex}`
+            }
             value={state}
             onKeyDown={handleCellKeyDown}
-            onChange={(event) =>
-              updateDraft({ state: event.target.value as GradeState })
-            }
-            disabled={!canSave || save.isPending || writesPending}
+            onChange={(event) => changeState(event.target.value as GradeState)}
+            disabled={!canSave}
+            aria-disabled={locked || undefined}
             aria-invalid={isInvalid}
             className="h-7 w-[96px] shrink-0 px-2 text-xs"
           >
@@ -290,21 +367,27 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
                 }
                 maxLength={255}
                 required
-                disabled={!canSave || save.isPending || writesPending}
+                disabled={!canSave}
+                readOnly={locked}
                 aria-invalid={isInvalid}
                 className="h-7 w-28 text-xs"
               />
             </>
           )}
 
-          {statusPill?.state && (
+          {stale && (
+            <Badge variant="destructive" className="shrink-0">
+              Conflict
+            </Badge>
+          )}
+          {!stale && statusPill?.state && (
             <RecordStateBadge
               state={statusPill.state}
               label={statusPill.label}
               className="shrink-0"
             />
           )}
-          {statusPill && !statusPill.state && (
+          {!stale && statusPill && !statusPill.state && (
             <Badge variant={statusPill.variant} className="shrink-0">
               {statusPill.label}
             </Badge>
@@ -317,7 +400,7 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
                   type="submit"
                   size="icon-xs"
                   variant="default"
-                  disabled={!canSave || save.isPending || writesPending}
+                  disabled={!canSave || locked || stale}
                   aria-label={
                     grade
                       ? `Save correction for ${studentName}`
@@ -331,11 +414,8 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
                   type="button"
                   size="icon-xs"
                   variant="ghost"
-                  onClick={() => {
-                    save.reset();
-                    onDiscardDraft(cellKey);
-                  }}
-                  disabled={save.isPending || writesPending}
+                  onClick={discard}
+                  disabled={locked}
                   aria-label={`Reset draft for ${studentName}`}
                   title="Reset draft"
                 >
@@ -367,7 +447,47 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
           </p>
         )}
 
-        {save.isError && !cellError && (
+        {stale && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-destructive"
+          >
+            <span className="basis-full">
+              Changed by someone else. Saved now:{' '}
+              {!grade
+                ? 'not entered'
+                : grade.state === 'scored'
+                  ? `${grade.points_earned} / ${grade.points_possible}`
+                  : stateLabel(grade.state)}
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={locked}
+              onClick={() => {
+                save.reset();
+                onKeepDraft(cellKey);
+              }}
+            >
+              Keep mine
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              disabled={locked}
+              onClick={() => {
+                discard();
+                onResolveConflict();
+              }}
+            >
+              Use saved
+            </Button>
+          </div>
+        )}
+
+        {save.isError && !cellError && !stale && (
           <p role="alert" className="text-[11px] text-destructive">
             {save.error instanceof ApiError && save.error.kind === 'conflict'
               ? 'Modified concurrently — refresh grades.'

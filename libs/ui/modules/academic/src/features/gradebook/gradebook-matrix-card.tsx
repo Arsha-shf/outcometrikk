@@ -61,9 +61,11 @@ export function GradebookMatrixCard({
   drafts,
   cellErrors,
   dirtyCellKeys,
+  conflictCellKeys,
   gradeSaveMessage,
   conflictAlertMessage,
   writesPending,
+  cellsLocked,
   bulkSavePending,
   bulkSaveError,
   onBulkSave,
@@ -75,6 +77,8 @@ export function GradebookMatrixCard({
   onPageSizeChange,
   onDraftChange,
   onDiscardDraft,
+  onKeepDraft,
+  onResolveConflict,
   onSaveCell,
 }: {
   offeringData: InstructorOffering;
@@ -93,9 +97,11 @@ export function GradebookMatrixCard({
   drafts: Record<string, GradeDraft>;
   cellErrors: Record<string, string>;
   dirtyCellKeys: string[];
+  conflictCellKeys: string[];
   gradeSaveMessage: string;
   conflictAlertMessage: string;
   writesPending: boolean;
+  cellsLocked: boolean;
   bulkSavePending: boolean;
   bulkSaveError: unknown;
   onBulkSave: () => void;
@@ -107,6 +113,8 @@ export function GradebookMatrixCard({
   onPageSizeChange: (size: number) => void;
   onDraftChange: (cellKey: string, nextDraft: GradeDraft) => void;
   onDiscardDraft: (cellKey: string) => void;
+  onKeepDraft: (cellKey: string) => void;
+  onResolveConflict: () => void;
   onSaveCell: (input: SaveCellInput) => Promise<unknown>;
 }) {
   const errorList = Object.entries(cellErrors);
@@ -156,11 +164,21 @@ export function GradebookMatrixCard({
               </Button>
             </>
           )}
+          {conflictCellKeys.length > 0 && (
+            <Badge variant="destructive">
+              {conflictCellKeys.length} conflict
+              {conflictCellKeys.length === 1 ? '' : 's'} to resolve
+            </Badge>
+          )}
           <Button
             type="button"
             size="sm"
             onClick={onBulkSave}
-            disabled={!dirtyCellKeys.length || writesPending}
+            disabled={
+              !dirtyCellKeys.length ||
+              conflictCellKeys.length > 0 ||
+              writesPending
+            }
           >
             <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
             {bulkSavePending
@@ -300,13 +318,13 @@ export function GradebookMatrixCard({
               totalCount={totalFilteredItems}
               onPageChange={onPageChange}
             >
-              <DataTableContainer className="shadow-none">
+              <DataTableContainer className="max-h-[70svh] scroll-pt-10 scroll-pl-64 overflow-auto shadow-none">
                 <DataTableContent aria-label="Instructor gradebook matrix">
-                  <DataTableHeader>
+                  <DataTableHeader className="z-30 bg-[var(--surface-tray,var(--surface-subtle))]">
                     <DataTableRow interactive={false}>
                       <DataTableHead
                         scope="col"
-                        className="sticky left-0 z-20 w-9 bg-[var(--surface-tray,var(--surface-subtle))] pr-0 pl-3"
+                        className="sticky left-0 z-20 w-9 min-w-9 bg-[var(--surface-tray,var(--surface-subtle))] pr-0 pl-3"
                       >
                         <DataTableSelectAll
                           rowIds={displayedRowIds}
@@ -351,13 +369,13 @@ export function GradebookMatrixCard({
                         key={student.enrollment_id}
                         rowId={student.enrollment_id}
                       >
-                        <DataTableCell className="sticky left-0 z-10 w-9 bg-[var(--surface-panel,var(--card))] py-1 pr-0 pl-3 align-middle group-hover/row:bg-[var(--surface-tray,var(--surface-hover))]/60">
+                        <DataTableCell className="sticky left-0 z-10 w-9 bg-[var(--surface-panel,var(--card))] py-1 pr-0 pl-3 align-middle group-hover/row:[background-image:linear-gradient(var(--surface-hover),var(--surface-hover))] group-data-[state=selected]/row:[background-image:linear-gradient(var(--accent-soft),var(--accent-soft))]">
                           <DataTableSelectRow
                             rowId={student.enrollment_id}
                             label={`Select ${student.name}`}
                           />
                         </DataTableCell>
-                        <DataTableCell className="sticky left-9 z-10 min-w-52 bg-[var(--surface-panel,var(--card))] py-1 align-middle group-hover/row:bg-[var(--surface-tray,var(--surface-hover))]/60">
+                        <DataTableCell className="sticky left-9 z-10 min-w-52 bg-[var(--surface-panel,var(--card))] py-1 align-middle group-hover/row:[background-image:linear-gradient(var(--surface-hover),var(--surface-hover))] group-data-[state=selected]/row:[background-image:linear-gradient(var(--accent-soft),var(--accent-soft))]">
                           <StudentRowPreview
                             student={student}
                             rowIndex={rowIdx}
@@ -385,7 +403,7 @@ export function GradebookMatrixCard({
                             : selectedBatch;
                           return (
                             <GradeMatrixCell
-                              key={`${cellKey}-${existing?.version ?? 0}`}
+                              key={cellKey}
                               enrollmentId={student.enrollment_id}
                               studentName={student.name}
                               enrollmentStatus={student.status}
@@ -400,8 +418,10 @@ export function GradebookMatrixCard({
                               cellError={cellErrors[cellKey] ?? null}
                               onDraftChange={onDraftChange}
                               onDiscardDraft={onDiscardDraft}
+                              onKeepDraft={onKeepDraft}
+                              onResolveConflict={onResolveConflict}
                               onSaveCell={onSaveCell}
-                              writesPending={writesPending}
+                              cellsLocked={cellsLocked}
                             />
                           );
                         })}
@@ -430,13 +450,18 @@ export function GradebookMatrixCard({
           <Kbd>Tab</Kbd>
           <span>next field</span>
           <KbdGroup>
+            <Kbd>↑</Kbd>
+            <Kbd>↓</Kbd>
+          </KbdGroup>
+          <span>student</span>
+          <KbdGroup>
             <Kbd>Alt</Kbd>
             <span>+</span>
             <Kbd>Arrows</Kbd>
           </KbdGroup>
           <span>jump cell</span>
           <Kbd>Enter</Kbd>
-          <span>save</span>
+          <span>save and go down</span>
           <Kbd>Esc</Kbd>
           <span>reset</span>
         </span>

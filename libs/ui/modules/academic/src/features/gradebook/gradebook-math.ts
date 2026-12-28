@@ -17,6 +17,8 @@ export type GradeDraft = {
   state: GradeState;
   points: string;
   reason: string;
+  /** Grade version the edit started from; 0 when no grade existed yet. */
+  baseVersion?: number;
 };
 
 export type CellValidationResult = {
@@ -91,6 +93,17 @@ export function isDraftDirty(
     return Number(draft.points) !== Number(existingPoints);
   }
   return false;
+}
+
+/** An unsaved edit whose grade changed on the server after the edit began. */
+export function isDraftStale(
+  draft: GradeDraft | undefined,
+  grade: GradeRecord | undefined,
+): boolean {
+  if (draft?.baseVersion === undefined) return false;
+  return (
+    draft.baseVersion !== (grade?.version ?? 0) && isDraftDirty(draft, grade)
+  );
 }
 
 export function sortRosterDeterministically<

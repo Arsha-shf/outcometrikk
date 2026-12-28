@@ -201,6 +201,11 @@ export function InstructorGradebook({
                       <TabsTrigger value="matrix">
                         <TableIcon className="size-3.5" aria-hidden="true" />
                         Gradebook matrix
+                        {gb.dirtyCellKeys.length > 0 && (
+                          <Badge variant="warning">
+                            {gb.dirtyCellKeys.length} unsaved
+                          </Badge>
+                        )}
                       </TabsTrigger>
                       <TabsTrigger value="batches">
                         <LayersIcon className="size-3.5" aria-hidden="true" />
@@ -236,9 +241,11 @@ export function InstructorGradebook({
                           drafts={gb.drafts}
                           cellErrors={gb.cellErrors}
                           dirtyCellKeys={gb.dirtyCellKeys}
+                          conflictCellKeys={gb.conflictCellKeys}
                           gradeSaveMessage={gb.gradeSaveMessage}
                           conflictAlertMessage={gb.conflictAlertMessage}
                           writesPending={gb.writesPending}
+                          cellsLocked={gb.cellsLocked}
                           bulkSavePending={gb.bulkSaveMutation.isPending}
                           bulkSaveError={
                             gb.bulkSaveMutation.isError
@@ -256,6 +263,8 @@ export function InstructorGradebook({
                           onPageSizeChange={gb.setPageSize}
                           onDraftChange={gb.setCellDraft}
                           onDiscardDraft={gb.discardCellDraft}
+                          onKeepDraft={gb.keepCellDraft}
+                          onResolveConflict={gb.clearConflictAlert}
                           onSaveCell={gb.handleSaveCell}
                         />
                       ) : (

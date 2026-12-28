@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@outcometrik/api';
 import { useRoleAccess } from '../role-access';
@@ -21,6 +21,7 @@ import {
 import type { SaveCellInput } from './grade-matrix-cell';
 import {
   isDraftDirty,
+  isDraftStale,
   makeIdempotencyKey,
   paginateRoster,
   sortRosterDeterministically,
@@ -75,6 +76,7 @@ export function useInstructorGradebook(defaultOfferingId = '') {
   const [cellErrors, setCellErrors] = useState<Record<string, string>>({});
   const [gradeSaveMessage, setGradeSaveMessage] = useState('');
   const [conflictAlertMessage, setConflictAlertMessage] = useState('');
+  const [savingCellKeys, setSavingCellKeys] = useState<string[]>([]);
 
   const active = board.data;
   const assessments = useMemo(
@@ -177,15 +179,59 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     [drafts, gradesByCell],
   );
 
-  const setCellDraft = useCallback((cellKey: string, nextDraft: GradeDraft) => {
-    setDrafts((prev) => ({ ...prev, [cellKey]: nextDraft }));
-    setCellErrors((prev) => {
-      if (!(cellKey in prev)) return prev;
-      const copy = { ...prev };
-      delete copy[cellKey];
-      return copy;
-    });
-  }, []);
+  const conflictCellKeys = useMemo(
+    () =>
+      dirtyCellKeys.filter((key) =>
+        isDraftStale(drafts[key], gradesByCell.get(key)),
+      ),
+    [dirtyCellKeys, drafts, gradesByCell],
+  );
+
+  const hasUnsavedChanges = dirtyCellKeys.length > 0;
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedChanges]);
+
+  const setCellDraft = useCallback(
+    (cellKey: string, nextDraft: GradeDraft) => {
+      const grade = gradesByCell.get(cellKey);
+      setDrafts((prev) => {
+        const previous = prev[cellKey];
+        // Keep the original base while the edit is pending, so a later refetch
+        // cannot silently move it onto someone else's newer version.
+        const baseVersion =
+          previous && isDraftDirty(previous, grade)
+            ? previous.baseVersion
+            : (grade?.version ?? 0);
+        return { ...prev, [cellKey]: { ...nextDraft, baseVersion } };
+      });
+      setCellErrors((prev) => {
+        if (!(cellKey in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[cellKey];
+        return copy;
+      });
+    },
+    [gradesByCell],
+  );
+
+  /** Resolve a conflict in favour of the draft; it still has to be saved. */
+  const keepCellDraft = useCallback(
+    (cellKey: string) => {
+      const baseVersion = gradesByCell.get(cellKey)?.version ?? 0;
+      setDrafts((prev) =>
+        prev[cellKey]
+          ? { ...prev, [cellKey]: { ...prev[cellKey], baseVersion } }
+          : prev,
+      );
+      setConflictAlertMessage('');
+      setGradeSaveMessage('');
+    },
+    [gradesByCell],
+  );
 
   const discardCellDraft = useCallback((cellKey: string) => {
     setDrafts((prev) => {
@@ -211,6 +257,9 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: boardKey }),
       queryClient.invalidateQueries({ queryKey: workspaceKey }),
+      queryClient.invalidateQueries({
+        queryKey: ['academic', 'grade-history'],
+      }),
     ]);
   }, [queryClient, boardKey, workspaceKey]);
 
@@ -220,14 +269,23 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     await refreshBoard();
   }, [refreshBoard]);
 
-  const selectOffering = useCallback((nextOfferingId: string) => {
-    setGradeSaveMessage('');
-    setConflictAlertMessage('');
-    setDrafts({});
-    setCellErrors({});
-    setPage(1);
-    setSelectedOffering(nextOfferingId);
-  }, []);
+  const selectOffering = useCallback(
+    (nextOfferingId: string) => {
+      if (
+        hasUnsavedChanges &&
+        !window.confirm('Discard unsaved grades and switch course?')
+      ) {
+        return;
+      }
+      setGradeSaveMessage('');
+      setConflictAlertMessage('');
+      setDrafts({});
+      setCellErrors({});
+      setPage(1);
+      setSelectedOffering(nextOfferingId);
+    },
+    [hasUnsavedChanges],
+  );
 
   const selectAssessment = useCallback((nextChoice: string) => {
     setGradeSaveMessage('');
@@ -261,7 +319,7 @@ export function useInstructorGradebook(defaultOfferingId = '') {
         input.draft.state === 'scored' ? input.draft.points.trim() : null;
       if (input.grade) {
         const body: GradeCorrection = {
-          expected_version: input.grade.version,
+          expected_version: input.draft.baseVersion ?? input.grade.version,
           state: input.draft.state,
           points_earned: points,
           reason: input.draft.reason.trim(),
@@ -278,23 +336,27 @@ export function useInstructorGradebook(defaultOfferingId = '') {
       };
       return createGrade(body);
     },
-    onMutate: () => {
+    onMutate: (input) => {
+      setSavingCellKeys((prev) => [...prev, input.cellKey]);
       setGradeSaveMessage('');
       setConflictAlertMessage('');
     },
+    onSettled: (_, __, input) => {
+      setSavingCellKeys((prev) => prev.filter((key) => key !== input.cellKey));
+    },
     onSuccess: async (_, input) => {
-      discardCellDraft(input.cellKey);
       const action = input.grade ? 'Grade correction saved' : 'Grade saved';
       setGradeSaveMessage(
         `${action} for ${input.studentName} (${input.assessment.title}).`,
       );
+      // Refetch first so the cell never flashes the old grade.
       await refreshBoard();
+      discardCellDraft(input.cellKey);
     },
     onError: (error, input) => {
       if (error instanceof ApiError && error.kind === 'conflict') {
-        const msg = `${input.studentName}'s grade for ${input.assessment.title} changed while you were editing it (HTTP 409 Conflict). Refresh latest grades and review before saving again.`;
+        const msg = `${input.studentName}'s grade for ${input.assessment.title} changed while you were editing it (HTTP 409 Conflict). Review the marked cell before saving again.`;
         setConflictAlertMessage(msg);
-        setGradeSaveMessage(msg);
         void queryClient.invalidateQueries({ queryKey: boardKey });
       }
     },
@@ -309,6 +371,9 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     mutationFn: async () => {
       if (!dirtyCellKeys.length || !selectedBatch) {
         return null;
+      }
+      if (conflictCellKeys.length > 0) {
+        throw new Error('Resolve the conflicting cells before saving all.');
       }
       const nextErrors: Record<string, string> = {};
       const items: GradeBulkItemWrite[] = [];
@@ -354,7 +419,9 @@ export function useInstructorGradebook(defaultOfferingId = '') {
           state: draft.state,
           points_earned: draft.state === 'scored' ? draft.points.trim() : null,
           reason: draft.reason.trim(),
-          ...(existing ? { expected_version: existing.version } : {}),
+          ...(existing
+            ? { expected_version: draft.baseVersion ?? existing.version }
+            : {}),
         });
       }
 
@@ -378,18 +445,19 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     },
     onSuccess: async (result) => {
       if (!result) return;
-      discardAllDrafts();
       setGradeSaveMessage(
         `Saved ${result.grades.length} grade change${result.grades.length === 1 ? '' : 's'} (revision v${result.input_revision}).`,
       );
       await refreshBoard();
+      discardAllDrafts();
     },
     onError: (error) => {
       if (error instanceof ApiError && error.kind === 'conflict') {
         const msg =
           'Gradebook revision conflict (HTTP 409): one or more grades were modified concurrently. Refresh latest grades and retry your changes.';
         setConflictAlertMessage(msg);
-        setGradeSaveMessage(msg);
+        // Pull the newer versions so each conflicting cell gets marked.
+        void refreshBoard();
       }
     },
   });
@@ -418,11 +486,10 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     [release],
   );
 
+  // A single-cell save locks only its own cell, so entry can carry on.
+  const cellsLocked = bulkSaveMutation.isPending || release.isPending;
   const writesPending =
-    saveGrade.isPending ||
-    bulkSaveMutation.isPending ||
-    addBatch.isPending ||
-    release.isPending;
+    cellsLocked || addBatch.isPending || savingCellKeys.length > 0;
 
   return {
     session,
@@ -454,13 +521,17 @@ export function useInstructorGradebook(defaultOfferingId = '') {
     drafts,
     cellErrors,
     dirtyCellKeys,
+    conflictCellKeys,
     gradeSaveMessage,
     conflictAlertMessage,
     writesPending,
+    cellsLocked,
     selectOffering,
     selectAssessment,
     setCellDraft,
     discardCellDraft,
+    keepCellDraft,
+    clearConflictAlert: () => setConflictAlertMessage(''),
     discardAllDrafts,
     refreshBoard,
     refreshLatestGrades,
