@@ -215,11 +215,34 @@ docker compose -f infra/compose.yaml -f infra/compose.load.yaml \
 ./performance/scripts/toxiproxy-profiles.sh reset
 ```
 
-## 6. Threshold Configuration
+## 6. Threshold Configuration and Baseline Promotion
 
-Provisional budgets live in `performance/thresholds/targets.json`. Pass `--fail-on-target-miss`
-to `perf_measure` to enforce them in local runs or CI; k6 scenarios import the same file
-automatically.
+Canonical workload budgets live in `performance/thresholds/targets.json`; every measured DB
+workload and `sdk_*` k6 latency metric must have a p95 target. CI enforces target coverage and
+target misses on pull requests, scheduled runs, and relevant pushes to `main`.
+
+The performance workflow runs after every relevant merge to `main`. When Python, PostgreSQL,
+and k6 checks all pass, it publishes the run as `perf-baseline-main`; subsequent pull requests
+compare against that latest successful standard. A failed, regressed, or target-missing run
+cannot replace the baseline.
+
+Target enforcement is baseline-aware: a miss that already exists in the latest successful
+`main` baseline is reported as `BASELINE MISS` but does not fail a pull request. A newly
+introduced miss, missing target, regression, or reliability failure still fails the summary.
+This prevents legacy budgets from creating permanent false-positive PR failures while keeping
+new regressions blocking.
+
+Baseline p95 regression gating also requires both the baseline and current workload to have at
+least 20 observations and `p95_reliable: true`. Smaller samples remain visible in the report,
+but their percentile delta is marked `not gated` because a single timing observation can create
+a large, non-actionable percentage change. Query-count regressions remain enforced independently.
+
+For same-repository performance PRs, the summary job can promote a materially better p95 target
+automatically. A metric must improve against its baseline by at least 10% and 5 ms, and the
+current result must be at least 10% below its existing target. The new target keeps 10% headroom
+above the measured p95, then the action creates a separate
+`chore(perf/metric): bump <name> standard by <percent>% [skip ci]` commit. The skip marker prevents
+recursive workflow runs; failed or noisy runs leave `targets.json` unchanged.
 
 ## 7. Next.js Bundle Benchmark
 

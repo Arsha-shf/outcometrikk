@@ -54,10 +54,16 @@ def render_markdown(
         )
         out.append("|---|---:|---:|---:|---:|---:|---|")
         for c in comparison.comparisons:
+            display_name = f"{c.name} (c={c.concurrency})" if c.concurrency > 1 else c.name
             delta_str = f"{c.delta_pct:+.1f}%" if c.delta_pct is not None else "-"
-            status_str = "REGRESSION" if c.regressed else "OK"
+            if c.regressed:
+                status_str = "REGRESSION"
+            elif c.latency_regression_eligible:
+                status_str = "OK"
+            else:
+                status_str = "OK (p95 n<20; not gated)"
             out.append(
-                f"| {c.name} | {c.baseline_p95_ms} | {c.current_p95_ms} | {delta_str} | "
+                f"| {display_name} | {c.baseline_p95_ms} | {c.current_p95_ms} | {delta_str} | "
                 f"{c.baseline_queries} | {c.current_queries} | {status_str} |"
             )
 

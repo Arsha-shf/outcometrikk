@@ -3,6 +3,16 @@ name: Performance
 on:
   pull_request:
     types: [synchronize, reopened, edited, labeled]
+  push:
+    branches: [main]
+    paths:
+      - 'apps/api/**'
+      - 'apps/observe-perf/**'
+      - 'libs/generics/perf/**'
+      - 'libs/modules/**'
+      - 'performance/**'
+      - 'infra/compose.load.yaml'
+      - '.github/workflows/performance.yml'
   schedule:
     # Weekly baseline refresh on main (Mondays at 03:00 UTC)
     - cron: '0 3 * * 1'
@@ -19,10 +29,10 @@ on:
         required: false
         default: true
       fail_on_target_miss:
-        description: Fail when any DB workload exceeds its provisional p95/query budget in targets.json
+        description: Fail when any DB or k6 workload misses its p95/query budget in targets.json
         type: boolean
         required: false
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -94,6 +104,36 @@ jobs:
     needs: [gate]
     if: needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: outcometrik_perf
+          POSTGRES_USER: outcometrik
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U outcometrik -d outcometrik_perf"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      POSTGRES_DB: outcometrik_perf
+      POSTGRES_USER: outcometrik
+      POSTGRES_PASSWORD: ${{ github.run_id }}
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      DJANGO_DEBUG: false
+      DJANGO_SECRET_KEY: ${{ github.run_id }}
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/1
+      DJANGO_CACHE_URL: redis://localhost:6379/2
     steps:
       - uses: actions/checkout@v5
         with:
@@ -105,7 +145,9 @@ jobs:
           baseline_run_id: ${{ needs.gate.outputs.baseline_run_id }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           fail_on_regression: ${{ needs.gate.outputs.fail_on_regression }}
-          fail_on_target_miss: ${{ needs.gate.outputs.fail_on_target_miss }}
+          # The summary job compares target misses against the downloaded main
+          # baseline and fails only on newly introduced misses.
+          fail_on_target_miss: 'false'
 
   k6-smoke:
     name: k6 Smoke Load Test
@@ -120,7 +162,9 @@ jobs:
       - name: Run k6 smoke suite
         uses: ./.github/actions/k6-smoke-benchmark
         with:
-          fail_on_target_miss: ${{ needs.gate.outputs.fail_on_target_miss }}
+          # The summary job compares target misses against the downloaded main
+          # baseline and fails only on newly introduced misses.
+          fail_on_target_miss: 'false'
 
   summary:
     name: Performance Summary & Artifacts
@@ -128,7 +172,7 @@ jobs:
     if: always() && needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write
       actions: read
       pull-requests: write
     steps:

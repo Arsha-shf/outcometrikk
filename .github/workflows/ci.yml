@@ -40,12 +40,43 @@ jobs:
       - run: pnpm nx run-many -t lint --parallel=3
   test:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: outcometrik
+          POSTGRES_USER: outcometrik
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U outcometrik -d outcometrik"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      POSTGRES_DB: outcometrik
+      POSTGRES_USER: outcometrik
+      POSTGRES_PASSWORD: ${{ github.run_id }}
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      DJANGO_DEBUG: true
+      DJANGO_SECRET_KEY: ${{ github.run_id }}
+      CELERY_BROKER_URL: redis://localhost:6379/0
+      CELERY_RESULT_BACKEND: redis://localhost:6379/1
+      DJANGO_CACHE_URL: redis://localhost:6379/2
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
-      - uses: ./.github/actions/setup-db
+      - name: Lint newly added Django migrations
+        run: uv --directory apps/api run python ../../infra/scripts/lint_migrations.py --base "${{ github.event.pull_request.base.sha || github.event.before }}"
       - run: pnpm nx run-many -t test --parallel=3
       - name: Report Backend Tests
         uses: ./.github/actions/report-tests

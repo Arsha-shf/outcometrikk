@@ -72,6 +72,58 @@ runs:
         github-token: ${{ inputs.github_token }}
         path: performance/results/baseline
 
+    - name: Promote significant performance improvements
+      if: >-
+        inputs.should_comment == 'true' &&
+        inputs.python_status == 'success' &&
+        inputs.db_status == 'success' &&
+        inputs.k6_status == 'success'
+      env:
+        PR_BRANCH: ${{ github.head_ref }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        git fetch origin "$PR_BRANCH"
+        git switch --force-create "$PR_BRANCH" "origin/$PR_BRANCH"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+        PROMOTIONS="$(python3 performance/scripts/promote_significant_improvements.py \
+          --targets performance/thresholds/targets.json \
+          --current-db performance/results/db-benchmark-results.json \
+          --baseline-db performance/results/baseline/db-benchmark-results.json \
+          --current-k6 performance/results/k6-smoke-summary.json \
+          --baseline-k6 performance/results/baseline/k6-smoke-summary.json \
+          --report-only)"
+
+        if [ "$PROMOTIONS" = "[]" ]; then
+          echo "No significant target improvement to promote."
+          exit 0
+        fi
+
+        {
+          echo "### Automatic metric standard promotions"
+          echo
+          echo "These targets were tightened automatically because the improvement exceeded the 10% and 5 ms significance gates, with 10% headroom retained above the measured p95."
+          echo
+          echo "| Metric | Previous target | New target | Standard change | Baseline p95 | Current p95 |"
+          echo "|---|---:|---:|---:|---:|---:|"
+          python3 -c 'import json,sys; [print("| `{name}` | {old_target_ms} ms | {new_target_ms} ms | -{percent}% | {baseline_p95_ms} ms | {current_p95_ms} ms |".format(**item)) for item in json.loads(sys.argv[1])]' "$PROMOTIONS"
+        } > performance/results/metric-promotions.md
+
+        while IFS=$'\t' read -r metric percent; do
+          python3 performance/scripts/promote_significant_improvements.py \
+            --targets performance/thresholds/targets.json \
+            --current-db performance/results/db-benchmark-results.json \
+            --baseline-db performance/results/baseline/db-benchmark-results.json \
+            --current-k6 performance/results/k6-smoke-summary.json \
+            --baseline-k6 performance/results/baseline/k6-smoke-summary.json \
+            --only-name "$metric" >/dev/null
+          git add performance/thresholds/targets.json
+          git commit -m "chore(perf/metric): bump $metric standard by $percent% [skip ci]"
+        done < <(python3 -c 'import json,sys; [print("{}\t{}".format(item["name"], item["percent"])) for item in json.loads(sys.argv[1])]' "$PROMOTIONS")
+        git push origin "HEAD:$PR_BRANCH"
+
     - name: Render unified Markdown summary
       env:
         FAIL_ON_TARGET_MISS: ${{ inputs.fail_on_target_miss }}
@@ -89,6 +141,7 @@ runs:
           --python-json performance/results/python-benchmarks.json
           --python-baseline-json "$PY_BASELINE"
           --db-json performance/results/db-benchmark-results.json
+          --db-baseline-json performance/results/baseline/db-benchmark-results.json
           --k6-json performance/results/k6-smoke-summary.json
           --k6-baseline-json performance/results/baseline/k6-smoke-summary.json
           --nextjs-json performance/results/nextjs-bundle.json
@@ -100,6 +153,7 @@ runs:
         )
         if [ "$FAIL_ON_TARGET_MISS" = "true" ]; then
           ARGS+=(--fail-on-target-miss)
+          ARGS+=(--fail-on-error)
         fi
         python3 performance/scripts/render_ci_summary.py "${ARGS[@]}"
 
@@ -109,6 +163,13 @@ runs:
       run: |
         cat performance/results/nextjs-bundle.md >> performance/results/ci-summary.md
         cat performance/results/nextjs-bundle.md >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Append metric promotion summary
+      if: always() && hashFiles('performance/results/metric-promotions.md') != ''
+      shell: bash
+      run: |
+        cat performance/results/metric-promotions.md >> performance/results/ci-summary.md
+        cat performance/results/metric-promotions.md >> "$GITHUB_STEP_SUMMARY"
 
     - name: Upload consolidated performance results
       if: always()
@@ -125,7 +186,8 @@ runs:
       if: >-
         inputs.is_main_baseline_run == 'true' &&
         inputs.python_status == 'success' &&
-        inputs.db_status == 'success'
+        inputs.db_status == 'success' &&
+        inputs.k6_status == 'success'
       uses: actions/upload-artifact@v6
       with:
         name: perf-baseline-main

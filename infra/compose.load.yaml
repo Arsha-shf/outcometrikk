@@ -12,7 +12,7 @@ services:
       context: ..
       dockerfile: apps/api/Dockerfile
     command: >-
-      sh -c "python manage.py migrate --noinput &&
+      sh -c "python manage.py safe_migrate &&
       exec gunicorn config.wsgi:application
       --bind 0.0.0.0:8000
       --workers $${GUNICORN_WORKERS:-4}

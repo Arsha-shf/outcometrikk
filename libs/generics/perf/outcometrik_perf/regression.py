@@ -7,6 +7,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from outcometrik_perf.stats import MIN_SAMPLES_FOR_P95
+
 
 @dataclass(frozen=True)
 class TargetVerdict:
@@ -29,11 +31,13 @@ class ComparisonEntry:
     """Baseline vs current comparison for a single workload."""
 
     name: str
+    concurrency: int
     baseline_p95_ms: float | None
     current_p95_ms: float | None
     delta_pct: float | None
     baseline_queries: int | None
     current_queries: int | None
+    latency_regression_eligible: bool
     regressed: bool
 
     def to_dict(self) -> dict[str, Any]:
@@ -140,18 +144,25 @@ def compare_runs(
     max_regression_pct: float = 20.0,
     min_delta_ms: float = 5.0,
 ) -> RegressionReport:
-    """Compare current measurement results against a baseline run to detect regressions."""
-    baseline_by_name = {
-        str(row["name"]): row for row in baseline.get("latency", []) if "error" not in row
+    """Compare current measurement results against a baseline run to detect regressions.
+
+    Latency regressions are only actionable when both p95 measurements have a
+    reliable sample size.  Small benchmark samples can move a nearest-rank p95
+    by one observation, which is useful diagnostic data but not a trustworthy
+    release gate. Query-count regressions remain enforced independently.
+    """
+    baseline_by_key = {
+        _row_key(row): row for row in baseline.get("latency", []) if "error" not in row
     }
     comparisons: list[ComparisonEntry] = []
     any_regressed = False
 
     for row in current.get("latency", []):
         name = str(row["name"])
-        if "error" in row or name not in baseline_by_name:
+        key = _row_key(row)
+        if "error" in row or key not in baseline_by_key:
             continue
-        base_row = baseline_by_name[name]
+        base_row = baseline_by_key[key]
         base_p95 = base_row.get("p95")
         curr_p95 = row.get("p95")
         base_q = base_row.get("queries")
@@ -159,10 +170,17 @@ def compare_runs(
 
         delta_pct: float | None = None
         latency_regressed = False
+        base_p95_reliable = _p95_is_reliable(base_row)
+        current_p95_reliable = _p95_is_reliable(row)
+        latency_regression_eligible = base_p95_reliable and current_p95_reliable
         if base_p95 and curr_p95 is not None and base_p95 > 0:
             delta_ms = curr_p95 - base_p95
             delta_pct = round((delta_ms / base_p95) * 100.0, 1)
-            if delta_pct > max_regression_pct and delta_ms >= min_delta_ms:
+            if (
+                latency_regression_eligible
+                and delta_pct > max_regression_pct
+                and delta_ms >= min_delta_ms
+            ):
                 latency_regressed = True
 
         query_regressed = base_q is not None and curr_q is not None and curr_q > base_q
@@ -173,11 +191,13 @@ def compare_runs(
         comparisons.append(
             ComparisonEntry(
                 name=name,
+                concurrency=key[1],
                 baseline_p95_ms=base_p95,
                 current_p95_ms=curr_p95,
                 delta_pct=delta_pct,
                 baseline_queries=base_q,
                 current_queries=curr_q,
+                latency_regression_eligible=latency_regression_eligible,
                 regressed=regressed,
             )
         )
@@ -187,3 +207,19 @@ def compare_runs(
         comparisons=comparisons,
         passed=not any_regressed,
     )
+
+
+def _p95_is_reliable(row: dict[str, Any]) -> bool:
+    """Return whether a latency row is eligible for p95 regression gating."""
+    sample_count = row.get("n")
+    return (
+        isinstance(sample_count, (int, float))
+        and not isinstance(sample_count, bool)
+        and sample_count >= MIN_SAMPLES_FOR_P95
+        and row.get("p95_reliable", True) is not False
+    )
+
+
+def _row_key(row: dict[str, Any]) -> tuple[str, int]:
+    """Identify a workload without conflating serial and concurrent measurements."""
+    return (str(row["name"]), int(row.get("concurrency", 1) or 1))

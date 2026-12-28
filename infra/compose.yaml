@@ -7,7 +7,7 @@ services:
       entitlements:
         - network.host
       network: host
-    command: sh -c "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"
+    command: sh -c "python manage.py safe_migrate && python manage.py runserver 0.0.0.0:8000"
     volumes:
       - ../apps/api:/workspace/apps/api
       - ../libs/modules/access:/workspace/libs/modules/access

@@ -55,7 +55,7 @@ def test_creation_after_release_requires_reason_and_bumps_both_revisions(gb):
 @pytest.mark.skipif(
     connection.vendor != "postgresql", reason="Row-lock concurrency requires PostgreSQL"
 )
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+@pytest.mark.django_db(transaction=True)
 def test_creation_waits_for_release_and_rechecks_reason(gb):
     attempted = Event()
 
@@ -82,7 +82,7 @@ def test_creation_waits_for_release_and_rechecks_reason(gb):
 @pytest.mark.skipif(
     connection.vendor != "postgresql", reason="Row-lock concurrency requires PostgreSQL"
 )
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+@pytest.mark.django_db(transaction=True)
 def test_simultaneous_corrections_conflict_instead_of_overwrite(gb):
     grade = enter(gb)
     barrier = Barrier(2, timeout=5)

@@ -2,7 +2,7 @@ import datetime as dt
 from decimal import Decimal
 
 import pytest
-from access.models import RoleAssignment
+from access.models import Role, RoleAssignment, Scope
 from catalog.services import CourseOfferingService, InstructorAssignmentService
 from curriculum.services import ProgramOutcomeSetService, SyllabusService, official_syllabus_for
 from django.contrib.auth import get_user_model
@@ -41,8 +41,21 @@ User = get_user_model()
 
 
 def grant_role(user, scope_id, role):
+    scope_kind = {
+        "administrator": Scope.Kind.INSTITUTION,
+        "program-coordinator": Scope.Kind.PROGRAM,
+        "instructor": Scope.Kind.OFFERING,
+        "student": Scope.Kind.OFFERING,
+    }.get(role, Scope.Kind.INSTITUTION)
+    role_obj, _ = Role.objects.get_or_create(
+        slug=role,
+        defaults={
+            "name": role.replace("-", " ").title(),
+            "scope_kind": scope_kind,
+        },
+    )
     return RoleAssignment.objects.get_or_create(
-        user=user, scope_id=scope_id, role_id=role, revoked_at__isnull=True
+        user=user, scope_id=scope_id, role=role_obj, revoked_at__isnull=True
     )[0]
 
 

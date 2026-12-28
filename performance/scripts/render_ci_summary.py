@@ -49,6 +49,7 @@ def _python_cpu_scale(
 
 
 DEFAULT_MAX_REGRESSION_PCT = 20.0
+MIN_K6_REGRESSION_SAMPLES = 10
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,7 @@ def _badge(status: str) -> str:
         "FAIL": "❌ FAIL",
         "REGRESSION": "❌ REGRESSION",
         "MISS": "⚠️ MISS",
+        "BASELINE_MISS": "ℹ️ BASELINE MISS",
         "WARN": "⚠️ WARN",
         "ERROR": "❌ ERROR",
         "PARTIAL": "⚠️ PARTIAL",
@@ -399,6 +401,7 @@ def _evaluate_db_suite(
     targets: dict[str, dict[str, Any]],
     *,
     fail_on_target_miss: bool,
+    db_baseline: dict[str, Any] | None = None,
     job_status: str | None = None,
 ) -> tuple[SuiteSummary, list[str], bool]:
     """Build Markdown lines and summary for DB query-plan & budget JSON."""
@@ -429,8 +432,17 @@ def _evaluate_db_suite(
 
     comparison = db_data.get("comparison") if isinstance(db_data.get("comparison"), dict) else None
     comp_entries = (comparison or {}).get("comparisons") or []
-    comp_by_name = {str(c["name"]): c for c in comp_entries if isinstance(c, dict) and "name" in c}
-    has_baseline = bool(comp_by_name)
+    comp_by_key = {
+        (str(c["name"]), int(c.get("concurrency", 1) or 1)): c
+        for c in comp_entries
+        if isinstance(c, dict) and "name" in c
+    }
+    has_baseline = bool(comp_by_key)
+    baseline_rows = {
+        (str(row.get("name")), int(row.get("concurrency", 1) or 1)): row
+        for row in (db_baseline or {}).get("latency", [])
+        if isinstance(row, dict) and "name" in row
+    }
 
     if not latency_rows:
         return (
@@ -441,6 +453,7 @@ def _evaluate_db_suite(
 
     regressions = 0
     misses = 0
+    no_targets = 0
     errors = 0
 
     lines: list[str] = [
@@ -458,7 +471,7 @@ def _evaluate_db_suite(
             if len(verdicts_raw) == len(latency_rows) and isinstance(verdicts_raw[idx], dict)
             else verdicts_by_name.get(name)
         )
-        c = comp_by_name.get(name) if conc <= 1 else None
+        c = comp_by_key.get((name, conc))
 
         if "error" in row:
             errors += 1
@@ -498,6 +511,22 @@ def _evaluate_db_suite(
             else:
                 verdict_status = "NO_TARGET"
 
+        baseline_row = baseline_rows.get((name, conc))
+        if verdict_status == "MISS" and isinstance(baseline_row, dict):
+            baseline_p95 = baseline_row.get("p95")
+            baseline_queries = baseline_row.get("queries")
+            baseline_miss = (
+                target_p95 is not None
+                and baseline_p95 is not None
+                and float(baseline_p95) > float(target_p95)
+            ) or (
+                max_queries is not None
+                and baseline_queries is not None
+                and int(baseline_queries) > int(max_queries)
+            )
+            if baseline_miss:
+                verdict_status = "BASELINE_MISS"
+
         if regressed:
             regressions += 1
             row_status = "REGRESSION"
@@ -507,6 +536,11 @@ def _evaluate_db_suite(
         elif verdict_status == "MISS":
             misses += 1
             row_status = "MISS"
+        elif verdict_status == "BASELINE_MISS":
+            row_status = "BASELINE_MISS"
+        elif verdict_status == "NO_TARGET":
+            no_targets += 1
+            row_status = "NO_TARGET"
         else:
             row_status = verdict_status
 
@@ -519,6 +553,7 @@ def _evaluate_db_suite(
         errors > 0
         or regressions > 0
         or (fail_on_target_miss and misses > 0)
+        or (fail_on_target_miss and no_targets > 0)
         or job_status == "failure"
     ):
         parts = []
@@ -528,6 +563,8 @@ def _evaluate_db_suite(
             parts.append(f"{errors} errors")
         if misses:
             parts.append(f"{misses} target miss(es)")
+        if no_targets:
+            parts.append(f"{no_targets} workload(s) without a target")
         if not parts:
             parts.append("job failed")
         suite = SuiteSummary("DB Query Plans & Budgets", "FAIL", ", ".join(parts))
@@ -536,6 +573,12 @@ def _evaluate_db_suite(
             "DB Query Plans & Budgets",
             "WARN",
             f"{misses}/{len(latency_rows)} target miss(es) (advisory)",
+        )
+    elif no_targets > 0:
+        suite = SuiteSummary(
+            "DB Query Plans & Budgets",
+            "WARN",
+            f"{no_targets}/{len(latency_rows)} workload(s) without a target (advisory)",
         )
     else:
         baseline_note = "compared to main" if has_baseline else "no baseline"
@@ -553,6 +596,8 @@ def _evaluate_k6_suite(
     targets: dict[str, dict[str, Any]],
     *,
     fail_on_target_miss: bool = False,
+    k6_baseline: dict[str, Any] | None = None,
+    max_regression_pct: float = DEFAULT_MAX_REGRESSION_PCT,
     job_status: str | None = None,
 ) -> tuple[SuiteSummary, list[str]]:
     """Build Markdown lines and summary for k6 handleSummary JSON."""
@@ -612,6 +657,20 @@ def _evaluate_k6_suite(
     total_thresholds = 0
     failed_thresholds = 0
     advisory_misses = 0
+    no_targets = 0
+    regressions = 0
+    baseline_metrics = (k6_baseline or {}).get("metrics") if k6_baseline else {}
+    if not isinstance(baseline_metrics, dict):
+        baseline_metrics = {}
+    baseline_iterations = baseline_metrics.get("iterations")
+    baseline_iteration_values = (
+        baseline_iterations.get("values") if isinstance(baseline_iterations, dict) else None
+    )
+    baseline_iter_count = (
+        baseline_iteration_values.get("count")
+        if isinstance(baseline_iteration_values, dict)
+        else None
+    )
 
     for metric_name in sorted(metrics.keys()):
         metric = metrics[metric_name]
@@ -651,38 +710,82 @@ def _evaluate_k6_suite(
                 expr = f"p(95)<{target_p95:g} (advisory)"
                 within = float(p95_val) <= float(target_p95)
                 if not within:
-                    advisory_misses += 1
-                    row_status = "FAIL" if fail_on_target_miss else "MISS"
+                    baseline_metric = baseline_metrics.get(metric_name)
+                    baseline_values = (
+                        baseline_metric.get("values") if isinstance(baseline_metric, dict) else None
+                    )
+                    baseline_p95 = (
+                        baseline_values.get("p(95)") if isinstance(baseline_values, dict) else None
+                    )
+                    if isinstance(baseline_p95, (int, float)) and float(baseline_p95) > float(
+                        target_p95
+                    ):
+                        row_status = "BASELINE_MISS"
+                    else:
+                        advisory_misses += 1
+                        row_status = "FAIL" if fail_on_target_miss else "MISS"
                 else:
                     row_status = "PASS"
                 lines.append(
                     f"| `{metric_name}` | {col1} | {col2} | `{expr}` | {_badge(row_status)} |"
                 )
+            else:
+                no_targets += 1
+                lines.append(f"| `{metric_name}` | {col1} | {col2} | - | {_badge('NO_TARGET')} |")
 
-    if total_thresholds == 0 and advisory_misses == 0:
+    for metric_name, metric in metrics.items():
+        current_values = metric.get("values") if isinstance(metric, dict) else None
+        baseline_metric = baseline_metrics.get(metric_name)
+        baseline_values = (
+            baseline_metric.get("values") if isinstance(baseline_metric, dict) else None
+        )
+        current_p95 = current_values.get("p(95)") if isinstance(current_values, dict) else None
+        baseline_p95 = baseline_values.get("p(95)") if isinstance(baseline_values, dict) else None
+        if not isinstance(current_p95, (int, float)) or not isinstance(baseline_p95, (int, float)):
+            continue
+        current_count = iter_count
+        baseline_count = baseline_iter_count
+        if (
+            isinstance(current_count, (int, float))
+            and isinstance(baseline_count, (int, float))
+            and min(current_count, baseline_count) < MIN_K6_REGRESSION_SAMPLES
+        ):
+            continue
+        delta_ms = float(current_p95) - float(baseline_p95)
+        delta_pct = (delta_ms / float(baseline_p95) * 100.0) if baseline_p95 > 0 else 0.0
+        if delta_pct > max_regression_pct and delta_ms >= 5.0:
+            regressions += 1
+
+    if total_thresholds == 0 and advisory_misses == 0 and no_targets == 0:
         lines.append("| _No thresholds configured_ | - | - | - | ➖ |")
 
     if (
         failed_thresholds > 0
+        or regressions > 0
         or dropped_count > 0
         or (fail_on_target_miss and advisory_misses > 0)
+        or (fail_on_target_miss and no_targets > 0)
         or job_status == "failure"
     ):
         reasons = []
         if failed_thresholds > 0:
             reasons.append(f"{failed_thresholds}/{total_thresholds} thresholds failed")
+        if regressions > 0:
+            reasons.append(f"{regressions} k6 metric(s) regressed (>{max_regression_pct:g}%)")
         if fail_on_target_miss and advisory_misses > 0:
             reasons.append(f"{advisory_misses} latency target miss(es)")
         if dropped_count > 0:
             reasons.append(f"{dropped_count} dropped iterations")
+        if fail_on_target_miss and no_targets > 0:
+            reasons.append(f"{no_targets} k6 metric(s) without a target")
         if not reasons:
             reasons.append("job failed")
         suite = SuiteSummary("k6 Smoke Load Test", "FAIL", ", ".join(reasons))
-    elif advisory_misses > 0:
+    elif advisory_misses > 0 or no_targets > 0:
         suite = SuiteSummary(
             "k6 Smoke Load Test",
             "WARN",
-            f"{total_thresholds}/{total_thresholds} thresholds passed, {advisory_misses} latency target miss(es) (advisory)",
+            f"{total_thresholds}/{total_thresholds} thresholds passed, {advisory_misses} latency target miss(es), {no_targets} missing target(s) (advisory)",
         )
     else:
         suite = SuiteSummary(
@@ -699,6 +802,7 @@ def aggregate_performance_summary(
     python_json: Path | None = None,
     python_baseline_json: Path | None = None,
     db_json: Path | None = None,
+    db_baseline_json: Path | None = None,
     k6_json: Path | None = None,
     k6_baseline_json: Path | None = None,
     nextjs_json: Path | None = None,
@@ -719,6 +823,7 @@ def aggregate_performance_summary(
     py_data = _load_json(python_json)
     py_base = _load_json(python_baseline_json)
     db_data = _load_json(db_json)
+    db_baseline_data = _load_json(db_baseline_json)
     k6_data = _load_json(k6_json)
     k6_baseline_data = _load_json(k6_baseline_json)
     nextjs_data = _load_json(nextjs_json)
@@ -733,12 +838,15 @@ def aggregate_performance_summary(
         db_data,
         targets_clean,
         fail_on_target_miss=fail_on_target_miss,
+        db_baseline=db_baseline_data,
         job_status=db_status,
     )
     k6_suite, k6_lines = _evaluate_k6_suite(
         k6_data,
         targets_clean,
         fail_on_target_miss=fail_on_target_miss,
+        k6_baseline=k6_baseline_data,
+        max_regression_pct=max_regression_pct,
         job_status=k6_status,
     )
 
@@ -809,6 +917,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--python-json", type=Path, default=None)
     parser.add_argument("--python-baseline-json", type=Path, default=None)
     parser.add_argument("--db-json", type=Path, default=None)
+    parser.add_argument("--db-baseline-json", type=Path, default=None)
     parser.add_argument("--k6-json", type=Path, default=None)
     parser.add_argument("--k6-baseline-json", type=Path, default=None)
     parser.add_argument("--nextjs-json", type=Path, default=None)
@@ -847,6 +956,7 @@ def main(argv: list[str] | None = None) -> int:
         python_json=args.python_json,
         python_baseline_json=args.python_baseline_json,
         db_json=args.db_json,
+        db_baseline_json=args.db_baseline_json,
         k6_json=args.k6_json,
         k6_baseline_json=args.k6_baseline_json,
         nextjs_json=args.nextjs_json,

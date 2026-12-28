@@ -23,11 +23,6 @@ runs:
       with:
         install-dependencies: 'false'
 
-    - uses: ./.github/actions/setup-db
-      with:
-        database: outcometrik_perf
-        django-debug: 'false'
-
     - name: Download main baseline artifact
       if: inputs.baseline_run_id != ''
       uses: actions/download-artifact@v7

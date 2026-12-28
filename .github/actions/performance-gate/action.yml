@@ -44,10 +44,11 @@ runs:
             ? String(inputs.fail_on_regression ?? 'true')
             : 'true';
           const failOnTargetMiss = eventName === 'workflow_dispatch'
-            ? String(inputs.fail_on_target_miss ?? 'false')
-            : 'false';
+            ? String(inputs.fail_on_target_miss ?? 'true')
+            : 'true';
           const isMainBaselineRun =
             eventName === 'schedule' ||
+            (eventName === 'push' && context.ref === 'refs/heads/main') ||
             (eventName === 'workflow_dispatch' && context.ref === 'refs/heads/main');
 
           core.setOutput('run_k6_smoke', runK6);
