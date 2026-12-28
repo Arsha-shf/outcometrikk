@@ -122,62 +122,72 @@ export function StudentsTab({
         <DialogContent
           variant="drawer-right"
           size="lg"
-          className="w-full max-w-full content-start overflow-y-auto sm:max-w-lg"
+          className="max-h-dvh w-full max-w-full gap-0 overflow-y-auto p-0 sm:max-w-xl"
         >
-          <DialogHeader>
-            <DialogTitle>Student preview</DialogTitle>
-            <DialogDescription>
-              Student details and recent grade activity for {offering.label}.
-            </DialogDescription>
-          </DialogHeader>
           {selected && (
-            <div className="space-y-4">
-              <StudentPreviewCard
-                name={selected.name}
-                email={selected.email}
-                studentNumber={selected.student_number}
-                eligibility={selected.eligibility}
-                summary={selected.summary}
-                assessmentCount={assessments.length}
-                latestResults={latestResults}
-              />
-              <section aria-labelledby="student-all-grades">
-                <h3
-                  id="student-all-grades"
-                  className="mb-2 text-sm font-semibold"
-                >
-                  All assessment results
-                </h3>
-                <ul className="divide-y rounded-lg border text-sm">
-                  {assessments.map((assessment) => {
-                    const grade = selectedGradesByAssessment.get(assessment.id);
-                    return (
-                      <li
-                        key={assessment.id}
-                        className="flex justify-between gap-3 px-3 py-2"
-                      >
-                        <span>{assessment.title}</span>
-                        <span className="shrink-0 font-mono tabular-nums">
-                          {formatGradeCell(grade, assessment.points_possible)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-              {selected.student_id !== undefined && (
-                <CourseScores
-                  offeringId={offering.id}
-                  studentId={selected.student_id}
+            <div className="flex min-h-full flex-col">
+              <div className="border-b px-6 py-5">
+                <DialogHeader>
+                  <DialogTitle>{selected.name}</DialogTitle>
+                  <DialogDescription>
+                    Student details and grade activity · {offering.label}
+                  </DialogDescription>
+                </DialogHeader>
+              </div>
+              <div className="flex-1 space-y-6 px-6 py-6">
+                <StudentPreviewCard
+                  name={selected.name}
+                  email={selected.email}
+                  studentNumber={selected.student_number}
+                  eligibility={selected.eligibility}
+                  summary={selected.summary}
+                  assessmentCount={assessments.length}
+                  latestResults={latestResults}
                 />
-              )}
-              <Button asChild size="sm">
-                <Link
-                  href={`/instructor/gradebook?offering=${encodeURIComponent(offering.id)}`}
+                <section
+                  aria-labelledby="student-all-grades"
+                  className="flex flex-col gap-2"
                 >
-                  Open full gradebook
-                </Link>
-              </Button>
+                  <h3 id="student-all-grades" className="text-sm font-semibold">
+                    Assessment results
+                  </h3>
+                  <ul className="overflow-hidden rounded-lg border bg-muted/20 text-sm">
+                    {assessments.map((assessment) => {
+                      const grade = selectedGradesByAssessment.get(
+                        assessment.id,
+                      );
+                      return (
+                        <li
+                          key={assessment.id}
+                          className="flex items-center justify-between gap-3 border-b px-3 py-2.5 last:border-b-0"
+                        >
+                          <span className="min-w-0 truncate">
+                            {assessment.title}
+                          </span>
+                          <span className="shrink-0 font-mono tabular-nums">
+                            {formatGradeCell(grade, assessment.points_possible)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+                {selected.student_id !== undefined && (
+                  <CourseScores
+                    offeringId={offering.id}
+                    studentId={selected.student_id}
+                  />
+                )}
+              </div>
+              <div className="border-t bg-muted/20 px-6 py-4">
+                <Button asChild className="w-full">
+                  <Link
+                    href={`/instructor/gradebook?offering=${encodeURIComponent(offering.id)}`}
+                  >
+                    Open full gradebook
+                  </Link>
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>

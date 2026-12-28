@@ -15,13 +15,12 @@ import {
 import {
   Avatar,
   AvatarFallback,
-  Badge,
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
-  RecordStateBadge,
 } from '@outcometrik/ui';
 import type { InstructorOffering } from '../workspace/api';
+import { StudentIdentityBlock } from '../workspace/course/student-preview-card';
 import type { ApprovedAssessment, GradeRecord } from './api';
 import { isDraftDirty, stateLabel, type GradeDraft } from './gradebook-math';
 
@@ -164,36 +163,14 @@ export function StudentRowPreview({
         className="w-80 overflow-hidden bg-[var(--surface-tray,var(--muted))]/85 p-1 backdrop-blur-sm"
       >
         <div className="rounded-[calc(var(--radius-xl,14px)-4px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] p-3 shadow-[var(--elevation-raised)]">
-          {/* Header: Identity + Status */}
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Avatar className="size-8 shrink-0">
-                <AvatarFallback className="bg-[var(--accent-soft)] text-xs font-semibold text-[var(--accent-primary)]">
-                  {studentInitials(student.name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <p className="truncate text-sm leading-tight font-semibold text-foreground">
-                  {student.name}
-                </p>
-                <p className="tabular-mono mt-0.5 text-[11px] text-muted-foreground">
-                  {shortKey(student.enrollment_id)}
-                </p>
-              </div>
-            </div>
-            {student.status === 'withdrawn' ? (
-              <RecordStateBadge state="withdrawn" className="shrink-0" />
-            ) : (
-              <Badge
-                variant={
-                  student.status === 'enrolled' ? 'success' : 'secondary'
-                }
-                className="shrink-0"
-              >
-                {student.status}
-              </Badge>
-            )}
-          </div>
+          {/* Shared student identity treatment used by the course drawer. */}
+          <StudentIdentityBlock
+            name={student.name}
+            email={student.email}
+            studentNumber={shortKey(student.enrollment_id)}
+            status={student.status}
+            compact
+          />
 
           {/* Progress summary */}
           <div className="mt-3 space-y-1.5">

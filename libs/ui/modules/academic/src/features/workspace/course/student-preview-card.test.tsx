@@ -34,8 +34,10 @@ describe('StudentPreviewCard', () => {
     expect(markup).toContain('ada.li@acibadem.edu.tr');
     expect(markup).toContain('2024001');
     expect(markup).toContain('Enrolled');
-    expect(markup).toContain('8 scored');
-    expect(markup).toContain('1 absent');
+    expect(markup).toContain('Scored');
+    expect(markup).toContain('>8<');
+    expect(markup).toContain('Absent');
+    expect(markup).toContain('>1<');
     expect(markup).toContain('Final project');
     expect(markup).toContain('92 of 100');
   });
