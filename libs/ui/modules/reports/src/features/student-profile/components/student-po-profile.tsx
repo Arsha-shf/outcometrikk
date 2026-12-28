@@ -33,13 +33,15 @@ import type { StudentPublication } from '../types';
 import { StudentEvidenceDrawer } from './student-evidence-drawer';
 import { StudentPoAttainmentChart } from './student-po-bar-chart';
 import { StudentPOProfileHeader } from './student-po-profile-header';
+import { StudentPOOverview } from './student-po-overview';
 import { StudentPOProfileTable } from './student-po-profile-table';
 import {
   comparableSnapshots,
   StudentSnapshotCompare,
 } from './student-snapshot-compare';
+import type { StudentPOProfileItem } from '../types';
 
-type ProfileView = 'chart' | 'table';
+type ProfileView = 'chart' | 'table' | 'map';
 const StudentProfileQuery = createQueryState({
   formatError: studentProfileErrorMessage,
 });
@@ -51,6 +53,11 @@ const EMPTY_PUBLICATIONS: StudentPublication[] = [];
 export interface StudentPOProfileProps {
   /** Optional slot receiving the active publication ID (e.g. for wiring ExportPanel). */
   renderActions?: (publicationId: string | null) => ReactNode;
+  /** Optional student outcome map, composed by the app from this publication's own items. */
+  renderMap?: (
+    items: readonly StudentPOProfileItem[],
+    offeringLabel: string | null,
+  ) => ReactNode;
   /** Optional callback notified whenever the selected publication changes. */
   onSelectedPublicationChange?: (publicationId: string | null) => void;
   /** Optional PO code whose evidence drawer is open on first render (deep links, tests). */
@@ -61,6 +68,7 @@ export interface StudentPOProfileProps {
 
 export function StudentPOProfile({
   renderActions,
+  renderMap,
   onSelectedPublicationChange,
   initialExpandedCode = null,
   initialView = 'chart',
@@ -253,52 +261,85 @@ export function StudentPOProfile({
                     </StudentScoresQuery.Error>
                     <StudentScoresQuery.Ready>
                       {() => (
-                        <Tabs
-                          value={view}
-                          onValueChange={(value) => {
-                            if (value === 'chart' || value === 'table') {
-                              setView(value);
-                            }
-                          }}
-                        >
-                          <TabsList aria-label="Profile view">
-                            <TabsTrigger value="chart">Chart view</TabsTrigger>
-                            <TabsTrigger value="table">
-                              Data table view
-                            </TabsTrigger>
-                          </TabsList>
-                          <TabsContent value="chart" className="space-y-3">
-                            <StudentSnapshotCompare
-                              options={comparable}
-                              value={compareId}
-                              onChange={setCompareId}
-                              failed={Boolean(compared) && compareQuery.isError}
-                            />
-                            <StudentPoAttainmentChart
-                              items={profileItems}
-                              measuredCount={measuredCount ?? 0}
-                              threshold={activePublication.attainment_threshold}
-                              onInspect={openEvidence}
-                              compare={
-                                compared && compareQuery.data
-                                  ? {
-                                      items: compareQuery.data.items,
-                                      label: `Series v${compared.series_version}`,
-                                    }
-                                  : undefined
+                        <div className="flex flex-col gap-6">
+                          <StudentPOOverview
+                            items={profileItems}
+                            threshold={activePublication.attainment_threshold}
+                            onInspect={openEvidence}
+                          />
+                          <Tabs
+                            value={view}
+                            onValueChange={(value) => {
+                              if (
+                                value === 'chart' ||
+                                value === 'table' ||
+                                value === 'map'
+                              ) {
+                                setView(value);
                               }
-                            />
-                          </TabsContent>
-                          <TabsContent value="table">
-                            <StudentPOProfileTable
-                              items={profileItems}
-                              seriesVersion={activePublication.series_version}
-                              poSetVersion={activePublication.po_set_version}
-                              measuredCount={measuredCount ?? 0}
-                              onInspect={openEvidence}
-                            />
-                          </TabsContent>
-                        </Tabs>
+                            }}
+                          >
+                            <TabsList
+                              aria-label="Profile view"
+                              className="h-auto max-w-full flex-wrap"
+                            >
+                              <TabsTrigger value="chart">
+                                Chart view
+                              </TabsTrigger>
+                              <TabsTrigger value="table">
+                                Data table view
+                              </TabsTrigger>
+                              {renderMap && (
+                                <TabsTrigger value="map">
+                                  Outcome map
+                                </TabsTrigger>
+                              )}
+                            </TabsList>
+                            <TabsContent value="chart" className="space-y-3">
+                              <StudentSnapshotCompare
+                                options={comparable}
+                                value={compareId}
+                                onChange={setCompareId}
+                                failed={
+                                  Boolean(compared) && compareQuery.isError
+                                }
+                              />
+                              <StudentPoAttainmentChart
+                                items={profileItems}
+                                measuredCount={measuredCount ?? 0}
+                                threshold={
+                                  activePublication.attainment_threshold
+                                }
+                                onInspect={openEvidence}
+                                compare={
+                                  compared && compareQuery.data
+                                    ? {
+                                        items: compareQuery.data.items,
+                                        label: `Series v${compared.series_version}`,
+                                      }
+                                    : undefined
+                                }
+                              />
+                            </TabsContent>
+                            <TabsContent value="table">
+                              <StudentPOProfileTable
+                                items={profileItems}
+                                seriesVersion={activePublication.series_version}
+                                poSetVersion={activePublication.po_set_version}
+                                measuredCount={measuredCount ?? 0}
+                                onInspect={openEvidence}
+                              />
+                            </TabsContent>
+                            {renderMap && (
+                              <TabsContent value="map">
+                                {renderMap(
+                                  profileItems,
+                                  activePublication.offering_label,
+                                )}
+                              </TabsContent>
+                            )}
+                          </Tabs>
+                        </div>
                       )}
                     </StudentScoresQuery.Ready>
                   </StudentScoresQuery>

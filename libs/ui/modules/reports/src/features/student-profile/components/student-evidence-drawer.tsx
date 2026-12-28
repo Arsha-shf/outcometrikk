@@ -45,8 +45,7 @@ export function StudentEvidenceDrawer({
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>{`${item.code} evidence trace`}</DialogTitle>
           <DialogDescription>
-            Immutable publication chain: courses → learning outcomes →
-            assessments.
+            From this score down to your raw grades, as published.
           </DialogDescription>
         </DialogHeader>
         <EvidenceDrillDown item={item} publication={publication} />

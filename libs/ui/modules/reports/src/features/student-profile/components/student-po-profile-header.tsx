@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
   Field,
-  FieldDescription,
   FieldLabel,
   NativeSelect,
   NativeSelectOption,
@@ -44,18 +43,14 @@ export const StudentPOProfileHeader = memo(function StudentPOProfileHeader({
     <CardHeader className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <CardTitle>
-            <h2 id={headingId} className="text-section-title">
-              Program Outcome profile (PO1–PO11)
-            </h2>
+          <CardTitle className="sr-only">
+            <h2 id={headingId}>Program Outcome profile (PO1–PO11)</h2>
           </CardTitle>
           <CardDescription>
-            Immutable published attainment across all 11 program outcomes.
-            Unassessed outcomes appear as &ldquo;— Not assessed&rdquo;, never
-            zero.
+            Official results, frozen at the moment your program published them.
           </CardDescription>
         </div>
-        <Badge variant={publication.stale ? 'destructive' : 'default'}>
+        <Badge variant={publication.stale ? 'secondary' : 'default'}>
           {freshnessLabel(publication)}
         </Badge>
       </div>
@@ -73,60 +68,64 @@ export const StudentPOProfileHeader = memo(function StudentPOProfileHeader({
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <FieldDescription>
-          Switch between your historical published snapshots without altering
-          immutable records.
-        </FieldDescription>
       </Field>
 
-      <dl className="grid gap-3 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <div>
-          <dt className="text-muted-foreground">PO-set version</dt>
-          <dd className="mt-0.5 font-medium">{`v${publication.po_set_version}`}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Series version</dt>
-          <dd className="mt-0.5 font-medium">{`v${publication.series_version}`}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Published at</dt>
-          <dd className="mt-0.5 font-medium">
-            {formatPublishedTimestamp(publication.published_at)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Manifest hash</dt>
-          <dd
-            className="mt-0.5 font-mono font-medium"
-            title={publication.input_hash ?? undefined}
-          >
-            {shortHash(publication.input_hash)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Rounding policy</dt>
-          <dd className="mt-0.5 font-mono font-medium">
-            {publication.rounding_policy ?? '—'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Measured POs</dt>
-          <dd className="mt-0.5 font-medium">
-            {measuredCount === null ? '—' : `${measuredCount} / ${totalCount}`}
-          </dd>
-        </div>
-      </dl>
-
       {publication.stale && (
-        <Alert variant="destructive" role="status">
+        <Alert role="status">
           <AlertTitle>Republication pending</AlertTitle>
           <AlertDescription>
-            Source grades or syllabus mappings changed after this snapshot was
-            published. Historical scores and evidence below remain unchanged
-            until a new snapshot is published.
+            Grades or course mappings changed after this was published. These
+            scores stay as they are until your program publishes again.
           </AlertDescription>
         </Alert>
       )}
+
+      <details className="text-sm">
+        <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground hover:text-foreground">
+          Publication details
+        </summary>
+        <div className="mt-2">
+          <dl className="grid gap-3 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <div>
+              <dt className="text-muted-foreground">PO-set version</dt>
+              <dd className="mt-0.5 font-medium">{`v${publication.po_set_version}`}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Series version</dt>
+              <dd className="mt-0.5 font-medium">{`v${publication.series_version}`}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Published at</dt>
+              <dd className="mt-0.5 font-medium">
+                {formatPublishedTimestamp(publication.published_at)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Manifest hash</dt>
+              <dd
+                className="mt-0.5 font-mono font-medium"
+                title={publication.input_hash ?? undefined}
+              >
+                {shortHash(publication.input_hash)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Rounding policy</dt>
+              <dd className="mt-0.5 font-mono font-medium">
+                {publication.rounding_policy ?? '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Measured POs</dt>
+              <dd className="mt-0.5 font-medium">
+                {measuredCount === null
+                  ? '—'
+                  : `${measuredCount} / ${totalCount}`}
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </details>
     </CardHeader>
   );
 });

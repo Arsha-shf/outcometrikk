@@ -209,9 +209,12 @@ export function RoleWorkspaceShell({
     },
   });
 
-  const redirectTarget = session.isSuccess
-    ? getUnauthorizedRedirect(session.data, role, currentPath)
-    : null;
+  // Signing out redirects itself; the guard must not add ?next= on top of it.
+  const signingOut = logout.isPending || logout.isSuccess;
+  const redirectTarget =
+    session.isSuccess && !signingOut
+      ? getUnauthorizedRedirect(session.data, role, currentPath)
+      : null;
 
   React.useEffect(() => {
     if (!redirectTarget) return;

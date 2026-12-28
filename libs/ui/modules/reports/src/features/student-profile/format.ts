@@ -16,7 +16,10 @@ export function formatAcademicTerm(label: string | null): string | null {
 }
 
 export function formatScopeLabel(
-  pub: Pick<StudentPublication, 'scope_kind' | 'offering_label' | 'program_code'>,
+  pub: Pick<
+    StudentPublication,
+    'scope_kind' | 'offering_label' | 'program_code'
+  >,
 ): string {
   return pub.scope_kind === 'offering'
     ? (pub.offering_label ?? 'Course offering')
@@ -52,4 +55,17 @@ export function freshnessLabel(pub: Pick<StudentPublication, 'stale'>): string {
 export function shortHash(hash: string | null): string {
   if (!hash) return '—';
   return hash.length > 12 ? `${hash.slice(0, 12)}…` : hash;
+}
+
+/** Readable version of a frozen decimal; the exact text stays available beside it. */
+export function shortDecimal(raw: string | null | undefined): string {
+  const text = raw?.trim();
+  if (!text) return '—';
+  return /\.\d{3,}$/.test(text) ? Number(text).toFixed(2) : text;
+}
+
+/** "not_assessed" -> "Not assessed". */
+export function gradeStateLabel(state: string): string {
+  const text = state.replace(/_/g, ' ').trim();
+  return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 }

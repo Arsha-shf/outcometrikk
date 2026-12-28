@@ -1,66 +1,72 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-test('shows available API and keyboard navigation', async ({ page }) => {
-  await page.route('**/api/health/status', (route) =>
-    route.fulfill({ json: { status: 'ok' } }),
-  );
+const session = (user: object | null, roles: object[] = []) => ({
+  user,
+  scopes: [],
+  roles,
+});
+const mockSession = (page: Page, json: object) =>
+  page.route('**/api/auth/session/', (route) => route.fulfill({ json }));
+
+test('signed out: shows the story and an entry point per role', async ({
+  page,
+}) => {
+  await mockSession(page, session(null));
   await page.goto('/');
   await expect(
-    page.getByRole('heading', { name: 'Outcometrik' }),
+    page.getByRole('heading', { name: 'Outcometrik', level: 1 }),
   ).toBeVisible();
-  await expect(page.locator('#status').getByRole('status')).toHaveText(
-    'API available',
+  await expect(
+    page.getByRole('heading', {
+      name: 'How one grade becomes an outcome score',
+    }),
+  ).toBeVisible();
+  const roles = page.locator('#roles');
+  await expect(roles.getByRole('link')).toHaveCount(4);
+  await expect(roles.getByRole('link', { name: /^Student/ })).toHaveAttribute(
+    'href',
+    '/login?next=%2Fstudent',
   );
+});
+
+test('signed in: only assigned workspaces open', async ({ page }) => {
+  await mockSession(
+    page,
+    session(
+      {
+        id: 7,
+        username: 'deniz',
+        email: 'deniz@example.edu',
+        first_name: 'Deniz',
+        last_name: 'Aydın',
+        is_active: true,
+      },
+      [
+        {
+          role: 'student',
+          scope: {
+            id: 'o1',
+            kind: 'offering',
+            label: 'CSE 311',
+            parent_id: null,
+          },
+        },
+      ],
+    ),
+  );
+  await page.goto('/');
+  const roles = page.locator('#roles');
+  await expect(roles.getByRole('link')).toHaveCount(1);
+  await expect(roles.getByRole('link')).toHaveAttribute('href', '/student');
+  await expect(roles.getByText('Not assigned')).toHaveCount(3);
+});
+
+test('supports keyboard navigation', async ({ page }) => {
+  await page.goto('/');
   await page.keyboard.press('Tab');
   await expect(
     page.getByRole('link', { name: 'Skip to main content' }),
   ).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
-});
-for (const status of [401, 403, 400, 409, 503]) {
-  test(`handles HTTP ${status} and recovers on retry`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.route('**/api/health/status', (route) =>
-      route.fulfill({ status, json: { detail: 'error' } }),
-    );
-    await page.goto('/');
-    await expect(page.locator('#status').getByRole('status')).not.toHaveText(
-      'Checking API availability…',
-    );
-    await expect(
-      page.getByRole('button', { name: 'Check again' }),
-    ).toBeEnabled();
-    await page.route('**/api/health/status', (route) =>
-      route.fulfill({ json: { status: 'ok' } }),
-    );
-    await page.getByRole('button', { name: 'Check again' }).click();
-    await expect(page.locator('#status').getByRole('status')).toHaveText(
-      'API available',
-    );
-    expect(errors).toEqual([]);
-  });
-}
-test('shows loading, empty workspace, and network failure', async ({
-  page,
-}) => {
-  await page.route('**/api/health/status', () => {});
-  await page.goto('/');
-  await expect(page.locator('#status').getByRole('status')).toHaveText(
-    'Checking API availability…',
-  );
-  await expect(page.getByRole('button', { name: 'Checking…' })).toBeDisabled();
-  await expect(
-    page.getByRole('heading', { name: 'Choose a dashboard to get started.' }),
-  ).toBeVisible();
-  await expect(
-    page.getByText('Sign in to see the dashboards assigned to your account.'),
-  ).toBeVisible();
-  await page.unrouteAll({ behavior: 'ignoreErrors' });
-  await page.route('**/api/health/status', (route) => route.abort());
-  await page.reload();
-  await expect(page.locator('#status').getByRole('status')).toHaveText(
-    'API unavailable. Please try again.',
-  );
 });

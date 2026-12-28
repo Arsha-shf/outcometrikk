@@ -16,7 +16,7 @@ export default function StudentPage() {
       <PageHeader
         titleId="student-profile-title"
         title="Program Outcome profile"
-        description="Inspect your published PO1–PO11 attainment scores and supporting evidence across courses."
+        description="Where you stand on PO1–PO11, and the grades behind every score."
       />
       <StudentDashboard>
         <StudentOutcomesSection />

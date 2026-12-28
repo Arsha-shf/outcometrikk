@@ -1,5 +1,6 @@
 'use client';
 
+import { StudentOutcomeMap } from '@outcometrik/academic';
 import { ExportPanel, StudentPOProfile } from '@outcometrik/reports';
 
 export function StudentOutcomesSection() {
@@ -7,6 +8,9 @@ export function StudentOutcomesSection() {
     <StudentPOProfile
       renderActions={(publicationId) => (
         <ExportPanel scope="student" publicationId={publicationId} />
+      )}
+      renderMap={(items, offeringLabel) => (
+        <StudentOutcomeMap outcomes={items} offeringLabel={offeringLabel} />
       )}
     />
   );

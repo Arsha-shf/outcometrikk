@@ -220,6 +220,25 @@ test('student reviews PO profile, evidence trace, and table view', async ({
   expect(errors).toEqual([]);
 });
 
+test('student sees highlights and their own outcome map on a phone', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockStudent(page);
+  await page.goto('/student');
+
+  await expect(
+    page.getByRole('heading', {
+      name: 'Your one assessed outcome meets the 60 target',
+    }),
+  ).toBeVisible();
+  await page.getByRole('tab', { name: 'Outcome map' }).click();
+  await expect(page.getByText('Your grade: 43 / 50')).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
 test('student reports list manifest hashes and exports', async ({ page }) => {
   await mockStudent(page);
   const response = await page.goto('/student/reports');

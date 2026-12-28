@@ -9,6 +9,7 @@ import type {
   StudentPOProfileItem,
   StudentPublication,
 } from '../types';
+import { gradeStateLabel, shortDecimal } from '../format';
 
 export function statusBadgeVariant(
   status: OutcomeScoreStatus,
@@ -19,10 +20,13 @@ export function statusBadgeVariant(
   return 'outline';
 }
 
-/** Frozen decimal exactly as published. Use for intermediate evidence values. */
-function formatExactDecimal(raw: string | null | undefined): string {
-  if (raw === null || raw === undefined || raw.trim() === '') return '—';
-  return raw.trim();
+/** Rounded for reading, with the frozen value one tap or hover away. */
+function Score({ raw }: { raw: string | null | undefined }) {
+  return (
+    <span className="tabular-nums" title={raw ?? undefined}>
+      {shortDecimal(raw)}
+    </span>
+  );
 }
 
 const AssessmentBreakdownList = memo(function AssessmentBreakdownList({
@@ -38,45 +42,36 @@ const AssessmentBreakdownList = memo(function AssessmentBreakdownList({
     );
   }
   return (
-    <div className="mt-2 flex flex-col gap-1.5 border-l-2 border-border pl-3">
-      <p className="text-[11px] font-semibold tracking-wide text-muted-foreground">
+    <div className="mt-2">
+      <p className="text-xs text-muted-foreground">
         Level 1 · Assessments → LO
-        <span className="ml-2 font-mono font-normal">
-          normalized = (points_earned ÷ points_possible) × 100
-        </span>
       </p>
-      <ul className="flex flex-col gap-1.5 text-xs">
+      <ul className="divide-y">
         {assessments.map((asmt, idx) => (
           <li
             key={`${asmt.assessment_code}-${idx}`}
-            className="flex flex-wrap items-center justify-between gap-2"
+            className="flex items-center justify-between gap-3 py-2"
           >
-            <div>
-              <span className="font-medium">{asmt.assessment_code}</span>
-              <span className="ml-2 text-muted-foreground">
-                {`Relative weight: ${asmt.weight}`}
+            <div className="min-w-0">
+              <span className="block text-sm font-medium break-words">
+                {asmt.assessment_code}
               </span>
-              {asmt.grade_version !== null && (
-                <span className="ml-2 text-muted-foreground">
-                  {`Grade v${asmt.grade_version}`}
-                </span>
-              )}
+              <span className="block text-xs text-muted-foreground">
+                {`Relative weight: ${asmt.weight}`}
+                {asmt.grade_version !== null &&
+                  `, Grade v${asmt.grade_version}`}
+              </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {asmt.points_earned !== null && asmt.points_possible !== null ? (
-                <span className="font-mono">
-                  {`${asmt.points_earned} / ${asmt.points_possible}`}
-                </span>
-              ) : (
-                <span>{`State: ${asmt.grade_state}`}</span>
-              )}
+            <div className="shrink-0 text-right">
+              <span className="block text-base font-semibold tabular-nums">
+                {asmt.points_earned !== null && asmt.points_possible !== null
+                  ? `${asmt.points_earned} / ${asmt.points_possible}`
+                  : gradeStateLabel(asmt.grade_state)}
+              </span>
               {asmt.normalized_score !== null && (
-                <Badge variant="outline">
-                  <span className="font-mono">
-                    {formatExactDecimal(asmt.normalized_score)}
-                  </span>
-                  <span>&nbsp;/ 100</span>
-                </Badge>
+                <span className="block text-xs text-muted-foreground">
+                  <Score raw={asmt.normalized_score} /> out of 100
+                </span>
               )}
             </div>
           </li>
@@ -88,10 +83,8 @@ const AssessmentBreakdownList = memo(function AssessmentBreakdownList({
 
 const LoBreakdownList = memo(function LoBreakdownList({
   learningOutcomes,
-  formula,
 }: {
   learningOutcomes: LoEvidenceContribution[];
-  formula: string;
 }) {
   if (learningOutcomes.length === 0) {
     return (
@@ -101,34 +94,25 @@ const LoBreakdownList = memo(function LoBreakdownList({
     );
   }
   return (
-    <div className="mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
-      <p className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-        Level 2 · Learning Outcomes → PO (weights 1–5)
-        <span className="ml-2 font-mono font-normal">{formula}</span>
+    <div className="mt-3 flex flex-col gap-2">
+      <p className="text-xs text-muted-foreground">
+        Level 2 · Learning Outcomes → PO
       </p>
       {learningOutcomes.map((lo, idx) => (
         <div
           key={`${lo.lo_code}-${lo.learning_outcome_id ?? idx}`}
-          className="rounded-md border bg-background p-2.5 text-xs"
+          className="rounded-md border-l-2 border-brand-gold pl-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-medium">
-              {lo.lo_code}
-              <span className="ml-2 font-normal text-muted-foreground">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-sm">
+              <span className="font-semibold">{lo.lo_code}</span>
+              <span className="ml-2 text-xs text-muted-foreground">
                 {`LO→PO weight: ${lo.weight}`}
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground">Exact value</span>
-              <span className="font-mono font-semibold">
-                {formatExactDecimal(lo.value)}
-              </span>
-              {lo.numerator && lo.denominator && (
-                <span className="font-mono text-muted-foreground">
-                  {`(${lo.numerator} / ${lo.denominator})`}
-                </span>
-              )}
-            </div>
+            <span className="text-base font-semibold">
+              <Score raw={lo.value} />
+            </span>
           </div>
           <AssessmentBreakdownList assessments={lo.assessment_contributions} />
         </div>
@@ -136,6 +120,94 @@ const LoBreakdownList = memo(function LoBreakdownList({
     </div>
   );
 });
+
+/** The frozen numbers behind the readable ones, for anyone who wants to check them. */
+function Calculation({
+  item,
+  publication,
+}: {
+  item: StudentPOProfileItem;
+  publication: StudentPublication;
+}) {
+  const exact = [
+    ...item.courses.flatMap((course) => [
+      [course.course_code, course.value ?? course.course_po_value],
+      ...course.lo_contributions.map((lo) => [
+        `${course.course_code} ${lo.lo_code}`,
+        lo.value &&
+          `${lo.value}${
+            lo.numerator && lo.denominator
+              ? ` (${lo.numerator} / ${lo.denominator})`
+              : ''
+          }`,
+      ]),
+    ]),
+    ...item.learningOutcomes.map((lo) => [
+      lo.lo_code,
+      lo.value &&
+        `${lo.value}${
+          lo.numerator && lo.denominator
+            ? ` (${lo.numerator} / ${lo.denominator})`
+            : ''
+        }`,
+    ]),
+  ];
+  return (
+    <details className="rounded-md border p-3 text-xs">
+      <summary className="cursor-pointer rounded-sm text-sm font-medium">
+        How this was calculated
+      </summary>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <dt className="text-muted-foreground">Formula</dt>
+          <dd className="mt-0.5 font-mono">{item.formula}</dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">Numerator / Denominator</dt>
+          <dd className="mt-0.5 font-mono break-all">
+            {item.numerator !== null && item.denominator !== null
+              ? `${item.numerator} / ${item.denominator}`
+              : '— (no positive denominator)'}
+          </dd>
+        </div>
+        {exact.map(([label, value], idx) => (
+          <div key={`${label}-${idx}`}>
+            <dt className="text-muted-foreground">{`${label}, exact value`}</dt>
+            <dd className="mt-0.5 font-mono break-all">{value ?? '—'}</dd>
+          </div>
+        ))}
+        <div className="sm:col-span-2">
+          <dt className="text-muted-foreground">Source revisions</dt>
+          <dd className="mt-0.5">
+            {[
+              `PO set v${publication.po_set_version}`,
+              `Publication v${publication.series_version}`,
+              ...item.sourceRevisions,
+            ].join(', ')}
+          </dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-muted-foreground">Frozen manifest hash</dt>
+          <dd className="mt-0.5">
+            <code className="font-mono break-all">
+              {publication.input_hash ?? '—'}
+            </code>
+          </dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-muted-foreground">Rounding policy</dt>
+          <dd className="mt-0.5 font-mono">
+            {publication.rounding_policy ?? '—'}
+          </dd>
+          <dd className="mt-0.5 text-muted-foreground">
+            Only the headline score is rounded by the policy. Other scores are
+            shortened on screen and listed here exactly as frozen.
+          </dd>
+        </div>
+      </dl>
+    </details>
+  );
+}
 
 export const EvidenceDrillDown = memo(function EvidenceDrillDown({
   item,
@@ -148,130 +220,67 @@ export const EvidenceDrillDown = memo(function EvidenceDrillDown({
   const hasLos = item.learningOutcomes.length > 0;
 
   return (
-    <div className="flex flex-col gap-4 text-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">
-            {item.code}
-            {item.label ? ` — ${item.label}` : ''}
-          </h3>
+    <div className="flex min-w-0 flex-col gap-4 text-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-semibold">{item.label || item.code}</h3>
+          <p className="text-xs text-muted-foreground">
+            {item.code}, coverage {item.coverageDisplay}
+          </p>
           {item.description && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               {item.description}
             </p>
           )}
         </div>
-        <Badge variant={statusBadgeVariant(item.status)}>
-          {item.statusLabel}
-        </Badge>
+        <div className="shrink-0 text-right">
+          <p
+            className={`text-3xl font-semibold tabular-nums ${
+              item.belowTarget ? 'text-destructive' : ''
+            }`}
+          >
+            {item.displayValue}
+          </p>
+          <Badge variant={statusBadgeVariant(item.status)}>
+            {item.value === null ? item.statusLabel : item.targetStatus}
+          </Badge>
+        </div>
       </div>
-
-      <dl className="grid gap-3 rounded-md border bg-background p-3 text-xs sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">Formula</dt>
-          <dd className="mt-0.5 font-mono font-medium">{item.formula}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Numerator / Denominator</dt>
-          <dd className="mt-0.5 font-mono font-medium">
-            {item.numerator !== null && item.denominator !== null
-              ? `${item.numerator} / ${item.denominator}`
-              : '— (no positive denominator)'}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Display score &amp; coverage</dt>
-          <dd className="mt-0.5 font-medium">
-            {`${item.displayValue} / 100 · Coverage ${item.coverageDisplay}`}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Source revisions</dt>
-          <dd className="mt-0.5 font-medium">
-            {[
-              `PO set v${publication.po_set_version}`,
-              `Publication v${publication.series_version}`,
-              ...item.sourceRevisions,
-            ].join(' · ')}
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-muted-foreground">Frozen manifest hash</dt>
-          <dd className="mt-0.5">
-            <code className="font-mono text-[11px] break-all">
-              {publication.input_hash ?? '—'}
-            </code>
-          </dd>
-        </div>
-        <div className="sm:col-span-2">
-          <dt className="text-muted-foreground">Rounding policy</dt>
-          <dd className="mt-0.5 font-mono font-medium">
-            {publication.rounding_policy ?? '—'}
-          </dd>
-          <dd className="mt-0.5 text-muted-foreground">
-            Rounding applies only to the displayed headline score.
-            Intermediate values below are shown exactly as frozen.
-          </dd>
-        </div>
-      </dl>
 
       {hasCourses && (
         <div className="flex flex-col gap-2">
-          <h4 className="text-xs font-semibold tracking-wide text-muted-foreground">
-            Level 3 · Cumulative Courses → PO (relevance weights 1–5)
+          <h4 className="text-xs text-muted-foreground">
+            Level 3 · Cumulative Courses → PO. Open a course to see its grades.
           </h4>
-          <div className="flex flex-col gap-3">
-            {item.courses.map((course, idx) => (
-              <div
-                key={`${course.course_code}-${course.offering_id}-${idx}`}
-                className="rounded-md border bg-background p-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div>
-                    <span className="font-semibold">{course.course_code}</span>
-                    {course.term && (
-                      <span className="ml-2 text-muted-foreground">
-                        {course.term}
-                      </span>
-                    )}
-                    <span className="ml-2 text-muted-foreground">
-                      {`Course→PO weight: ${course.weight}`}
-                    </span>
-                    {course.syllabus_version !== null && (
-                      <span className="ml-2 text-muted-foreground">
-                        {`Syllabus v${course.syllabus_version}`}
-                      </span>
-                    )}
-                    {course.attempt_number !== null && (
-                      <span className="ml-2 text-muted-foreground">
-                        {`Attempt #${course.attempt_number}`}
-                      </span>
-                    )}
-                  </div>
-                  <Badge variant="outline">
-                    <span>Course PO&nbsp;</span>
-                    <span className="font-mono">
-                      {formatExactDecimal(
-                        course.value ?? course.course_po_value,
-                      )}
-                    </span>
-                  </Badge>
-                </div>
-                <LoBreakdownList
-                  learningOutcomes={course.lo_contributions}
-                  formula={item.formula}
-                />
-              </div>
-            ))}
-          </div>
+          {item.courses.map((course, idx) => (
+            <details
+              key={`${course.course_code}-${course.offering_id}-${idx}`}
+              open={idx === 0}
+              className="rounded-lg border bg-card p-3"
+            >
+              <summary className="cursor-pointer rounded-sm">
+                <span className="font-semibold">{course.course_code}</span>
+                <span className="float-right text-base font-semibold">
+                  <Score raw={course.value ?? course.course_po_value} />
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {`Course→PO weight: ${course.weight}`}
+                  {course.term && `, ${course.term}`}
+                  {course.syllabus_version !== null &&
+                    `, Syllabus v${course.syllabus_version}`}
+                  {course.attempt_number !== null &&
+                    course.attempt_number > 1 &&
+                    `, Attempt #${course.attempt_number}`}
+                </span>
+              </summary>
+              <LoBreakdownList learningOutcomes={course.lo_contributions} />
+            </details>
+          ))}
         </div>
       )}
 
       {!hasCourses && hasLos && (
-        <LoBreakdownList
-          learningOutcomes={item.learningOutcomes}
-          formula={item.formula}
-        />
+        <LoBreakdownList learningOutcomes={item.learningOutcomes} />
       )}
 
       {!hasCourses && !hasLos && (
@@ -289,13 +298,15 @@ export const EvidenceDrillDown = memo(function EvidenceDrillDown({
       )}
 
       {item.exemptions.length > 0 && (
-        <div className="text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           <span className="font-medium">
             Exemptions excluded from denominator:
           </span>{' '}
           {item.exemptions.map((ex) => `${ex.label} (${ex.reason})`).join(', ')}
-        </div>
+        </p>
       )}
+
+      <Calculation item={item} publication={publication} />
     </div>
   );
 });
