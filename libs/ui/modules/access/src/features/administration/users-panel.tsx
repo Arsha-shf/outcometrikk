@@ -283,7 +283,7 @@ export function UsersPanel({
                                 .join(' ') || user.username}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {user.email || user.username}
+                              {user.email || user.username} · ID {user.id}
                             </span>
                           </div>
                         </div>

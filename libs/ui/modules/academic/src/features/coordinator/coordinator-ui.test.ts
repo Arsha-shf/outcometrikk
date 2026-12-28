@@ -35,6 +35,7 @@ vi.mock('../workspace/roster-import', () => ({
 import type { CoordinatorDashboardData } from './api';
 import { ActionQueue } from './action-queue';
 import { AttainmentChart } from './attainment-chart';
+import { describeHealth } from './helpers';
 import { CoordinatorCourseDirectory } from './course-directory';
 
 const sampleData: CoordinatorDashboardData = {
@@ -122,6 +123,12 @@ describe('Coordinator UI components', () => {
     expect(html).toContain('PO10');
     expect(html).toContain('Not assessed');
     expect(html).toContain('PO-Set v2');
+  });
+
+  it('does not count unassessed outcomes as on target', () => {
+    expect(describeHealth(sampleData)).toBe(
+      '1 of 1 assessed outcomes below the target of 60, 1 not assessed. 1 action needs you.',
+    );
   });
 
   it('preserves term parameter in ActionQueue absent deep links', () => {

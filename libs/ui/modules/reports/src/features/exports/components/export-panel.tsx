@@ -29,6 +29,8 @@ import type { ExportFormat } from '../types';
 
 export interface ExportPanelProps extends ExportTarget {
   title?: string;
+  /** Extra context about what the file will contain. */
+  note?: string;
 }
 
 const UNAVAILABLE = {
@@ -39,6 +41,7 @@ const UNAVAILABLE = {
 
 export function ExportPanel({
   title = 'Download report',
+  note,
   ...target
 }: ExportPanelProps) {
   const formatId = useId();
@@ -71,6 +74,7 @@ export function ExportPanel({
           </p>
         ) : (
           <>
+            {note && <p className="text-sm font-medium">{note}</p>}
             <div className="flex flex-wrap items-end gap-4">
               <Field className="min-w-[220px] flex-1">
                 <FieldLabel htmlFor={formatId}>File format</FieldLabel>

@@ -164,7 +164,12 @@ export function useCohortOverviewState({
 
   const handleProgramChange = useCallback(
     (nextProgramId: string) =>
-      updateFilters({ programId: nextProgramId, publicationId: '' }),
+      updateFilters({
+        programId: nextProgramId,
+        publicationId: '',
+        // A course belongs to the old program and would empty the new view.
+        courseId: '',
+      }),
     [updateFilters],
   );
   const handlePublicationChange = useCallback(

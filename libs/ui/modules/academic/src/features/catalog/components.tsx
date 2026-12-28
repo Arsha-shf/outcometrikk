@@ -118,6 +118,11 @@ export function AcademicCatalogDashboard({
 
   return (
     <section className="flex w-full flex-col gap-4">
+      {pageDefinition && (
+        <a href="/admin/academic" className="self-start text-sm underline">
+          Back to academic catalog
+        </a>
+      )}
       <PageHeader
         title={
           pageDefinition
@@ -184,8 +189,8 @@ export function AcademicCatalogDashboard({
         </AcademicQuery.Ready>
       </AcademicQuery>
       <p className="text-sm text-muted-foreground">
-        Student and instructor accounts are created in People & access. Copy the
-        account ID from the creation response when adding memberships,
+        Student and instructor accounts are created in People & access. Each
+        person’s account ID is listed there; use it when adding memberships,
         assignments, or enrollments here.
       </p>
     </section>
