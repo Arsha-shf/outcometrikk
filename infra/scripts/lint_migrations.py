@@ -25,9 +25,7 @@ def main() -> int:
         text=True,
     ).stdout.splitlines()
     migrations = [
-        Path(path)
-        for path in changed
-        if "migrations" in Path(path).parts and path.endswith(".py")
+        Path(path) for path in changed if "migrations" in Path(path).parts and path.endswith(".py")
     ]
     warnings = [warning for path in migrations for warning in migration_warnings(ROOT / path)]
     if warnings:

@@ -50,9 +50,31 @@ and abort before switching traffic on any failure. Remove startup migration only
 when that replacement gate is operational.
 
 CI scans changed migration files with `infra/scripts/lint_migrations.py --base
-<commit>`. It rejects known destructive operations and raw SQL/data operations
-requiring manual design review. This is a conservative static check, not proof of
-online safety; dynamic Python and custom migration operations require review.
-Use concurrent index operations with `atomic = False`, staged nullable columns,
-and PostgreSQL NOT VALID/VALIDATE constraints for large tables. Heavy data backfills
-belong in resumable, throttled jobs, not web startup migrations.
+<commit>`. It rejects known destructive operations, table-rewrite risks, unsafe
+locks, and raw SQL/data operations requiring manual design review. This is a
+conservative static check, not proof of online safety; dynamic Python and custom
+migration operations require review.
+Because static analysis cannot know the affected row count, the linter treats
+every data backfill as requiring resumability metadata; small backfills should
+use an explicit reviewed exception or be moved to a controlled job.
+
+Reviewed exceptions must carry a marker on the operation or its preceding line:
+
+```python
+# migration-safety: reviewed reason=expand-and-contract
+migrations.RemoveField(model_name="course", name="legacy_code")
+```
+
+`CREATE INDEX CONCURRENTLY` is accepted only when the migration declares
+`atomic = False`. `RunPython` data backfills additionally require resumability
+metadata with a positive batch size and checkpoint column:
+
+```python
+# migration-safety: reviewed reason=batched-backfill
+# migration-safety: resumable batch_size=1000 checkpoint=id
+migrations.RunPython(copy_values)
+```
+
+Use staged nullable columns and PostgreSQL NOT VALID/VALIDATE constraints for
+large tables. Heavy data backfills belong in resumable, throttled jobs, not web
+startup migrations.
