@@ -105,6 +105,56 @@
   }
 }
 
+/*
+ * Motion is feedback for something the user did: opening, switching or saving.
+ * Nothing here runs on page load. Movement stays at or under 200ms;
+ * the saved tint may linger, since it does not move.
+ */
+@keyframes ot-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+}
+
+@keyframes ot-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes ot-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes ot-saved {
+  from {
+    background-color: var(--status-success-bg);
+  }
+}
+
+/* Menus, popovers and tooltips. Expects Radix's data-state. */
+.motion-pop[data-state]:not([data-state='closed']) {
+  animation: ot-pop-in 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+.motion-pop[data-state='closed'] {
+  animation: ot-pop-out 100ms ease-in;
+}
+
+/* Content the user just asked for: a row's evidence, a side panel. */
+.motion-reveal {
+  animation: ot-reveal 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* A cell whose value was just saved. */
+.motion-saved {
+  animation: ot-saved 900ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

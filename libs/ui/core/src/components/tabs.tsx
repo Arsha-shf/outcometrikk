@@ -29,7 +29,7 @@ export function Tabs({
 }
 
 export const tabsListVariants = cva(
-  'group/tabs-list inline-flex w-fit items-center justify-center gap-0.5 rounded-[var(--radius-input,6px)] p-0.5 text-muted-foreground group-data-[orientation=horizontal]/tabs:h-[var(--control-h,2.125rem)] group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none',
+  'group/tabs-list inline-flex w-fit max-w-full items-center justify-start gap-0.5 overflow-x-auto [scrollbar-width:none] rounded-[var(--radius-input,6px)] p-0.5 text-muted-foreground group-data-[orientation=horizontal]/tabs:h-[var(--control-h,2.125rem)] group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none',
   {
     variants: {
       variant: {
@@ -91,7 +91,7 @@ export function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn('flex-1 text-sm outline-none', className)}
+      className={cn('motion-reveal flex-1 text-sm outline-none', className)}
       {...props}
     />
   );

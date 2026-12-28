@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { RecordStateBadge, cn } from '@outcometrik/ui';
+import { RecordStateBadge, StatusDot, cn } from '@outcometrik/ui';
+import { freshnessLabel } from './student-profile/format';
 
 export function MeasuredZeroTag({
   value = '0.0',
@@ -20,6 +21,19 @@ export function StaleTag({
   ...props
 }: React.ComponentProps<'span'> & { label?: string }) {
   return <RecordStateBadge state="stale" label={label} {...props} />;
+}
+
+/** One look for a published snapshot's freshness, wherever it is listed. */
+export function FreshnessTag({
+  publication,
+}: {
+  publication: { stale: boolean };
+}) {
+  return publication.stale ? (
+    <StaleTag label={freshnessLabel(publication)} />
+  ) : (
+    <StatusDot variant="success" label={freshnessLabel(publication)} />
+  );
 }
 
 export function NotAssessedText({

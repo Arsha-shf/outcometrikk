@@ -17,6 +17,12 @@ interface Props {
   sources: CourseSource[];
   averages: Map<string, string>;
   onSelect: (id: string | null) => void;
+  /** Lowest-scoring direct input, when class averages are on. */
+  weakest?: { name: string; mean: number; node: MapNode } | null;
+  /** The figure under the title is a published program mean, not a provisional average. */
+  isPublished?: boolean;
+  /** Set on the coordinator's map, whose links stay inside the coordinator workspace. */
+  coordinatorProgramId?: string;
 }
 
 function Feeds({ id, ...props }: Omit<Props, 'node'> & { id: string }) {
@@ -53,7 +59,16 @@ function Feeds({ id, ...props }: Omit<Props, 'node'> & { id: string }) {
 }
 
 export function DetailPanel(props: Props) {
-  const { node, graph, sources, averages, onSelect } = props;
+  const {
+    node,
+    graph,
+    sources,
+    averages,
+    onSelect,
+    weakest,
+    isPublished = false,
+    coordinatorProgramId,
+  } = props;
   const feedsInto = graph.edges.filter((e) => e.source === node.id);
   const courses = sources.filter((s) =>
     node.kind === 'po'
@@ -68,7 +83,7 @@ export function DetailPanel(props: Props) {
     <aside
       aria-label="Evidence"
       aria-live="polite"
-      className="min-w-0 space-y-4 rounded-lg border bg-card p-4"
+      className="motion-reveal min-w-0 space-y-4 rounded-lg border bg-card p-4"
     >
       <header className="flex items-start justify-between gap-2">
         <div>
@@ -77,7 +92,10 @@ export function DetailPanel(props: Props) {
           </p>
           <h3 className="text-section-title">{nodeName(node)}</h3>
           {averages.get(node.id) && (
-            <p className="text-sm tabular-nums">{averages.get(node.id)}</p>
+            <p className="text-sm tabular-nums">
+              {isPublished && 'Published mean '}
+              {averages.get(node.id)}
+            </p>
           )}
         </div>
         <Button
@@ -93,6 +111,19 @@ export function DetailPanel(props: Props) {
       {node.kind !== 'assessment' && (
         <section>
           <h4 className="text-sm font-semibold">Built from</h4>
+          {weakest && (
+            <p className="mb-2 text-sm">
+              Lowest input:{' '}
+              <button
+                type="button"
+                className="font-semibold underline underline-offset-4"
+                onClick={() => onSelect(weakest.node.id)}
+              >
+                {weakest.name}
+              </button>
+              , class average {weakest.mean.toFixed(1)}.
+            </p>
+          )}
           {graph.edges.some((e) => e.target === node.id) ? (
             <Feeds id={node.id} {...props} />
           ) : (
@@ -149,18 +180,32 @@ export function DetailPanel(props: Props) {
                     : ', no course weight set')}
               </p>
               <p className="flex flex-wrap gap-3">
-                <Link
-                  className="underline"
-                  href={`/instructor/courses/${s.offeringId}?tab=mapping`}
-                >
-                  Mapping studio
-                </Link>
-                <Link
-                  className="underline"
-                  href={`/instructor/courses/${s.offeringId}?tab=gradebook`}
-                >
-                  Gradebook
-                </Link>
+                {(coordinatorProgramId
+                  ? [
+                      [
+                        'Course status',
+                        `/coordinator/courses?${new URLSearchParams({ program: coordinatorProgramId, q: s.course })}`,
+                      ],
+                      [
+                        'Mapping weights',
+                        `/coordinator/approvals?${new URLSearchParams({ program: coordinatorProgramId })}#course-po-weights`,
+                      ],
+                    ]
+                  : [
+                      [
+                        'Mapping studio',
+                        `/instructor/courses/${s.offeringId}/mapping`,
+                      ],
+                      [
+                        'Gradebook',
+                        `/instructor/courses/${s.offeringId}?tab=gradebook`,
+                      ],
+                    ]
+                ).map(([label, href]) => (
+                  <Link key={label} className="underline" href={href}>
+                    {label}
+                  </Link>
+                ))}
               </p>
             </div>
           );

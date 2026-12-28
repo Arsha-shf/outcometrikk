@@ -67,7 +67,7 @@ export function ExportPanel({
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4 pt-5">
+      <CardContent className="space-y-4">
         {availability !== 'ready' ? (
           <p className="text-sm text-muted-foreground">
             {UNAVAILABLE[availability]}

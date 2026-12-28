@@ -86,11 +86,11 @@ export function SyllabusMappingStudio({
           </Badge>
           {studio.liveDiagnostics.allCellErrors.length > 0 && (
             <Badge variant="destructive">
-              INVALID_RANGE ({studio.liveDiagnostics.allCellErrors.length})
+              Invalid weights ({studio.liveDiagnostics.allCellErrors.length})
             </Badge>
           )}
           {studio.liveDiagnostics.incompatibleVersion && (
-            <Badge variant="destructive">INCOMPATIBLE_VERSION</Badge>
+            <Badge variant="destructive">PO set out of date</Badge>
           )}
         </div>
       </div>
@@ -102,10 +102,12 @@ export function SyllabusMappingStudio({
       {version.status === 'approved' && (
         <Alert>
           <AlertDescription>
-            <strong>Locked / Read-Only:</strong> Approved syllabus versions are
-            immutable to preserve historical evidence. Click{' '}
-            <strong>Create draft revision</strong> above to start a new editable
-            draft version.
+            <p>
+              <strong>Locked:</strong> Approved syllabus versions are immutable
+              to preserve historical evidence. Use{' '}
+              <strong>Create revision</strong> above to start a new editable
+              draft version.
+            </p>
           </AlertDescription>
         </Alert>
       )}
@@ -113,8 +115,10 @@ export function SyllabusMappingStudio({
       {!canDraft && version.status === 'draft' && (
         <Alert>
           <AlertDescription>
-            <strong>Read-Only:</strong> You do not have drafting permission to
-            edit mapping matrices for this offering.
+            <p>
+              <strong>Read-only:</strong> You do not have drafting permission to
+              edit mapping matrices for this offering.
+            </p>
           </AlertDescription>
         </Alert>
       )}
@@ -125,7 +129,7 @@ export function SyllabusMappingStudio({
             role="alert"
             className="rounded border border-destructive p-3 text-sm"
           >
-            <p className="font-medium">INCOMPATIBLE_VERSION</p>
+            <p className="font-medium">PO set out of date</p>
             <p>{studio.liveDiagnostics.incompatibleVersionMessage}</p>
           </div>
         )}
@@ -135,7 +139,7 @@ export function SyllabusMappingStudio({
           role="alert"
           className="flex flex-col gap-2 rounded border border-destructive p-3 text-sm"
         >
-          <p className="font-medium">Version conflict (409)</p>
+          <p className="font-medium">Someone else saved a newer version</p>
           <p>
             Another user saved a newer mapping revision on the server. Your
             unsaved draft edits have been preserved below. Refresh server

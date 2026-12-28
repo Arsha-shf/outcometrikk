@@ -27,6 +27,18 @@ export function OutcomeCourses({
   }
   return (
     <div className="space-y-2">
+      <Link
+        className="font-medium underline underline-offset-4"
+        href={scopedHref('/coordinator/outcome-map', {
+          program: data.selected_program,
+          term: data.selected_term,
+          trace: outcome.code,
+        })}
+      >
+        {outcome.below_target
+          ? `Trace why ${outcome.code} is below target`
+          : `Trace ${outcome.code} in the outcome map`}
+      </Link>
       <p className="text-xs text-muted-foreground">
         Latest course calculations this term. They can differ from the published
         program figure above.

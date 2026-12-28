@@ -133,8 +133,10 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
                         }
                       >
                         {diag.status === 'ASSESSED'
-                          ? `ASSESSED (Σ=${diag.totalLoWeight})`
-                          : diag.status}
+                          ? `Assessed (Σ=${diag.totalLoWeight})`
+                          : diag.status === 'UNREACHABLE'
+                            ? 'No evidence'
+                            : 'Not assessed'}
                       </Badge>
                     )}
                   </div>
@@ -156,7 +158,7 @@ export const LoPoMatrixSection = memo(function LoPoMatrixSection({
                   <div className="flex flex-wrap items-center gap-1">
                     <span>{lo.code}</span>
                     {loDiag?.isOrphan && (
-                      <Badge variant="secondary">ORPHAN</Badge>
+                      <Badge variant="secondary">No assessment</Badge>
                     )}
                   </div>
                   <span

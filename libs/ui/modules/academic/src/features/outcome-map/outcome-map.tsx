@@ -10,6 +10,11 @@ import {
   Skeleton,
 } from '@outcometrik/ui';
 import { useAverages } from './use-averages';
+import {
+  publishedScores,
+  weakestInput,
+  type PublishedResults,
+} from './published';
 import { DetailPanel } from './detail-panel';
 import { buildGraph, findGaps, nodeName, tracePath } from './graph';
 import { KindMark } from './node-card';
@@ -27,6 +32,8 @@ export function OutcomeMap({
   courses,
   programId,
   programWide = false,
+  published,
+  initialTrace,
 }: {
   offeringId: string;
   /** This instructor's courses in the same program and term, current one included. */
@@ -34,11 +41,16 @@ export function OutcomeMap({
   programId?: string;
   /** Coordinator view: always every course in `courses`, with no single-course toggle. */
   programWide?: boolean;
+  /** Published program means, shown on the program outcome cards. */
+  published?: PublishedResults;
+  /** Program outcome code to trace on arrival, e.g. from a dashboard link. */
+  initialTrace?: string;
 }) {
   const [view, setView] = useState<View>('map');
   const [allCourses, setAllCourses] = useState(programWide);
-  const [showAverages, setShowAverages] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [showAverages, setShowAverages] = useState(Boolean(initialTrace));
+  // Undefined until the reader picks something, so a linked outcome can open first.
+  const [picked, setSelected] = useState<string | null | undefined>();
   const [hovered, setHovered] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState(0);
   const [showUnreached, setShowUnreached] = useState(false);
@@ -55,7 +67,15 @@ export function OutcomeMap({
   const unreached = graph.nodes.filter(
     (n) => n.kind === 'po' && !reached.has(n.id),
   );
+  const selected =
+    picked === undefined
+      ? (graph.nodes.find((n) => n.kind === 'po' && n.code === initialTrace)
+          ?.id ?? null)
+      : picked;
   const current = graph.nodes.find((n) => n.id === selected) ?? null;
+  const results = publishedScores(graph.nodes, published);
+  const cardScores = new Map([...scores.averages, ...results.labels]);
+  const weakest = results.weakest[0];
   const path = tracePath(graph, hovered ?? current?.id ?? null);
 
   if (data.isPending) return <Skeleton className="h-[32rem] w-full" />;
@@ -88,7 +108,8 @@ export function OutcomeMap({
     graph: visible,
     path,
     selected: current?.id ?? null,
-    averages: scores.averages,
+    averages: cardScores,
+    below: results.below,
     onSelect: setSelected,
     onHover: setHovered,
   };
@@ -115,12 +136,33 @@ export function OutcomeMap({
           outcomes by their 1–5 weight, courses by their course weight. Select
           any item to trace it.
         </p>
-        {drafts.length > 0 && (
-          <p className="text-sm">
-            Draft mapping, not approved yet: {drafts.join(', ')}.
-          </p>
-        )}
       </div>
+
+      {weakest && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-4 py-3">
+          <p className="text-sm">
+            <span className="font-semibold text-[var(--status-danger-fg)]">
+              {results.weakest.length === 1
+                ? 'One outcome is below target.'
+                : `${results.weakest.length} outcomes are below target.`}
+            </span>{' '}
+            {nodeName(weakest.node)} averages {weakest.mean} against a target of{' '}
+            {published?.threshold}.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            disabled={selected === weakest.node.id && showAverages}
+            onClick={() => {
+              setView('map');
+              setShowAverages(true);
+              setSelected(weakest.node.id);
+            }}
+          >
+            Trace the cause
+          </Button>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="View" className="flex gap-1">
@@ -191,23 +233,67 @@ export function OutcomeMap({
         </Button>
       </div>
 
-      {scores.loading && (
-        <p role="status" className="text-sm">
-          Calculating provisional averages…
-        </p>
-      )}
       {scores.failed && (
         <p role="alert" className="text-sm">
           Some class averages could not be calculated. Reload to try again. The
           links are unaffected.
         </p>
       )}
-      {showAverages && !scores.failed && (
-        <p className="text-xs text-muted-foreground">
-          Averages are provisional and not published. No target is set for them.
-        </p>
-      )}
+      <div
+        className={
+          current ? 'grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
+        }
+      >
+        <div className="min-w-0 space-y-2">
+          <div className="h-[calc(100svh-24rem)] max-h-[44rem] min-h-[26rem] overflow-hidden rounded-lg border bg-card">
+            {view === 'map' && (
+              <FlowView
+                key={`${resetKey}-${allCourses}-${showUnreached}`}
+                {...viewProps}
+              />
+            )}
+            {view === 'table' && (
+              <div className="h-full overflow-auto p-3">
+                <TableView {...viewProps} />
+              </div>
+            )}
+          </div>
+          {showAverages && !scores.failed && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {scores.loading
+                ? 'Calculating provisional averages…'
+                : 'Class averages are provisional and not published. The target applies to published program means only.'}
+            </p>
+          )}
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5">
+              <KindMark kind="assessment" /> Assessment
+            </span>
+            <span className="flex items-center gap-1.5">
+              <KindMark kind="lo" /> Learning outcome
+            </span>
+            <span className="flex items-center gap-1.5">
+              <KindMark kind="po" /> Program outcome
+            </span>
+            {view !== 'table' && <span>Thicker line, larger weight.</span>}
+            {view === 'map' && <span>Drag to pan, scroll to zoom.</span>}
+          </p>
+        </div>
+        {current && (
+          <DetailPanel
+            node={current}
+            graph={graph}
+            sources={data.sources}
+            averages={cardScores}
+            weakest={weakestInput(graph, current.id, scores.means)}
+            isPublished={results.labels.has(current.id)}
+            coordinatorProgramId={programWide ? programId : undefined}
+            onSelect={setSelected}
+          />
+        )}
+      </div>
 
+      {/* Notes sit under the map, so nothing that appears late can push it down. */}
       {gaps.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>Needs attention, not fully connected:</span>
@@ -241,45 +327,11 @@ export function OutcomeMap({
         </p>
       )}
 
-      <div
-        className={
-          current ? 'grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''
-        }
-      >
-        <div className="min-w-0 space-y-2">
-          <div className="h-[38rem] max-h-[80vh] min-h-80 overflow-hidden rounded-lg border bg-card">
-            {view === 'map' && (
-              <FlowView
-                key={`${resetKey}-${allCourses}-${showUnreached}`}
-                {...viewProps}
-              />
-            )}
-            {view === 'table' && <TableView {...viewProps} />}
-          </div>
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1.5">
-              <KindMark kind="assessment" /> Assessment
-            </span>
-            <span className="flex items-center gap-1.5">
-              <KindMark kind="lo" /> Learning outcome
-            </span>
-            <span className="flex items-center gap-1.5">
-              <KindMark kind="po" /> Program outcome
-            </span>
-            {view !== 'table' && <span>Thicker line, larger weight.</span>}
-            {view === 'map' && <span>Drag to pan, scroll to zoom.</span>}
-          </p>
-        </div>
-        {current && (
-          <DetailPanel
-            node={current}
-            graph={graph}
-            sources={data.sources}
-            averages={scores.averages}
-            onSelect={setSelected}
-          />
-        )}
-      </div>
+      {drafts.length > 0 && (
+        <p className="text-sm">
+          Draft mapping, not approved yet: {drafts.join(', ')}.
+        </p>
+      )}
     </section>
   );
 }

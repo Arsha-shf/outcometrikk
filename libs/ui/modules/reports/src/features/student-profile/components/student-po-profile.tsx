@@ -143,7 +143,7 @@ export function StudentPOProfile({
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-40 w-full" />
+              <Skeleton className="h-[40rem] w-full" />
             </CardContent>
           </Card>
         </section>
@@ -236,7 +236,7 @@ export function StudentPOProfile({
                         <p className="text-sm text-muted-foreground">
                           Loading published PO1–PO11 scores…
                         </p>
-                        <Skeleton className="h-48 w-full" />
+                        <Skeleton className="h-[40rem] w-full" />
                       </div>
                     </StudentScoresQuery.Loading>
                     <StudentScoresQuery.Error>
@@ -279,10 +279,7 @@ export function StudentPOProfile({
                               }
                             }}
                           >
-                            <TabsList
-                              aria-label="Profile view"
-                              className="h-auto max-w-full flex-wrap"
-                            >
+                            <TabsList aria-label="Profile view">
                               <TabsTrigger value="chart">
                                 Chart view
                               </TabsTrigger>
@@ -355,7 +352,8 @@ export function StudentPOProfile({
                 />
               )}
 
-              {renderActions?.(activePublication.id)}
+              {/* Waits for the scores above, so it never jumps down the page. */}
+              {!scoresQuery.isPending && renderActions?.(activePublication.id)}
             </section>
           );
         }}

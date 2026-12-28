@@ -30,6 +30,7 @@ export {
   type WorkspaceRole,
 } from './features/session/role-access';
 export {
+  buildDefaultRoleNav,
   RoleWorkspaceShell,
   type RoleWorkspaceShellProps,
 } from './features/session/role-shell';

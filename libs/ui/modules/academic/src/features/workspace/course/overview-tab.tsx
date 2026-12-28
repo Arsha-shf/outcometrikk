@@ -1,6 +1,7 @@
 'use client';
 
 import { RecordStateBadge } from '@outcometrik/ui';
+import { courseSectionPath } from './course-data';
 import { useMemo } from 'react';
 import Link from 'next/link';
 import type { ApprovedAssessment, GradeRecord } from '../../gradebook/api';
@@ -15,6 +16,24 @@ import {
   summarizeGrades,
 } from './course-data';
 
+const KIND_LABEL: Record<string, string> = {
+  exam: 'Exam',
+  homework: 'Homework',
+  project: 'Project',
+  quiz: 'Quiz',
+  lab: 'Lab',
+  other: 'Other',
+};
+
+/** Calendar dates have no time zone, so read and print them in UTC. */
+const formatDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+
 const SEGMENTS = [
   ['scored', 'Graded', 'bg-primary'],
   ['absent', 'Absent', 'bg-destructive'],
@@ -26,7 +45,9 @@ export function OverviewTab({
   assessments,
   grades,
   syllabus,
+  replacedPoSet,
 }: {
+  replacedPoSet: number | null;
   syllabus?: Syllabus;
   offering: InstructorOffering;
   assessments: ApprovedAssessment[];
@@ -67,14 +88,18 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
-      <CourseScores offeringId={offering.id} poOnly />
+      <CourseScores
+        offeringId={offering.id}
+        replacedPoSet={replacedPoSet}
+        poOnly
+      />
       <GradeDistribution
         assessments={assessments}
         grades={grades}
         activeIds={activeIds}
       />
       <section className="space-y-2">
-        <h2 className="font-semibold">Syllabus assessments</h2>
+        <h2 className="text-section-title">Syllabus assessments</h2>
         {!syllabus && <p className="text-sm">No approved syllabus to show.</p>}
         <ul className="divide-y">
           {syllabus?.assessments.map((a) => (
@@ -93,15 +118,15 @@ export function OverviewTab({
                 </span>
               </span>
               <span className="text-muted-foreground">
-                {a.kind}, {a.max_points} points,{' '}
-                {a.due_date ? `due ${a.due_date}` : 'no due date'}
+                {KIND_LABEL[a.kind] ?? a.kind}, {Number(a.max_points)} points
+                {a.due_date && `, due ${formatDay(a.due_date)}`}
               </span>
             </li>
           ))}
         </ul>
       </section>
       <section className="space-y-3">
-        <h2 className="font-semibold">Assessment completion</h2>
+        <h2 className="text-section-title">Assessment completion</h2>
         <p className="text-sm text-muted-foreground tabular-nums">
           {SEGMENTS.map(([, label]) => label).join(', ')} and not yet graded,
           out of {activeCount} students.
@@ -137,7 +162,7 @@ export function OverviewTab({
         ))}
       </section>
       <section className="space-y-2">
-        <h2 className="font-semibold">Students requiring attention</h2>
+        <h2 className="text-section-title">Students requiring attention</h2>
         {attention.length === 0 && (
           <p className="text-sm text-muted-foreground">
             No absent, exempt, incomplete or zero grades.
@@ -175,7 +200,7 @@ export function OverviewTab({
                 <Link
                   className="underline"
                   aria-label={`Inspect ${student.name}`}
-                  href={`?tab=students&student=${student.enrollment_id}`}
+                  href={`${courseSectionPath(offering.id, 'students')}?student=${student.enrollment_id}`}
                 >
                   Inspect
                 </Link>

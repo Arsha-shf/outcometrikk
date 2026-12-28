@@ -3,8 +3,10 @@ import { formatCoveragePercent } from '../../api';
 import type { CohortTrendOutcome, CohortTrendPoint } from '../../types';
 
 export function snapshotName(point: CohortTrendPoint) {
+  // The API labels terms "2026-spring".
+  const [year, season] = point.term?.label.split('-') ?? [];
   return point.term
-    ? `${point.term.label}, v${point.series_version}`
+    ? `${season ? `${season[0].toUpperCase()}${season.slice(1)} ${year}` : point.term.label}, v${point.series_version}`
     : `Series v${point.series_version}`;
 }
 

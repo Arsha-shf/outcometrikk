@@ -85,7 +85,7 @@ export const CoursePOContributionSection = memo(
           </h4>
           <p className="text-xs text-muted-foreground">
             Governance policy: Program Coordinator at offering syllabus version
-            level. Unmapped POs produce <code>NOT_ASSESSED</code> (never 0).
+            level. Unmapped POs produce “Not assessed” (never 0).
           </p>
         </div>
         {syllabus.status === 'approved' && (
@@ -134,9 +134,7 @@ export const CoursePOContributionSection = memo(
                         Weight {existing.weight}/5
                       </Badge>
                     ) : (
-                      <Badge variant="secondary">
-                        Not mapped (NOT_ASSESSED)
-                      </Badge>
+                      <Badge variant="secondary">Not mapped</Badge>
                     )}
                     {isEditable && (
                       <form
@@ -202,7 +200,7 @@ export const CoursePOContributionSection = memo(
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No course-to-PO contribution weights mapped (NOT_ASSESSED).
+            No course-to-PO contribution weights mapped.
           </p>
         )}
       </section>

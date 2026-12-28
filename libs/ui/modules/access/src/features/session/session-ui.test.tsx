@@ -88,7 +88,7 @@ describe('login form validation', () => {
     ).toContain('maximum allowed length');
   });
 
-  it('renders split-pane recipe-auth form with specific CTA, password toggle, and tinted navy proof panel', () => {
+  it('renders split-pane recipe-auth form with specific CTA, password toggle, and a proof panel without invented figures', () => {
     const html = renderWithProviders(
       <SignIn onSignedIn={() => undefined} showDemoPersonas={false} />,
     );
@@ -100,9 +100,10 @@ describe('login form validation', () => {
     expect(html).toContain('aria-label="Show password"');
     expect(html).toContain('Continue to workspace');
     expect(html).toContain('data-slot="auth-proof-pane"');
-    expect(html).toContain('Verified cohort attainment');
-    expect(html).toContain('81.2');
-    expect(html).toContain('ROUND_HALF_UP');
+    expect(html).toContain('Every outcome score has a trail');
+    for (const invented of ['81.2', 'n=42', 'Hardware-verified']) {
+      expect(html).not.toContain(invented);
+    }
     expect(html).not.toContain('data-slot="demo-persona-switcher"');
     expect(html).not.toContain('font-serif');
   });
@@ -315,8 +316,33 @@ describe('unauthorized redirect and role access', () => {
       '/instructor/courses',
       '/instructor/gradebook',
     ]);
-    expect(nav.find((item) => item.href === '/instructor/courses')).toMatchObject({
+    expect(
+      nav.find((item) => item.href === '/instructor/courses'),
+    ).toMatchObject({
       label: 'My courses',
+      active: true,
+    });
+  });
+
+  it('adds separate course pages to the instructor sidebar', () => {
+    const nav = buildDefaultRoleNav(
+      'instructor',
+      '/instructor/courses/cse301/students',
+    );
+
+    expect(nav.map((item) => item.href)).toEqual([
+      '/instructor',
+      '/instructor/courses',
+      '/instructor/gradebook',
+      '/instructor/courses/cse301',
+      '/instructor/courses/cse301/students',
+      '/instructor/courses/cse301/syllabus',
+      '/instructor/courses/cse301/mapping',
+      '/instructor/courses/cse301/map',
+      '/instructor/courses/cse301/outcomes',
+    ]);
+    expect(nav.find((item) => item.id === 'course-students')).toMatchObject({
+      label: 'Students',
       active: true,
     });
   });

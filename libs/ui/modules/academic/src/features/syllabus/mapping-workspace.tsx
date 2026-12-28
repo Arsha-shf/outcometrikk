@@ -9,7 +9,7 @@ import { CoursePOContributionSection } from './course-po-contribution';
 import { SyllabusMappingStudio } from './syllabus-mapping-studio';
 
 /**
- * The offering's mapping studio on its own tab: edits the open draft, or shows
+ * The offering's mapping studio on its own page: edits the open draft, or shows
  * the approved version read-only with a `Create draft revision` action.
  */
 export function SyllabusMappingWorkspace({

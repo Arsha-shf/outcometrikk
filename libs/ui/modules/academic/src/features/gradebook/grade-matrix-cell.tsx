@@ -272,7 +272,9 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
           ? 'bg-destructive/5 ring-1 ring-inset ring-destructive/40'
           : dirty
             ? 'bg-[var(--accent-soft)]/35 shadow-[inset_3px_0_0_var(--accent-primary)]'
-            : ''
+            : save.isSuccess
+              ? 'motion-saved'
+              : ''
       }`}
     >
       {/* Screen-reader readout preserving exact grade & batch state context */}
@@ -314,7 +316,7 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
                 readOnly={locked}
                 aria-invalid={isInvalid}
                 aria-describedby={`points-help-${inputIdSuffix}`}
-                className="tabular-mono h-7 w-[68px] px-2 text-right text-xs"
+                className="tabular-mono h-7 w-[72px] [appearance:textfield] px-2 text-right text-xs [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
               <span id={`points-help-${inputIdSuffix}`} className="sr-only">
                 Enter 0 for a recorded zero (0 / {scoreLimit}). Missing is never

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { getProgramOutcomeSets } from '../syllabus/api';
 import { getCoordinatorWorkspace } from './api';
 
@@ -12,7 +12,15 @@ import { getCoordinatorWorkspace } from './api';
  * coordinator governance organisms.
  */
 export function useCoordinatorProgramScope(initialProgramId = '') {
-  const [selectedProgramId, setSelectedProgramId] = useState(initialProgramId);
+  const [selectedProgramId, setLocalProgramId] = useState(initialProgramId);
+
+  // Kept in the URL so the sidebar can carry it to the next page.
+  const setSelectedProgramId = useCallback((programId: string) => {
+    setLocalProgramId(programId);
+    const url = new URL(window.location.href);
+    url.searchParams.set('program', programId);
+    window.history.replaceState(null, '', url);
+  }, []);
 
   const workspaceQuery = useQuery({
     queryKey: ['academic', 'coordinator'],
@@ -20,7 +28,11 @@ export function useCoordinatorProgramScope(initialProgramId = '') {
   });
 
   const programs = useMemo(
-    () => workspaceQuery.data?.programs ?? [],
+    // Same default as the dashboard: first by name, not by whatever order the API returns.
+    () =>
+      [...(workspaceQuery.data?.programs ?? [])].sort((a, b) =>
+        a.label.localeCompare(b.label),
+      ),
     [workspaceQuery.data],
   );
   const offerings = useMemo(

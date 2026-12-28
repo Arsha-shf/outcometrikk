@@ -61,7 +61,7 @@ export const CohortFilterBar = memo(function CohortFilterBar() {
 
   return (
     <div className="space-y-2">
-      <FieldGroup className="grid gap-3 rounded-[var(--radius-xl,14px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-tray,var(--surface-subtle))]/55 p-3 sm:grid-cols-2 lg:grid-cols-4">
+      <FieldGroup className="grid grid-cols-1 gap-3 rounded-[var(--radius-xl,14px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-tray,var(--surface-subtle))]/55 p-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field>
           <FieldLabel
             htmlFor={programSelectId}

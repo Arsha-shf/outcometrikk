@@ -22,13 +22,17 @@ import {
   getGradeBatches,
   getGrades,
 } from '../../gradebook/api';
-import { getSyllabi } from '../../syllabus/api';
+import { getProgramOutcomeSets, getSyllabi } from '../../syllabus/api';
 import { getInstructorWorkspace } from '../api';
 import {
   getInstructorHome,
   instructorHomeQueryKey,
 } from '../instructor-home-api';
-import { resolveTab, TABS } from './course-data';
+import {
+  courseSectionPath,
+  replacedPoSetVersion,
+  resolveTab,
+} from './course-data';
 import { OverviewTab } from './overview-tab';
 import { ProvisionalOutcomesTab } from './provisional-tab';
 import { StudentsTab } from './students-tab';
@@ -56,22 +60,27 @@ const SyllabusWorkspace = dynamic(
 
 export function InstructorCourseWorkspace({
   offeringId,
+  section,
 }: {
   offeringId: string;
+  section?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams.get('tab');
+  const legacyTab = !section && requestedTab ? resolveTab(requestedTab) : null;
   const legacyGradebookTab = requestedTab === 'gradebook';
-  const tab = resolveTab(requestedTab);
+  const tab = resolveTab(section ?? requestedTab);
 
   useEffect(() => {
     if (legacyGradebookTab) {
       router.replace(
         `/instructor/gradebook?offering=${encodeURIComponent(offeringId)}`,
       );
+    } else if (legacyTab) {
+      router.replace(courseSectionPath(offeringId, legacyTab));
     }
-  }, [offeringId, router, legacyGradebookTab]);
+  }, [legacyGradebookTab, legacyTab, offeringId, router]);
 
   const workspace = useQuery({
     queryKey: ['academic', 'instructor'],
@@ -101,6 +110,22 @@ export function InstructorCourseWorkspace({
     },
     enabled: Boolean(offering),
   });
+
+  // Tags cover this term only, but every course of a program shares its PO sets.
+  const scoringProgramId = home.data?.offerings
+    .flatMap((r) => r.programs)
+    .find((p) => p.title === offering?.program)?.id;
+  const poSets = useQuery({
+    queryKey: ['academic', 'po-sets', scoringProgramId],
+    queryFn: ({ signal }) =>
+      getProgramOutcomeSets(scoringProgramId ?? '', signal),
+    enabled: Boolean(scoringProgramId),
+  });
+  const replacedPoSet = replacedPoSetVersion(syllabi.data, poSets.data);
+  const scoringReady =
+    !home.isPending &&
+    !syllabi.isPending &&
+    !(scoringProgramId && poSets.isPending);
 
   return (
     <AcademicQuery query={workspace}>
@@ -185,9 +210,7 @@ export function InstructorCourseWorkspace({
                     className="max-w-full"
                     value={offeringId}
                     onChange={(e) =>
-                      router.push(
-                        `/instructor/courses/${e.target.value}?tab=${tab}`,
-                      )
+                      router.push(courseSectionPath(e.target.value, tab))
                     }
                   >
                     {offerings.map((o) => (
@@ -209,23 +232,8 @@ export function InstructorCourseWorkspace({
                   ))}
                 </ul>
               </header>
-              <nav
-                aria-label="Course sections"
-                className="flex gap-1 overflow-x-auto border-b"
-              >
-                {TABS.map(([id, label]) => (
-                  <Link
-                    key={id}
-                    href={`?tab=${id}`}
-                    aria-current={tab === id ? 'page' : undefined}
-                    className="whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm aria-[current=page]:border-primary aria-[current=page]:font-semibold"
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </nav>
               {(tab === 'overview' || tab === 'students') &&
-                board.isPending && (
+                (board.isPending || (tab === 'overview' && !scoringReady)) && (
                   <TableSkeleton label="Loading grades…" columns={5} />
                 )}
               {(tab === 'overview' || tab === 'students') && board.isError && (
@@ -235,8 +243,12 @@ export function InstructorCourseWorkspace({
                   onRetry={() => void board.refetch()}
                 />
               )}
-              {tab === 'overview' && gradeData && (
-                <OverviewTab {...gradeData} syllabus={approved} />
+              {tab === 'overview' && gradeData && scoringReady && (
+                <OverviewTab
+                  {...gradeData}
+                  syllabus={approved}
+                  replacedPoSet={replacedPoSet}
+                />
               )}
               {tab === 'students' && gradeData && (
                 <StudentsTab {...gradeData} />

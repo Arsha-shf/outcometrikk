@@ -192,8 +192,7 @@ export function ComboboxContent({
         sideOffset={sideOffset}
         className={cn(
           'z-50 w-[var(--radix-popover-trigger-width)] min-w-[200px] origin-(--radix-popover-content-transform-origin) rounded-[var(--radius-xl,14px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--popover))] p-1.5 text-popover-foreground shadow-[var(--elevation-floating)] outline-none',
-          'data-[state=open]:animate-in data-[state=open]:duration-150 data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]',
-          'data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97]',
+          'motion-pop',
           className,
         )}
         onOpenAutoFocus={(event) => {

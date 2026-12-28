@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
-import { RoleLayoutShell } from '../_components/role-layout-shell';
+import { Suspense, type ReactNode } from 'react';
+import { CoordinatorShell } from './coordinator-shell';
 
 export const metadata: Metadata = {
   title: 'Coordinator Governance | Outcometrik',
@@ -12,8 +12,8 @@ export default function CoordinatorLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <RoleLayoutShell role="coordinator" trackHash>
-      {children}
-    </RoleLayoutShell>
+    <Suspense>
+      <CoordinatorShell>{children}</CoordinatorShell>
+    </Suspense>
   );
 }

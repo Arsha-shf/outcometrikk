@@ -65,7 +65,12 @@ const prdSyllabus: Syllabus = {
   mapping_revision: 3,
   learning_outcomes: [
     { id: 'lo1', code: 'LO1', description: 'Analyze algorithms', order: 1 },
-    { id: 'lo2', code: 'LO2', description: 'Implement data structures', order: 2 },
+    {
+      id: 'lo2',
+      code: 'LO2',
+      description: 'Implement data structures',
+      order: 2,
+    },
   ],
   assessments: [
     {
@@ -88,15 +93,50 @@ const prdSyllabus: Syllabus = {
     },
   ],
   assessment_lo_mappings: [
-    { assessment: 'a1', learning_outcome: 'lo1', weight: '60', is_active: true },
-    { assessment: 'a2', learning_outcome: 'lo1', weight: '40', is_active: true },
-    { assessment: 'a1', learning_outcome: 'lo2', weight: '40', is_active: true },
-    { assessment: 'a2', learning_outcome: 'lo2', weight: '100', is_active: true },
+    {
+      assessment: 'a1',
+      learning_outcome: 'lo1',
+      weight: '60',
+      is_active: true,
+    },
+    {
+      assessment: 'a2',
+      learning_outcome: 'lo1',
+      weight: '40',
+      is_active: true,
+    },
+    {
+      assessment: 'a1',
+      learning_outcome: 'lo2',
+      weight: '40',
+      is_active: true,
+    },
+    {
+      assessment: 'a2',
+      learning_outcome: 'lo2',
+      weight: '100',
+      is_active: true,
+    },
   ],
   lo_po_mappings: [
-    { learning_outcome: 'lo1', program_outcome: 'po1', weight: 2, is_active: true },
-    { learning_outcome: 'lo2', program_outcome: 'po1', weight: 1, is_active: true },
-    { learning_outcome: 'lo2', program_outcome: 'po2', weight: 1, is_active: true },
+    {
+      learning_outcome: 'lo1',
+      program_outcome: 'po1',
+      weight: 2,
+      is_active: true,
+    },
+    {
+      learning_outcome: 'lo2',
+      program_outcome: 'po1',
+      weight: 1,
+      is_active: true,
+    },
+    {
+      learning_outcome: 'lo2',
+      program_outcome: 'po2',
+      weight: 1,
+      is_active: true,
+    },
   ],
 };
 
@@ -260,11 +300,11 @@ describe('UI-01 SyllabusMappingStudio', () => {
     );
     expect(markup).toContain('Draft (editable)');
     expect(markup).toContain('Saved (Revision v3)');
-    expect(markup).toContain('MAPPED (Σ=100)');
-    expect(markup).toContain('MAPPED (Σ=140)');
-    expect(markup).toContain('ASSESSED (Σ=3)');
-    expect(markup).toContain('ASSESSED (Σ=1)');
-    expect(markup).toContain('NOT_ASSESSED');
+    expect(markup).toContain('Mapped (Σ=100)');
+    expect(markup).toContain('Mapped (Σ=140)');
+    expect(markup).toContain('Assessed (Σ=3)');
+    expect(markup).toContain('Assessed (Σ=1)');
+    expect(markup).toContain('Not assessed');
     expect(markup).toContain('A1 (60/100, 60.0%) + A2 (40/100, 40.0%)');
     expect(markup).toContain('A1 (40/140, 28.6%) + A2 (100/140, 71.4%)');
     expect(markup).toContain('PO1 (weight 2, 2/3)');
@@ -318,7 +358,7 @@ describe('UI-01 SyllabusMappingStudio', () => {
       }),
     );
 
-    expect(markup).toContain('INVALID_RANGE (2)');
+    expect(markup).toContain('Invalid weights (2)');
     expect(markup).toContain('Unsaved A→LO changes (1 cells)');
     expect(markup).toContain('Unsaved LO→PO changes (1 cells)');
     expect(markup).toContain('Discard unsaved changes');
@@ -387,11 +427,11 @@ describe('UI-01 SyllabusMappingStudio', () => {
       }),
     );
 
-    expect(markup).toContain('INCOMPATIBLE_VERSION');
-    expect(markup).toContain('UNMAPPED');
-    expect(markup).toContain('ORPHAN');
-    expect(markup).toContain('UNREACHABLE');
-    expect(markup).toContain('NOT_ASSESSED');
+    expect(markup).toContain('PO set out of date');
+    expect(markup).toContain('Unmapped');
+    expect(markup).toContain('No assessment');
+    expect(markup).toContain('No evidence');
+    expect(markup).toContain('Not assessed');
   });
 
   it('blocks edits for approved versions and unauthorized users (read-only mode)', () => {
@@ -408,8 +448,8 @@ describe('UI-01 SyllabusMappingStudio', () => {
       }),
     );
     expect(approvedMarkup).toContain('Approved (locked / read-only)');
-    expect(approvedMarkup).toContain('Locked / Read-Only:');
-    expect(approvedMarkup).toContain('Create draft revision');
+    expect(approvedMarkup).toContain('Locked:');
+    expect(approvedMarkup).toContain('Create revision');
     expect(approvedMarkup).not.toContain('Save A→LO matrix');
     expect(approvedMarkup).not.toContain('Save LO→PO matrix');
     expect(approvedMarkup).not.toMatch(/<input\b[^>]*type="text"/);

@@ -4,16 +4,14 @@ import {
   changeSyllabus,
   deleteSyllabusPOContribution,
   getProgramOutcomeSets,
+  retireSupersededSets,
   getProgramOutcomes,
   getSyllabi,
-
   getSyllabusPOContributions,
   saveSyllabusPOContribution,
-
   getSyllabusMappingValidation,
   replaceAssessmentLOMappings,
   replaceLOPOMappings,
-
 } from './api';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -39,7 +37,6 @@ const syllabus = {
 
   assessment_lo_mappings: [],
   lo_po_mappings: [],
-
 };
 it('loads and validates all syllabus pages for an offering', async () => {
   const fetcher = vi
@@ -274,4 +271,18 @@ it('loads and validates syllabus mapping diagnostic report', async () => {
   await expect(getSyllabusMappingValidation('s1')).rejects.toBeInstanceOf(
     ApiError,
   );
+});
+
+it('keeps only the PO set in effect active, and leaves scheduled and draft sets alone', () => {
+  const set = (effective_date: string | null, active = true) => ({
+    active,
+    effective_date,
+  });
+  const active = (sets: ReturnType<typeof set>[]) =>
+    retireSupersededSets(sets, '2026-12-28').map((s) => s.active);
+
+  expect(active([set('2026-01-15'), set('2024-09-01')])).toEqual([true, false]);
+  // A set scheduled for the future does not retire the one in use.
+  expect(active([set('2027-02-01'), set('2026-01-15')])).toEqual([true, true]);
+  expect(active([set(null, false), set('2026-01-15')])).toEqual([false, true]);
 });

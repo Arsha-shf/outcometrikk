@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { BookOpenIcon } from 'lucide-react';
 import { errorMessage } from '@outcometrik/access';
@@ -86,7 +87,8 @@ function CourseGrades({
                   : 'secondary'
               }
             >
-              {course.enrollment_status}
+              {course.enrollment_status.charAt(0).toUpperCase() +
+                course.enrollment_status.slice(1)}
             </Badge>
           )}
           {eligible !== undefined && (
@@ -106,6 +108,7 @@ function CourseGrades({
           rows={rows}
           caption={`Assessments for ${course.course_code}`}
           itemLabel="assessments"
+          simple
           getRowId={(row) => row.id}
           getSearchText={(row) =>
             [row.title, row.result, row.normalized].join(' ')
@@ -154,9 +157,9 @@ function CourseGrades({
         />
       )}
       <p className="text-xs text-muted-foreground">
-        <a href="/student" className="underline underline-offset-2">
+        <Link href="/student" className="underline underline-offset-2">
           See how this course contributes to your PO profile
-        </a>
+        </Link>
       </p>
     </section>
   );

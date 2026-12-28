@@ -16,6 +16,7 @@ export function useTrendsSelection() {
     publications: allPublications,
     activePublicationId,
     activePoSetVersion,
+    publicationsPending,
   } = useCohortOverviewContext();
 
   const publications = useMemo(() => {
@@ -71,11 +72,13 @@ export function useTrendsSelection() {
       publicationIds:
         selectedPublicationIds.length > 0 ? selectedPublicationIds : undefined,
     },
-    Boolean(programId),
+    // Without ids the server compares every snapshot, and refuses to mix PO sets.
+    Boolean(programId) && selectedPublicationIds.length > 0,
   );
 
   return {
     publications,
+    publicationsPending,
     activePoSetVersion,
     compatibleIds,
     selectedIdSet,

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { ArrowRightIcon } from 'lucide-react';
 import { errorMessage, SavedNotice } from '@outcometrik/access';
 import {
@@ -108,7 +109,7 @@ export function AcademicCatalogDashboard({
           <EmptyHeader>
             <EmptyTitle>Catalog entity not found</EmptyTitle>
             <EmptyDescription>
-              <a href="/admin/academic">Return to the academic catalog</a>
+              <Link href="/admin/academic">Return to the academic catalog</Link>
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -119,9 +120,9 @@ export function AcademicCatalogDashboard({
   return (
     <section className="flex w-full flex-col gap-4">
       {pageDefinition && (
-        <a href="/admin/academic" className="self-start text-sm underline">
+        <Link href="/admin/academic" className="self-start text-sm underline">
           Back to academic catalog
-        </a>
+        </Link>
       )}
       <PageHeader
         title={

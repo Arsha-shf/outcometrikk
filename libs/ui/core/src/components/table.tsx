@@ -11,10 +11,7 @@ function Table({
   return (
     <div
       data-slot="table-container"
-      className={cn(
-        'relative w-full overflow-x-auto [scrollbar-gutter:stable]',
-        containerClassName,
-      )}
+      className={cn('relative w-full overflow-x-auto', containerClassName)}
     >
       <table
         data-slot="table"
@@ -127,7 +124,7 @@ function TableCaption({
   return (
     <caption
       data-slot="table-caption"
-      className={cn('mt-4 text-sm text-muted-foreground', className)}
+      className={cn('px-3.5 py-3 text-xs text-muted-foreground', className)}
       {...props}
     />
   );

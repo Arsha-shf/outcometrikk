@@ -8,9 +8,12 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   ClipboardCheckIcon,
+  EyeIcon,
   FileTextIcon,
   LayersIcon,
   LayoutDashboardIcon,
+  NetworkIcon,
+  UsersIcon,
   WorkflowIcon,
 } from 'lucide-react';
 
@@ -102,7 +105,7 @@ export function buildDefaultRoleNav(
       {
         id: 'approvals',
         section: 'Curriculum',
-        label: 'Syllabus approvals & weights',
+        label: 'Approvals & PO weights',
         href: '/coordinator/approvals',
         icon: <ClipboardCheckIcon />,
         active: currentPath.startsWith('/coordinator/approvals'),
@@ -127,7 +130,7 @@ export function buildDefaultRoleNav(
   }
 
   if (role === 'instructor') {
-    return [
+    const baseNav: ShellNavItem[] = [
       {
         id: 'overview',
         section: 'Teaching',
@@ -151,6 +154,69 @@ export function buildDefaultRoleNav(
         href: '/instructor/gradebook',
         icon: <ClipboardCheckIcon />,
         active: currentPath.startsWith('/instructor/gradebook'),
+      },
+    ];
+
+    const match = /^\/instructor\/courses\/([^/]+)(?:\/([^/]+))?$/.exec(
+      currentPath,
+    );
+    if (!match) return baseNav;
+
+    const offeringId = decodeURIComponent(match[1]);
+    const currentSection = match[2] ?? 'overview';
+    return [
+      ...baseNav.map((item) =>
+        item.id === 'courses'
+          ? { ...item, active: currentPath === '/instructor/courses' }
+          : item,
+      ),
+      {
+        id: 'course-overview',
+        section: 'Current course',
+        label: 'Overview',
+        href: `/instructor/courses/${offeringId}`,
+        icon: <BookOpenIcon />,
+        active: currentSection === 'overview',
+      },
+      {
+        id: 'course-students',
+        section: 'Current course',
+        label: 'Students',
+        href: `/instructor/courses/${offeringId}/students`,
+        icon: <UsersIcon />,
+        active: currentSection === 'students',
+      },
+      {
+        id: 'course-syllabus',
+        section: 'Current course',
+        label: 'Syllabus & assessments',
+        href: `/instructor/courses/${offeringId}/syllabus`,
+        icon: <FileTextIcon />,
+        active: currentSection === 'syllabus',
+      },
+      {
+        id: 'course-mapping',
+        section: 'Current course',
+        label: 'Mapping studio',
+        href: `/instructor/courses/${offeringId}/mapping`,
+        icon: <NetworkIcon />,
+        active: currentSection === 'mapping',
+      },
+      {
+        id: 'course-outcome-map',
+        section: 'Current course',
+        label: 'Outcome map',
+        href: `/instructor/courses/${offeringId}/map`,
+        icon: <WorkflowIcon />,
+        active: currentSection === 'map',
+      },
+      {
+        id: 'course-outcomes',
+        section: 'Current course',
+        label: 'Provisional outcomes',
+        href: `/instructor/courses/${offeringId}/outcomes`,
+        icon: <EyeIcon />,
+        active: currentSection === 'outcomes',
       },
     ];
   }

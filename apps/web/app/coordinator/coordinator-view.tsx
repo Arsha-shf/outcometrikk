@@ -44,6 +44,15 @@ export function CourseDirectoryView({
   );
 }
 
-export function OutcomeMapView(scope: CoordinatorScope) {
-  return <CoordinatorOutcomeMap {...scope} onScopeChange={useScopeChange()} />;
+export function OutcomeMapView({
+  trace,
+  ...scope
+}: CoordinatorScope & { trace?: string }) {
+  return (
+    <CoordinatorOutcomeMap
+      {...scope}
+      initialTrace={trace}
+      onScopeChange={useScopeChange()}
+    />
+  );
 }

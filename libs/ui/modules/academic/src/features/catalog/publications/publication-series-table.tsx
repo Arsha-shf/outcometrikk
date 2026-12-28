@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { memo, useState } from 'react';
 
 import {
@@ -57,7 +58,7 @@ export const PublicationSeriesTable = memo(function PublicationSeriesTable({
           prior series.
         </CardDescription>
       </CardHeader>
-      <CardContent className="pt-5">
+      <CardContent>
         <AcademicQuery
           query={publicationsQuery}
           isEmpty={(rows) => rows.length === 0}
@@ -238,11 +239,11 @@ export const PublicationSeriesTable = memo(function PublicationSeriesTable({
                       </div>
                     </dl>
                     <Button asChild>
-                      <a
+                      <Link
                         href={`/coordinator/analytics?program=${encodeURIComponent(preview.program)}&publication=${encodeURIComponent(preview.id)}`}
                       >
                         Open full analytics
-                      </a>
+                      </Link>
                     </Button>
                   </>
                 )}

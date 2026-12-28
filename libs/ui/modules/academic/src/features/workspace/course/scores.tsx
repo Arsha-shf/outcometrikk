@@ -22,8 +22,9 @@ export interface Score {
 }
 
 /** Runs (or replays) the offering calculation and reads its scores. */
-function useCourseScores(offeringId: string) {
+function useCourseScores(offeringId: string, enabled: boolean) {
   return useQuery({
+    enabled,
     queryKey: ['academic', 'course-scores', offeringId],
     queryFn: async ({ signal }) => {
       const run = (await request('/api/v1/calculation-runs/offering/', {
@@ -89,16 +90,32 @@ export function CourseScores({
   offeringId,
   studentId,
   poOnly,
+  ready = true,
+  replacedPoSet = null,
 }: {
   offeringId: string;
+  /** False while it is still unknown whether this course can be calculated. */
+  ready?: boolean;
+  /** Version of the retired PO set this course is mapped to, if any. */
+  replacedPoSet?: number | null;
   studentId?: number;
   poOnly?: boolean;
 }) {
-  const query = useCourseScores(offeringId);
+  const query = useCourseScores(offeringId, ready && replacedPoSet === null);
+  if (ready && replacedPoSet !== null)
+    return (
+      <Alert role="status">
+        <AlertTitle>No new scores for this course</AlertTitle>
+        <AlertDescription>
+          It is mapped to PO-Set v{replacedPoSet}, which has since been
+          replaced. Its published results are unchanged.
+        </AlertDescription>
+      </Alert>
+    );
   return (
     <AcademicQuery query={query}>
       <AcademicQuery.Loading>
-        <Skeleton className="h-32 w-full" />
+        <Skeleton className="h-[34rem] w-full" />
       </AcademicQuery.Loading>
       <AcademicQuery.Error title="Provisional scores could not be calculated">
         {(_error, message) => (

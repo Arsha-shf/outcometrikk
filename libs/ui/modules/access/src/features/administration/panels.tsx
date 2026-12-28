@@ -34,6 +34,7 @@ import {
   FieldLabel,
   Input,
 } from '@outcometrik/ui';
+import { RoleSummary } from './role-summary';
 import type { Dashboard } from './types';
 import { useStatsStore } from '../stats';
 
@@ -156,37 +157,7 @@ export function PeoplePanel({
                         </div>
                       </DataTableCell>
                       <DataTableCell>
-                        <div className="flex flex-col gap-2">
-                          {user.roles.map((role) => (
-                            <div
-                              className="flex flex-wrap items-center gap-2"
-                              key={role.id}
-                            >
-                              <Badge variant="secondary">
-                                {data.roles.find((r) => r.slug === role.role_id)
-                                  ?.name ?? role.role_id}
-                              </Badge>
-                              <span className="text-xs text-muted-foreground">
-                                {
-                                  data.scopes.find(
-                                    (s) => s.id === role.scope_id,
-                                  )?.label
-                                }
-                              </span>
-                            </div>
-                          ))}
-                          {user.grants.length > 0 && (
-                            <span className="text-xs text-muted-foreground">
-                              {user.grants.length} direct{' '}
-                              {user.grants.length === 1 ? 'grant' : 'grants'}
-                            </span>
-                          )}
-                          {!user.roles.length && !user.grants.length && (
-                            <span className="text-xs text-muted-foreground">
-                              No access assigned
-                            </span>
-                          )}
-                        </div>
+                        <RoleSummary user={user} data={data} />
                       </DataTableCell>
                       <DataTableCell>
                         <Badge

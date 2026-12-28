@@ -151,13 +151,15 @@ export function CoordinatorApprovalsPanel({
           />
 
           <div id="course-po-weights" ref={scrollWhenLinked}>
-            <CoursePoWeightsMatrix
-              key={`weights-${activeProgramId}`}
-              programId={activeProgramId}
-              programs={programs}
-              programSyllabi={programSyllabi}
-              programOutcomes={programOutcomes}
-            />
+            {!syllabiQuery.isPending && (
+              <CoursePoWeightsMatrix
+                key={`weights-${activeProgramId}`}
+                programId={activeProgramId}
+                programs={programs}
+                programSyllabi={programSyllabi}
+                programOutcomes={programOutcomes}
+              />
+            )}
           </div>
         </div>
       </AcademicQuery.Ready>

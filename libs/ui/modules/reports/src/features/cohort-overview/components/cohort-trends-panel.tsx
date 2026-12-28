@@ -17,7 +17,9 @@ interface CohortTrendsPanelProps {
 }
 
 function CohortTrendsBody({ panelId, tabId }: CohortTrendsPanelProps) {
-  const { trendsQuery } = useTrendsSelection();
+  const { trendsQuery, publicationsPending, selectedIdSet } =
+    useTrendsSelection();
+  const nothingSelected = !publicationsPending && selectedIdSet.size === 0;
 
   return (
     <section
@@ -27,33 +29,39 @@ function CohortTrendsBody({ panelId, tabId }: CohortTrendsPanelProps) {
       aria-label="Compatible PO-set trend comparison"
       className="space-y-5"
     >
-      <TrendsSnapshotPicker />
+      {!publicationsPending && <TrendsSnapshotPicker />}
 
-      <CohortQuery query={trendsQuery}>
-        <CohortQuery.Loading>
-          <div className="space-y-3" role="status">
-            <p className="text-sm text-muted-foreground">
-              Loading compatible PO-set trends…
-            </p>
-            <Skeleton className="h-52 w-full" />
-          </div>
-        </CohortQuery.Loading>
-
-        <CohortQuery.Error title="Trend comparison unavailable" />
-
-        <CohortQuery.Ready>
-          {(trendsData: CohortTrendsResponse) => (
-            <div className="space-y-4">
-              <SnapshotComparison points={trendsData.points} />
-              <TrendsOutcomeChart points={trendsData.points} />
-              <TrendsComparisonTable
-                poSetVersion={trendsData.po_set_version}
-                points={trendsData.points}
-              />
+      {nothingSelected ? (
+        <p className="text-sm text-muted-foreground">
+          Select at least one published snapshot to see its results.
+        </p>
+      ) : (
+        <CohortQuery query={trendsQuery}>
+          <CohortQuery.Loading>
+            <div className="space-y-3" role="status">
+              <p className="text-sm text-muted-foreground">
+                Loading compatible PO-set trends…
+              </p>
+              <Skeleton className="h-[40rem] w-full" />
             </div>
-          )}
-        </CohortQuery.Ready>
-      </CohortQuery>
+          </CohortQuery.Loading>
+
+          <CohortQuery.Error title="Trend comparison unavailable" />
+
+          <CohortQuery.Ready>
+            {(trendsData: CohortTrendsResponse) => (
+              <div className="space-y-4">
+                <SnapshotComparison points={trendsData.points} />
+                <TrendsOutcomeChart points={trendsData.points} />
+                <TrendsComparisonTable
+                  poSetVersion={trendsData.po_set_version}
+                  points={trendsData.points}
+                />
+              </div>
+            )}
+          </CohortQuery.Ready>
+        </CohortQuery>
+      )}
     </section>
   );
 }

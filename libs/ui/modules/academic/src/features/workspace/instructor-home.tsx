@@ -30,6 +30,7 @@ import {
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
 import { SyllabusWorkspace } from '../syllabus/components';
+import { courseSectionPath } from './course/course-data';
 import {
   getInstructorHome,
   instructorHomeQueryKey,
@@ -203,7 +204,16 @@ function ActionFeed({ actions }: { actions: InstructorAction[] }) {
             return (
               <li key={`${a.kind}-${a.offering_id}`}>
                 <Link
-                  href={`/instructor/courses/${a.offering_id}?tab=${a.tab}`}
+                  href={
+                    a.tab === 'gradebook'
+                      ? `/instructor/gradebook?offering=${encodeURIComponent(a.offering_id)}`
+                      : courseSectionPath(
+                          a.offering_id,
+                          a.tab === 'publications'
+                            ? 'outcomes'
+                            : 'syllabus',
+                        )
+                  }
                   className="flex items-center gap-3 p-3 text-sm hover:bg-[var(--surface-subtle)] focus-visible:outline focus-visible:outline-2"
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -311,8 +321,8 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
             actions={[
               { label: 'Preview course', onSelect: () => setActiveCourse(row) },
               { label: 'Open course', separatorBefore: true, onSelect: () => router.push(`/instructor/courses/${row.id}`) },
-              { label: 'Students', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=students`) },
-              { label: 'Mapping studio', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=mapping`) },
+              { label: 'Students', onSelect: () => router.push(courseSectionPath(row.id, 'students')) },
+              { label: 'Mapping studio', onSelect: () => router.push(courseSectionPath(row.id, 'mapping')) },
               { label: 'Syllabus & mapping', separatorBefore: true, onSelect: () => setActiveSyllabus(row) },
             ]}
           />
@@ -406,7 +416,7 @@ function CoursePreviewDrawer({
             </section>
             <div className="flex flex-wrap gap-2">
               <Button asChild size="sm"><Link href={`/instructor/courses/${row.id}`}>Open full course</Link></Button>
-              <Button asChild size="sm" variant="outline"><Link href={`/instructor/courses/${row.id}?tab=students`}>View students</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link href={courseSectionPath(row.id, 'students')}>View students</Link></Button>
               <Button asChild size="sm" variant="outline"><Link href={`/instructor/gradebook?offering=${encodeURIComponent(row.id)}`}>Open gradebook</Link></Button>
             </div>
           </>

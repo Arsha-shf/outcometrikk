@@ -107,7 +107,7 @@ function UsersWorkspace({ initialRole }: { initialRole: string }) {
         <div role="status" className="flex flex-col gap-4">
           <span className="sr-only">Loading users…</span>
           <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-[32rem] w-full" />
         </div>
       ) : dashboard.isError || !data ? (
         <Alert variant="destructive">
@@ -156,10 +156,13 @@ function UsersWorkspace({ initialRole }: { initialRole: string }) {
           onResetPassword={(id) => setDialog({ kind: 'reset', id })}
         />
       )}
-      <GrantsPanel
-        institution={institution}
-        onGrant={() => setDialog({ kind: 'grant' })}
-      />
+      {/* Below a list of unknown height, so it waits rather than being pushed down. */}
+      {!dashboard.isPending && (
+        <GrantsPanel
+          institution={institution}
+          onGrant={() => setDialog({ kind: 'grant' })}
+        />
+      )}
       {data && dialog?.kind === 'account' && (
         <Modal title="Create account" onClose={() => setDialog(null)}>
           <AccountForm
