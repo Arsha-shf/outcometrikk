@@ -32,12 +32,17 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-24.04
+    env:
+      NX_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      NX_HEAD: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
-      - run: pnpm nx run-many -t lint --parallel=3
+      - name: Lint affected projects (or all projects for CI/tooling changes)
+        shell: bash
+        run: ./infra/scripts/run-nx-ci-target.sh lint 3
   test:
     runs-on: ubuntu-24.04
     services:
@@ -77,6 +82,8 @@ jobs:
       CELERY_BROKER_URL: redis://localhost:6379/0
       CELERY_RESULT_BACKEND: redis://localhost:6379/1
       DJANGO_CACHE_URL: redis://localhost:6380/0
+      NX_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      NX_HEAD: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -84,7 +91,9 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - name: Lint newly added Django migrations
         run: uv --directory apps/api run python ../../infra/scripts/lint_migrations.py --base "${{ github.event.pull_request.base.sha || github.event.before }}"
-      - run: pnpm nx run-many -t test --parallel=3
+      - name: Test affected projects (or all projects for CI/tooling changes)
+        shell: bash
+        run: ./infra/scripts/run-nx-ci-target.sh test 3
       - name: Report Backend Tests
         uses: ./.github/actions/report-tests
         if: success() || failure()
@@ -101,17 +110,22 @@ jobs:
           artifact-name: junit-test-reports
           artifact-path: '**/reports/junit*.xml'
   coverage:
-    needs: test
     runs-on: ubuntu-24.04
+    env:
+      NX_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      NX_HEAD: ${{ github.sha }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
-      - run: pnpm nx run-many -t test --projects=web,ui-api,ui-core,ui-access,ui-academic,ui-reports,ui-system --parallel=3 --skip-nx-cache -- --coverage
+      - name: Run affected frontend coverage suites
+        shell: bash
+        run: ./infra/scripts/run-nx-ci-coverage.sh
       - uses: actions/upload-artifact@v6
+        if: hashFiles('apps/web/coverage/**', 'libs/ui/**/coverage/**') != ''
         with:
           name: vitest-coverage-reports
           path: |
@@ -126,24 +140,36 @@ jobs:
           retention-days: 7
   build:
     runs-on: ubuntu-24.04
+    env:
+      NX_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      NX_HEAD: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
-      - run: pnpm nx run-many -t typecheck --parallel=2
-      - run: pnpm nx run-many -t build --parallel=2
+      - name: Typecheck affected projects (or all projects for CI/tooling changes)
+        shell: bash
+        run: ./infra/scripts/run-nx-ci-target.sh typecheck 2
+      - name: Build affected projects (or all projects for CI/tooling changes)
+        shell: bash
+        run: ./infra/scripts/run-nx-ci-target.sh build 2
   e2e:
     needs: [lint, test, build]
     runs-on: ubuntu-24.04
+    env:
+      NX_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      NX_HEAD: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 0
       - uses: ./.github/actions/setup-workspace
       - uses: ./.github/actions/setup-playwright
 
-      - run: pnpm nx run-many -t e2e --parallel=1
+      - name: Run affected E2E suites (or all projects for CI/tooling changes)
+        shell: bash
+        run: ./infra/scripts/run-nx-ci-target.sh e2e 1
       - name: Report E2E Tests
         uses: ./.github/actions/report-tests
         if: success() || failure()

@@ -135,6 +135,22 @@ def test_trace_metadata_does_not_change_request_identity():
     assert replay.pk == first.pk
 
 
+def test_job_service_captures_active_trace_metadata_without_changing_identity(monkeypatch):
+    user = get_user_model().objects.create_user("job-trace-capture-owner")
+    monkeypatch.setattr("jobs.services.current_trace_ids", lambda: ("trace-a", "span-a"))
+
+    job, created = JobService(relay=Mock()).create(
+        owner=user,
+        task_name="reports.tasks.export",
+        idempotency_key="export-trace-capture",
+        payload={"format": "pdf"},
+    )
+
+    assert created is True
+    assert job.payload["trace_id"] == "trace-a"
+    assert job.payload["span_id"] == "span-a"
+
+
 def test_job_transitions_store_terminal_error_and_progress():
     user = get_user_model().objects.create_user("job-owner")
     job = Job.objects.create(

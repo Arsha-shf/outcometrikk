@@ -33,6 +33,11 @@ on:
         type: boolean
         required: false
         default: true
+      run_async_resilience:
+        description: Run the real-component async pressure, recovery, and reconciliation profile
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -174,9 +179,25 @@ jobs:
           # baseline and fails only on newly introduced misses.
           fail_on_target_miss: 'false'
 
+  async-resilience:
+    name: Async Resilience & Recovery
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.should_run == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && inputs.run_async_resilience == true)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Run async resilience benchmark
+        uses: ./.github/actions/async-resilience-benchmark
+
+
   summary:
     name: Performance Summary & Artifacts
-    needs: [gate, nextjs-bundle, python-benchmarks, db-query-plans, k6-smoke]
+    needs: [gate, nextjs-bundle, python-benchmarks, db-query-plans, k6-smoke, async-resilience]
     if: always() && needs.gate.outputs.should_run == 'true'
     runs-on: ubuntu-24.04
     permissions:
@@ -198,6 +219,7 @@ jobs:
           db_status: ${{ needs.db-query-plans.result }}
           k6_status: ${{ needs.k6-smoke.result }}
           nextjs_status: ${{ needs.nextjs-bundle.result }}
+          async_status: ${{ needs.async-resilience.result }}
           is_main_baseline_run: ${{ needs.gate.outputs.is_main_baseline_run }}
           should_comment: ${{ needs.gate.outputs.should_comment }}
           can_promote: ${{ needs.gate.outputs.can_promote }}

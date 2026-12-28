@@ -24,6 +24,9 @@ inputs:
   nextjs_status:
     description: Result of the Next.js bundle job.
     required: true
+  async_status:
+    description: Result of the async resilience job.
+    required: true
   is_main_baseline_run:
     description: Whether this run should publish refreshed main baselines.
     required: true
@@ -64,6 +67,14 @@ runs:
       with:
         name: perf-nextjs-${{ github.run_id }}
         path: performance/results
+
+    - name: Download async resilience result
+      if: inputs.async_status == 'success'
+      uses: actions/download-artifact@v7
+      continue-on-error: true
+      with:
+        name: perf-async-resilience-${{ github.run_id }}
+        path: performance/results/async-resilience
 
     - name: Download main baseline artifact for delta table
       if: inputs.baseline_run_id != ''
@@ -164,6 +175,13 @@ runs:
         cat performance/results/nextjs-bundle.md >> performance/results/ci-summary.md
         cat performance/results/nextjs-bundle.md >> "$GITHUB_STEP_SUMMARY"
 
+    - name: Append async resilience summary
+      if: always() && hashFiles('performance/results/async-resilience/summary.md') != ''
+      shell: bash
+      run: |
+        cat performance/results/async-resilience/summary.md >> performance/results/ci-summary.md
+        cat performance/results/async-resilience/summary.md >> "$GITHUB_STEP_SUMMARY"
+
     - name: Append metric promotion summary
       if: always() && hashFiles('performance/results/metric-promotions.md') != ''
       shell: bash
@@ -217,3 +235,10 @@ runs:
           echo "One or more performance jobs failed (python=$PY_STATUS, db=$DB_STATUS, k6=$K6_STATUS, nextjs=$NEXTJS_STATUS)." >&2
           exit 1
         fi
+
+    - name: Enforce async resilience job status
+      if: inputs.async_status == 'failure'
+      shell: bash
+      run: |
+        echo "Async resilience job failed." >&2
+        exit 1

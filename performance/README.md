@@ -347,3 +347,51 @@ gh run download <run_id> -n perf-results-<run_id> -D performance/results/ci-<run
 - `performance/thresholds/targets.json`: provisional latency (`p95_ms`) and query-count (`max_queries`) budgets.
 - `performance/scripts/`: reproducible local & CI runner, summary, profiling, experiment validation, and chaos scripts (`run-k6-load.sh`, `run-db-benchmark.sh`, `run-python-benchmarks.sh`, `render_ci_summary.py`, `profile-cpu.sh`, `profile-memory.sh`, `validate_experiment.py`, `toxiproxy-profiles.sh`).
 - `performance/results/`: gitignored output directory for JSON/Markdown reports, profiles, and `pytest-benchmark` baselines.
+
+## 9. Async Resilience, Recovery & Correctness Gates (PERF-10.12)
+
+The async resilience profile exercises the isolated stack (Gunicorn, PostgreSQL,
+two Valkey instances, Celery workers, and the transactional outbox relay) and keeps
+correctness separate from latency. A run without run-scoped evidence is `INVALID`,
+not a passing zero-workload benchmark.
+
+```bash
+export DJANGO_SECRET_KEY="$(openssl rand -hex 32)"
+export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+export PERF_USER_PASSWORD="$(openssl rand -hex 16)"
+export GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+./performance/scripts/run-async-resilience.sh
+```
+
+The runner reuses the SDK-backed k6 scenarios and the existing load Compose overlay.
+The collector must write `evidence.json` in `ASYNC_RESILIENCE_OUTPUT_DIR` before
+the gate step. The adapter-neutral contract includes job counts, queue-pressure
+evidence, recovery state, correlation coverage, and hard correctness counters.
+
+```mermaid
+sequenceDiagram
+    participant K as k6 / SDK
+    participant A as Gunicorn API
+    participant P as PostgreSQL
+    participant O as Outbox relay
+    participant V as Valkey broker
+    participant W as Celery worker
+    K->>A: Submit async business operation
+    A->>P: Commit Job + OutboxMessage
+    O->>P: Claim pending message
+    O->>V: Publish task
+    V->>W: Deliver task
+    W->>P: Persist domain effects + terminal Job state
+    K->>A: Poll owner-scoped Job status
+    A->>P: Reconcile durable completion
+```
+
+`gates.json` is machine-readable and `summary.md` is the human-readable report.
+The aggregate verdict is `PASS`, `FAIL`, `INVALID`, `INSUFFICIENT_DATA`, or `SKIPPED`.
+Hard correctness and recovery failures fail the profile even when latency thresholds
+pass. The default CI profile is schedule/manual because it starts real containers.
+
+The current implementation does not claim capacity, recovery objectives, or measured
+throughput. Those values require a collector-backed run with real async submissions,
+observable queue pressure, and PostgreSQL reconciliation. The collector's timestamp
+scope assumes the isolated Compose project is not receiving unrelated async traffic.

@@ -12,6 +12,8 @@ from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from wireup import injectable
 
+from config.telemetry import current_trace_ids
+
 from .models import Job, OutboxMessage
 
 logger = logging.getLogger(__name__)
@@ -25,7 +27,9 @@ class JobIdempotencyConflict(ValueError):
 def request_fingerprint(task_name: str, payload: dict[str, Any]) -> str:
     # Trace metadata is observability context, not request identity. A retry or
     # replay may legitimately arrive with a different trace identifier.
-    fingerprint_payload = {key: value for key, value in payload.items() if key != "trace_id"}
+    fingerprint_payload = {
+        key: value for key, value in payload.items() if key not in {"trace_id", "span_id"}
+    }
     encoded = json.dumps(
         {"task_name": task_name, "payload": fingerprint_payload},
         sort_keys=True,
@@ -164,7 +168,12 @@ class JobService:
             raise ValueError("task_name and idempotency_key are required")
         if len(clean_key) > 128:
             raise ValueError("idempotency_key must be 128 characters or fewer")
-        request_payload = payload or {}
+        request_payload = dict(payload or {})
+        trace_id, span_id = current_trace_ids()
+        if trace_id and not request_payload.get("trace_id"):
+            request_payload["trace_id"] = trace_id
+        if span_id and not request_payload.get("span_id"):
+            request_payload["span_id"] = span_id
         fingerprint = request_fingerprint(clean_task_name, request_payload)
 
         with transaction.atomic():

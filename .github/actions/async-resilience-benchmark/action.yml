@@ -1,0 +1,47 @@
+name: Run async resilience benchmark
+description: Run the isolated async pressure profile and retain gate evidence.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-workspace
+
+    - name: Generate ephemeral load-stack credentials
+      shell: bash
+      run: |
+        DJANGO_SECRET="$(openssl rand -hex 32)"
+        PG_PASS="$(openssl rand -hex 16)"
+        USER_PASS="$(openssl rand -hex 16)"
+        GRAFANA_PASS="$(openssl rand -hex 16)"
+        echo "::add-mask::$DJANGO_SECRET"
+        echo "::add-mask::$PG_PASS"
+        echo "::add-mask::$USER_PASS"
+        echo "::add-mask::$GRAFANA_PASS"
+        {
+          echo "DJANGO_SECRET_KEY=$DJANGO_SECRET"
+          echo "POSTGRES_PASSWORD=$PG_PASS"
+          echo "PERF_USER_PASSWORD=$USER_PASS"
+          echo "GRAFANA_ADMIN_PASSWORD=$GRAFANA_PASS"
+          echo "ASYNC_RESILIENCE_OUTPUT_DIR=performance/results/async-resilience-${GITHUB_RUN_ID}"
+        } >> "$GITHUB_ENV"
+
+    - name: Run bounded async resilience profile
+      shell: bash
+      env:
+        ASYNC_RESILIENCE_RUN_K6: 'true'
+        ASYNC_RESILIENCE_WITH_OBSERVABILITY: 'true'
+      run: ./performance/scripts/run-async-resilience.sh
+
+    - name: Upload async resilience evidence
+      if: always()
+      uses: actions/upload-artifact@v6
+      with:
+        name: perf-async-resilience-${{ github.run_id }}
+        path: performance/results/async-resilience-${{ github.run_id }}/
+        if-no-files-found: warn
+        retention-days: 30
+
+    - name: Tear down isolated load stack
+      if: always()
+      shell: bash
+      run: docker compose -f infra/compose.yaml -f infra/compose.load.yaml -f infra/observability/compose.observability.yaml down -v --remove-orphans || true
