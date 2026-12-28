@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from kombu import Exchange, Queue
 from psycopg.conninfo import conninfo_to_dict
 from wireup.integration.django import WireupSettings
 
@@ -243,6 +244,76 @@ REST_FRAMEWORK = {
 # transport as Redis.
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://valkey:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://valkey:6379/1")
+
+# Keep the broker and result backend contracts explicit.  The broker's
+# visibility timeout must exceed the hard task limit and the retry backoff
+# window, otherwise a running task can be delivered a second time before it
+# has a chance to acknowledge the original message.
+CELERY_DEFAULT_EXCHANGE = "outcometrik"
+CELERY_DEFAULT_QUEUE = "default"
+CELERY_VISIBILITY_TIMEOUT = parse_positive_int("CELERY_VISIBILITY_TIMEOUT", 7200)
+_CELERY_RESULT_EXPIRES = parse_positive_int("CELERY_RESULT_EXPIRES", 86400)
+CELERY_BROKER_KEY_PREFIX = os.getenv("CELERY_BROKER_KEY_PREFIX", "outcometrik:broker:")
+CELERY_RESULT_KEY_PREFIX = os.getenv("CELERY_RESULT_KEY_PREFIX", "outcometrik:result:")
+
+CELERY_TASK_DEFAULT_QUEUE = CELERY_DEFAULT_QUEUE
+CELERY_TASK_DEFAULT_EXCHANGE = CELERY_DEFAULT_EXCHANGE
+CELERY_TASK_DEFAULT_EXCHANGE_TYPE = "direct"
+CELERY_TASK_DEFAULT_ROUTING_KEY = CELERY_DEFAULT_QUEUE
+CELERY_TASK_CREATE_MISSING_QUEUES = False
+CELERY_TASK_QUEUES = tuple(
+    Queue(
+        queue_name,
+        exchange=Exchange(CELERY_DEFAULT_EXCHANGE, type="direct", durable=True),
+        routing_key=queue_name,
+        durable=True,
+    )
+    for queue_name in ("default", "scoring", "imports", "reports", "maintenance")
+)
+CELERY_TASK_ROUTES = {
+    "scoring.tasks.*": {"queue": "scoring", "routing_key": "scoring"},
+    "imports.tasks.*": {"queue": "imports", "routing_key": "imports"},
+    "reports.tasks.*": {"queue": "reports", "routing_key": "reports"},
+    "maintenance.tasks.*": {"queue": "maintenance", "routing_key": "maintenance"},
+}
+
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_ACCEPT_CONTENT = ("json",)
+CELERY_TASK_PROTOCOL = 2
+CELERY_RESULT_EXPIRES = _CELERY_RESULT_EXPIRES
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "visibility_timeout": CELERY_VISIBILITY_TIMEOUT,
+    "global_keyprefix": CELERY_BROKER_KEY_PREFIX,
+    "retry_policy": {
+        "max_retries": 5,
+        "interval_start": 0,
+        "interval_step": 0.5,
+        "interval_max": 5,
+    },
+}
+CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {
+    "visibility_timeout": CELERY_VISIBILITY_TIMEOUT,
+    "global_keyprefix": CELERY_RESULT_KEY_PREFIX,
+    "retry_policy": {"timeout": 5.0, "max_retries": 5},
+}
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BROKER_CONNECTION_MAX_RETRIES = 5
+CELERY_BROKER_POOL_LIMIT = 10
+
+# Conservative defaults for the first worker-backed jobs.  Individual tasks
+# still own their retryable exception set and may tighten these limits.
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_SEND_SENT_EVENT = True
+CELERY_TASK_DEFAULT_RETRY_DELAY = 30
+CELERY_TASK_MAX_RETRIES = 5
+CELERY_TASK_SOFT_TIME_LIMIT = 1800
+CELERY_TASK_TIME_LIMIT = 2100
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_WORKER_SEND_TASK_EVENTS = True
+CELERY_WORKER_ENABLE_REMOTE_CONTROL = True
 
 DJANGO_CACHE_URL = os.getenv("DJANGO_CACHE_URL", "").strip()
 _CACHE_KEY_PREFIX = os.getenv("DJANGO_CACHE_KEY_PREFIX", "outcometrik")
