@@ -11,6 +11,7 @@ import {
 } from '@outcometrik/ui';
 import type { Syllabus } from './api';
 import { MappingDataTables } from './mapping-data-tables';
+import { MappingFlowEditor } from './mapping-flow-editor';
 import {
   ALoMatrixSection,
   LoPoMatrixSection,
@@ -40,7 +41,7 @@ export function SyllabusMappingStudio({
   initialLoPoOverrides?: Record<string, string>;
   onSaved: () => void;
 }) {
-  const [tableView, setTableView] = useState(false);
+  const [view, setView] = useState<'matrices' | 'table' | 'graph'>('matrices');
   const studio = useSyllabusMappingStudio({
     version,
     canDraft,
@@ -65,10 +66,23 @@ export function SyllabusMappingStudio({
             type="button"
             variant="outline"
             size="sm"
-            aria-pressed={tableView}
-            onClick={() => setTableView((on) => !on)}
+            aria-pressed={view === 'table'}
+            onClick={() =>
+              setView((current) => (current === 'table' ? 'matrices' : 'table'))
+            }
           >
-            {tableView ? 'Edit matrices' : 'Accessible data table'}
+            {view === 'table' ? 'Edit matrices' : 'Accessible data table'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={view === 'graph'}
+            onClick={() =>
+              setView((current) => (current === 'graph' ? 'matrices' : 'graph'))
+            }
+          >
+            {view === 'graph' ? 'Edit matrices' : 'Graph editor'}
           </Button>
           <Badge variant={studio.editable ? 'outline' : 'secondary'}>
             {studio.versionStateLabel}
@@ -195,12 +209,29 @@ export function SyllabusMappingStudio({
           <p role="alert">{errorMessage(studio.loPoMutation.error)}</p>
         )}
 
-      {tableView ? (
+      {view === 'table' ? (
         <MappingDataTables
           version={version}
           programOutcomes={studio.programOutcomes}
           aLoDraft={studio.aLoDraft}
           loPoDraft={studio.loPoDraft}
+        />
+      ) : view === 'graph' ? (
+        <MappingFlowEditor
+          version={version}
+          programOutcomes={studio.programOutcomes}
+          aLoDraft={studio.aLoDraft}
+          loPoDraft={studio.loPoDraft}
+          editable={studio.editable}
+          dirtyALoCount={studio.dirtyALoCount}
+          dirtyLoPoCount={studio.dirtyLoPoCount}
+          isSaving={
+            studio.aLoMutation.isPending || studio.loPoMutation.isPending
+          }
+          onUpdateALo={studio.updateALoCell}
+          onUpdateLoPo={studio.updateLoPoCell}
+          onSaveALo={studio.saveALo}
+          onSaveLoPo={studio.saveLoPo}
         />
       ) : (
         <>

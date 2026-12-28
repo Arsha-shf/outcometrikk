@@ -335,6 +335,11 @@ export function useSyllabusMappingStudio({
     [editable, liveDiagnostics.aLoValidation, aLoMutation],
   );
 
+  const saveALo = useCallback(() => {
+    if (!editable || !liveDiagnostics.aLoValidation.valid) return;
+    aLoMutation.mutate(liveDiagnostics.aLoValidation.payload);
+  }, [editable, liveDiagnostics.aLoValidation, aLoMutation]);
+
   const submitLoPo = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
@@ -343,6 +348,11 @@ export function useSyllabusMappingStudio({
     },
     [editable, liveDiagnostics.loPoValidation, loPoMutation],
   );
+
+  const saveLoPo = useCallback(() => {
+    if (!editable || !liveDiagnostics.loPoValidation.valid) return;
+    loPoMutation.mutate(liveDiagnostics.loPoValidation.payload);
+  }, [editable, liveDiagnostics.loPoValidation, loPoMutation]);
 
   return {
     validationQuery,
@@ -370,5 +380,7 @@ export function useSyllabusMappingStudio({
     handleMatrixKeyDown,
     submitALo,
     submitLoPo,
+    saveALo,
+    saveLoPo,
   };
 }
