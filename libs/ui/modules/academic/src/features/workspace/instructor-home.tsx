@@ -297,17 +297,26 @@ function CourseDirectory({ data }: { data: InstructorHomeData }) {
       key: 'actions',
       header: 'Actions',
       cell: (row: InstructorCourseRow) => (
-        <DataTableRowActions
-          label={`Actions for ${row.label}`}
-          actions={[
-            { label: 'Preview course', onSelect: () => setActiveCourse(row) },
-            { label: 'Open course', separatorBefore: true, onSelect: () => router.push(`/instructor/courses/${row.id}`) },
-            { label: 'Students', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=students`) },
-            { label: 'Mapping studio', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=mapping`) },
-            { label: 'Gradebook', onSelect: () => router.push(`/instructor/gradebook?offering=${encodeURIComponent(row.id)}`) },
-            { label: 'Syllabus & mapping', separatorBefore: true, onSelect: () => setActiveSyllabus(row) },
-          ]}
-        />
+        <div className="flex items-center gap-2">
+          <Button asChild size="sm">
+            <Link
+              href={`/instructor/gradebook?offering=${encodeURIComponent(row.id)}`}
+              aria-label={`Open gradebook for ${row.label}`}
+            >
+              Gradebook
+            </Link>
+          </Button>
+          <DataTableRowActions
+            label={`Actions for ${row.label}`}
+            actions={[
+              { label: 'Preview course', onSelect: () => setActiveCourse(row) },
+              { label: 'Open course', separatorBefore: true, onSelect: () => router.push(`/instructor/courses/${row.id}`) },
+              { label: 'Students', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=students`) },
+              { label: 'Mapping studio', onSelect: () => router.push(`/instructor/courses/${row.id}?tab=mapping`) },
+              { label: 'Syllabus & mapping', separatorBefore: true, onSelect: () => setActiveSyllabus(row) },
+            ]}
+          />
+        </div>
       ),
     },
   ];
