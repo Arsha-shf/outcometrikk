@@ -1,6 +1,6 @@
 # API
 
-Django REST Framework API managed with uv. The runtime uses PostgreSQL and Redis through the repository Compose stack.
+Django REST Framework API managed with uv. The runtime uses PostgreSQL and Valkey through the repository Compose stack.
 
 ```sh
 pnpm nx run api:sync
@@ -13,10 +13,10 @@ For a complete local database-backed stack:
 ./tools/compose-up.sh
 ```
 
-To start only PostgreSQL and Redis for running Django on the host, copy
+To start only PostgreSQL and Valkey for running Django on the host, copy
 `.env.example` to `.env`, set a local `POSTGRES_PASSWORD`, and run
 `./tools/compose-dependencies-up.sh`. `pnpm nx serve api` reads the same `.env`
-so Django connects to PostgreSQL on `localhost`. The database and Redis ports
+so Django connects to PostgreSQL and Valkey on `localhost`. The database and Valkey ports
 bind to `127.0.0.1`; persistent database data uses the `postgres-data` volume.
 Stop the services with `docker compose -f infra/compose.dependencies.yaml down`.
 

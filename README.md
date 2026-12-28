@@ -6,7 +6,7 @@ course grades, versioned mappings, and weighted assessment evidence.
 
 The repository is an Nx monorepo containing a Django REST API, a Next.js web
 application, shared UI and API packages, Python domain modules, and local
-PostgreSQL/Redis infrastructure.
+PostgreSQL/Valkey infrastructure.
 
 ## Table of Contents
 
@@ -66,7 +66,7 @@ boundary.
   instructor, and student views in the Next.js application.
 - **Shared frontend contracts** — Typed request handling, normalized API errors,
   cancellation, CSRF support, and public module exports.
-- **Local infrastructure** — Docker Compose services for PostgreSQL, Redis,
+- **Local infrastructure** — Docker Compose services for PostgreSQL, Valkey,
   Django, and the Celery worker.
 
 ## Tech Stack
@@ -78,7 +78,7 @@ boundary.
 | **Server state**    | TanStack Query                                                  |
 | **Backend**         | Django 5.2+, Django REST Framework                              |
 | **Database**        | PostgreSQL 16 (SQLite is supported for isolated tests)          |
-| **Background work** | Celery 5 with Redis                                             |
+| **Background work** | Celery 5 with Valkey (Redis protocol compatibility)             |
 | **Python tooling**  | uv, pytest, Ruff                                                |
 | **Monorepo**        | Nx 22, pnpm 12                                                  |
 | **Web testing**     | Vitest, Testing Library, Playwright                             |
@@ -137,12 +137,12 @@ pnpm dev:web
 Open [http://localhost:3000](http://localhost:3000). The web application
 proxies `/api/*` to Django at `http://127.0.0.1:8000` by default.
 
-The Compose stack starts PostgreSQL, Redis, the Django development server, and
+The Compose stack starts PostgreSQL, Valkey, the Django development server, and
 the Celery worker. It applies migrations before starting the API.
 
 ### Manual Setup
 
-To run Django on the host while keeping PostgreSQL and Redis in Docker:
+To run Django on the host while keeping PostgreSQL and Valkey in Docker:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -236,7 +236,7 @@ remain authoritative on the server.
 
 ### Demo Data
 
-With PostgreSQL and Redis running, seed the deterministic Acıbadem University
+With PostgreSQL and Valkey running, seed the deterministic Acıbadem University
 Computer Engineering demo dataset (idempotent; safe to re-run):
 
 ```sh
@@ -290,8 +290,8 @@ Important variables include:
 | `DJANGO_ALLOWED_HOSTS`        | Allowed API hostnames                                                     |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Web origins allowed to submit CSRF-protected requests                     |
 | `POSTGRES_*`                  | PostgreSQL database connection and Compose credentials                    |
-| `CELERY_BROKER_URL`           | Redis broker URL                                                          |
-| `CELERY_RESULT_BACKEND`       | Redis result backend URL                                                  |
+| `CELERY_BROKER_URL`           | Valkey broker URL using the Redis protocol scheme                         |
+| `CELERY_RESULT_BACKEND`       | Valkey result backend URL using the Redis protocol scheme                 |
 | `API_UPSTREAM`                | Server-side Next.js rewrite target, defaulting to `http://127.0.0.1:8000` |
 
 Never commit local passwords, generated credentials, production secrets, or
@@ -362,8 +362,8 @@ flowchart LR
     Web -->|same-origin /api| API[Django REST API]
     API --> Auth[Scoped access policy]
     API --> DB[(PostgreSQL)]
-    API --> Redis[(Redis)]
-    Redis --> Worker[Celery worker]
+    API --> Valkey[(Valkey broker/cache)]
+    Valkey --> Worker[Celery worker]
     Worker --> DB
     API --> Audit[Transactional audit events]
     API --> Calc[Decimal calculation kernel]
@@ -371,8 +371,10 @@ flowchart LR
 
 The API is the authoritative boundary for identity, authorization, academic
 records, scoring, and publication. PostgreSQL stores versioned transactional
-data. Redis and Celery support asynchronous work; they do not replace the
-database as the source of truth.
+data. Valkey and Celery support asynchronous work and disposable caching; they
+do not replace the database as the source of truth. Celery/Django retain the
+`redis://` URL scheme because their compatible client transports use the Redis
+protocol for Valkey.
 
 The calculation model uses decimal arithmetic and weighted means:
 
@@ -417,7 +419,7 @@ changes also require `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 
 Production deployments must provide a real Django secret, secure session and
 CSRF cookie settings, the public HTTPS origin in
-`DJANGO_CSRF_TRUSTED_ORIGINS`, managed PostgreSQL and Redis, and a private
+`DJANGO_CSRF_TRUSTED_ORIGINS`, managed PostgreSQL and Valkey, and a private
 strategy for backups, logs, exports, and generated credentials. Validate that
 the ingress routes `/api/*` to Django and all other paths to the web
 application.

@@ -566,7 +566,7 @@ Client inputs should represent decimal values as decimal strings to avoid precis
 
 The detailed [system design](../design/outcometrik.md) expands this PRD into capacity assumptions, scoped interfaces, input immutability, the publication transaction protocol, failure behavior and scaling triggers. See the [requirements](../design/requirements.md), [editable D2 source](../design/diagrams/architecture.d2), [publication workflow](../design/diagrams/publication.svg), and [offline diagram viewer](../design/architecture.html). Internal Django boxes are modules in one deployable application; future workers and replicas are conditional design options.
 
-**Architecture pattern:** Modular monolith, thin API views, typed domain service functions, Django ORM for persistence, shared PostgreSQL transaction boundary. No Redis or Celery required initially. For a course-sized pilot, synchronous calculations or simple background jobs through a database-backed worker are enough; introduce Redis/Celery only if measured latency demands them.
+**Architecture pattern:** Modular monolith, thin API views, typed domain service functions, Django ORM for persistence, shared PostgreSQL transaction boundary. Valkey/Celery are optional at the smallest pilot size, but the current runtime has separate durable broker and disposable-cache Valkey services. Enable queue-backed execution when measured latency, workload duration, or delivery guarantees require it.
 
 ### 12.1 Suggested repository tree
 

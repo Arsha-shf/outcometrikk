@@ -234,7 +234,7 @@ Required implementation tests: canonical math and Decimal boundary cases; zero/m
 
 Self-assessed design quality (not an implementation certification): scope 4/5, quantitative sizing 3/5, data integrity 4/5, security boundaries 4/5, failure design 3/5, visual communication 4/5; **total 22/30**. Weakest dimensions are sizing and recovery confidence: a real evidence-heavy benchmark and timed restore drill would raise them. The five-second whole-program target is especially uncertain. To raise the other dimensions: obtain policy sign-off for scope; prove the guard protocol with concurrent-insert tests for integrity; verify scoped evidence/export denials for security; and review the diagrams with the implementing team for visual clarity.
 
-Coverage sweep: UUID identifiers included; private CSV/PDF storage included; full-text search and media/CDN deferred; structured logs, health/SLO assumptions and recovery included; every runtime box tied to a requirement. All major decisions identify a cost and revision trigger. No Redis, microservice, replica or queue is assumed deployed.
+Coverage sweep: UUID identifiers included; private CSV/PDF storage included; full-text search and media/CDN deferred; structured logs, health/SLO assumptions and recovery included; every runtime box tied to a requirement. All major decisions identify a cost and revision trigger. Valkey, workers, replicas and queues are treated as explicit deployable capabilities rather than implicit sources of truth.
 
 ### Outstanding policy decisions
 

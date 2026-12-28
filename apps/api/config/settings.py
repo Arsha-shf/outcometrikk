@@ -238,6 +238,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "EXCEPTION_HANDLER": "academic.filters.academic_exception_handler",
 }
+# Celery and Django use the Redis protocol URL scheme for Valkey compatibility.
+# The deployed service is Valkey; the client libraries still identify the RESP
+# transport as Redis.
 CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://valkey:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://valkey:6379/1")
 

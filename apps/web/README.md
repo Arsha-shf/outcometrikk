@@ -4,7 +4,7 @@ Next.js/React frontend with TanStack Query, Tailwind CSS, and a source-owned sha
 
 ## Development
 
-Run `pnpm install --frozen-lockfile` and `pnpm prepare:api`. Start the database, Redis, and API with `./tools/compose-up.sh`, then run `pnpm dev:web` and open http://localhost:3000. Alternatively use `pnpm dev:api` with a configured database.
+Run `pnpm install --frozen-lockfile` and `pnpm prepare:api`. Start the database, Valkey, and API with `./tools/compose-up.sh`, then run `pnpm dev:web` and open http://localhost:3000. Alternatively use `pnpm dev:api` with a configured database.
 
 Browser requests use `/api/health/status` on the web origin. Next rewrites `/api/*` to `API_UPSTREAM` (default `http://127.0.0.1:8000`). Copy `.env.example` to `.env.local` to override before building.
 

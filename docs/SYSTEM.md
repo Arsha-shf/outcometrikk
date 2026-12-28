@@ -147,7 +147,7 @@ flowchart LR
   Web -->|JSON API| API[Django REST modular monolith]
   API --> Auth[University OIDC / scoped RBAC]
   API --> DB[(PostgreSQL primary)]
-  API --> Cache[(Redis: optional read cache / rate limits)]
+  API --> Cache[(Valkey: optional read cache / rate limits)]
   API --> Object[(Private object storage: CSV / exports)]
   API --> Outbox[(Transactional outbox in PostgreSQL)]
   Outbox --> Worker[Background worker]
@@ -163,7 +163,7 @@ flowchart LR
   DB --> Backup[Encrypted PITR backup + WAL archive]
 ```
 
-The current app is a **modular Django monolith** with PostgreSQL as the authoritative transactional store. React is independently served as static assets. Database-backed outbox events and a worker handle CSV processing, large calculations, report generation and notifications; no message broker is required for the pilot. Redis is optional and holds only disposable cache/rate-limit data. Add it only when measurements show a need.
+The current app is a **modular Django monolith** with PostgreSQL as the authoritative transactional store. React is independently served as static assets. Database-backed outbox events and a worker handle CSV processing, large calculations, report generation and notifications. Valkey is deployed as separate durable broker and disposable-cache instances; it is never a source of truth. Queue usage remains subject to measured workload and delivery requirements.
 
 | Component | Requirement / reason it exists |
 |---|---|
@@ -173,7 +173,7 @@ The current app is a **modular Django monolith** with PostgreSQL as the authorit
 | PostgreSQL primary | ACID transactions, relational constraints, versioned facts and consistent publication. |
 | Worker + outbox | Keep slow imports/exports/calculations outside request deadline without losing committed work. |
 | Object storage | Binary CSV and export files; relational DB stores metadata/checksum and private object key. |
-| Optional Redis | Cache published, non-sensitive aggregate responses; rate limits; never source of truth. |
+| Valkey broker/cache | Durable Celery broker state is isolated from disposable cache state; cache published, non-sensitive aggregate responses and rate limits; never source of truth. |
 | Hot standby | Failover and optional stale-tolerant report reads; primary remains the only writer. |
 | Telemetry / backup | Alert on service/data failures and recover from operator, host, or data-loss incidents. |
 | OBS/EYS adapter | Boundary for institution-approved roster and course metadata exchange. |
@@ -329,7 +329,7 @@ PostgreSQL does not itself choose/promote a new primary safely; production needs
 | API worker/process | In-flight request fails; other workers continue; browser retries safe GET/idempotent operation | Health checks remove failed worker; container restarts; request ID supports diagnosis. |
 | PostgreSQL primary | Writes and authoritative reads unavailable until promotion; cached published reports may be shown with a “last updated” timestamp | Promote standby through managed/controlled failover; reconcile uncertain commits by idempotency key; point-in-time restore if corruption. |
 | Replica lag/outage | Serve reports from primary or report unavailable; do not serve replica for read-your-write | Remove replica from routing; alert on replay lag; rejoin after catch-up. |
-| Redis unavailable | Bypass cache and rate limit locally/conservatively; correctness unaffected | Rebuild cache from published DB state; use TTL and request coalescing to avoid stampede. |
+| Valkey unavailable | Bypass cache and rate limit locally/conservatively; correctness unaffected; queue producers fail closed for guaranteed jobs | Rebuild cache from published DB state; restore broker from persistence or replay the transactional outbox. |
 | Worker/queue stopped | Imports/calculations remain queued and show pending; existing publication visible | Worker resumes from outbox; idempotent handler and bounded retry with dead-letter state. |
 | OIDC/identity provider down | New login unavailable; do not weaken auth; existing session remains until normal expiry | Restore IdP connectivity; audited emergency access is separately approved. |
 | Email provider down | Core transaction succeeds; notification delayed and retried | Exponential backoff and dead-letter dashboard; never resend duplicate publication. |
@@ -357,7 +357,7 @@ Collect request latency/error rate, DB pool saturation, slow query count, lock w
 | PostgreSQL OLTP | Referential integrity, transactional grade workflows, portable reporting SQL | Vertical capacity ceiling and shared read/write contention | Measured storage/query/workload exceeds a tested primary’s capacity; first optimize/replicate/mart, then consider partitioning/sharding. |
 | 3NF source tables + immutable result projection | Source clarity and reproducible published outcomes | Duplicated result data and invalidation/version logic | Reporting read patterns require a dedicated star-schema mart. |
 | Background worker + DB outbox | Durable asynchronous jobs without operating Kafka early | Polling/worker throughput and at-least-once handling complexity | Sustained queue backlog or independent consumer scale requires a broker/stream. |
-| Optional Redis | Faster repeated aggregate reads and rate limits | Cache invalidation and extra failure surface | Add only after measured database load/latency warrants; remove if not useful. |
+| Valkey broker + cache | Durable task delivery plus faster repeated aggregate reads and rate limits | Queue/cache operations and invalidation add failure surface | Separate result storage or remove a cache when measured queue memory, eviction, or invalidation cost warrants it. |
 | Async replica by default | Lower write latency and read scaling | Replica can lag; uncertain acknowledged transaction loss on failover | RPO requirement justifies sync commit delay, or managed platform provides an accepted equivalent. |
 | No sharding / partitioning at launch | Keeps constraints, migrations and queries simple | Large append-only tables may increase vacuum/retention cost | Heap/index size, maintenance, or query plan evidence shows a single primary cannot meet SLO. |
 

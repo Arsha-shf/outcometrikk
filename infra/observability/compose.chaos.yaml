@@ -36,8 +36,10 @@ services:
     environment:
       POSTGRES_HOST: toxiproxy
       POSTGRES_PORT: '15432'
+      # Redis URL scheme is required by the Celery client; the endpoint is Valkey.
       CELERY_BROKER_URL: redis://toxiproxy:16379/0
       CELERY_RESULT_BACKEND: redis://toxiproxy:16379/1
+      # Redis URL scheme is required by Django's compatible cache backend.
       DJANGO_CACHE_URL: redis://toxiproxy:16380/0
     depends_on:
       toxiproxy:
