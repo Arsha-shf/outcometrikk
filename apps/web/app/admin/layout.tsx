@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { AdminLayoutShell } from '../_components/admin-layout-shell';
 
 export const metadata: Metadata = {
@@ -10,5 +10,9 @@ export const metadata: Metadata = {
 export default function AdminLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  return <AdminLayoutShell>{children}</AdminLayoutShell>;
+  return (
+    <Suspense>
+      <AdminLayoutShell>{children}</AdminLayoutShell>
+    </Suspense>
+  );
 }

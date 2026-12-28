@@ -6,6 +6,7 @@
   "scripts": {
     "build": "nx run-many -t build",
     "dev:web": "nx serve web",
+    "analyze:web": "nx run web:analyze",
     "dev:api": "nx serve api",
     "lint": "nx run-many -t lint",
     "test": "nx run-many -t test",

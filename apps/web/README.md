@@ -23,8 +23,18 @@ pnpm nx run web:typecheck
 pnpm nx lint web
 pnpm nx test web
 pnpm nx build web
+pnpm analyze:web
 pnpm exec playwright install chromium
 pnpm nx e2e web
+```
+
+`pnpm analyze:web` opens Next.js's interactive Turbopack bundle analyzer. To
+write an export without starting the analyzer server, pass Next's output flags
+through Nx, for example:
+
+```sh
+pnpm nx run web:analyze -- --output --snapshot local
+pnpm nx run web:analyze -- export --snapshot local
 ```
 
 Tests cover API errors, credential and CSRF handling, loading, retry, empty workspace, and keyboard navigation. CI runs type checking and build explicitly.
