@@ -21,14 +21,16 @@ from access.services import assign
 from curriculum.services import ProgramOutcomeSetService, SyllabusService
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
-from django.db import transaction
+from django.db import connection, transaction
 from gradebook.services import EnrollmentService, GradeBatchService, GradeService
 from scoring.services import CalculationService, PublicationService
 
 from academic.models import (
     AcademicTerm,
     Assessment,
+    CalculationRun,
     Course,
     CourseOffering,
     Department,
@@ -144,6 +146,9 @@ SYNTHETIC_SCORE_BANDS: tuple[tuple[int, int], ...] = (
     (38, 44),
     (34, 36),
 )
+
+# The first synthetic students also belong to the Software Engineering program.
+SWE_STUDENT_COUNT = 10
 
 
 def _grant_role(user: Any, scope_id: Any, role_slug: str) -> RoleAssignment:
@@ -334,8 +339,8 @@ def _ensure_approved_syllabus(
     offering: CourseOffering,
     po_set: ProgramOutcomeSet,
     actor: Any,
-    learning_outcomes: list[tuple[str, str]],
-    assessments: list[tuple[str, str, Decimal]],
+    learning_outcomes: list[tuple[str, str, str]],
+    assessments: list[tuple[str, str, dt.date]],
     assessment_lo_weights: list[tuple[str, str, Decimal]],
     lo_po_weights: list[tuple[str, str, int]],
     course_po_weights: list[tuple[str, int]],
@@ -349,19 +354,20 @@ def _ensure_approved_syllabus(
     po_by_code = {po.code: po for po in po_set.outcomes.all()}
 
     lo_by_code = {}
-    for order, (code, description) in enumerate(learning_outcomes, start=1):
+    for order, (code, title, description) in enumerate(learning_outcomes, start=1):
         lo_by_code[code] = syl_svc.add_learning_outcome(
-            syllabus=syl, code=code, description=description, order=order
+            syllabus=syl, code=code, title=title, description=description, order=order
         )
 
     sa_by_code = {}
-    for order, (code, kind, max_points) in enumerate(assessments, start=1):
+    for order, (code, kind, due_date) in enumerate(assessments, start=1):
         sa_by_code[code] = syl_svc.add_assessment(
             syllabus=syl,
             code=code,
             kind=kind,
             order=order,
-            max_points=max_points,
+            due_date=due_date,
+            max_points=Decimal("100.00"),
             is_required=True,
             is_active=True,
         )
@@ -447,6 +453,55 @@ def _ensure_published(
     return pub
 
 
+def _clamped(score: float) -> Decimal:
+    """A whole-point synthetic score kept inside the 30-98 demo range."""
+    return Decimal(max(30, min(98, round(score))))
+
+
+def _ensure_graded_offering(
+    *,
+    offering: CourseOffering,
+    batch_name: str,
+    scores: dict[str, list[tuple[Any, Decimal]]],
+    coordinator: Any,
+    grader: Any,
+) -> None:
+    """Create the offering's assessments, record every score and release the batch."""
+    assessments = {
+        title: Assessment.objects.get_or_create(
+            offering=offering,
+            title=title,
+            defaults={
+                "points_possible": Decimal("100.00"),
+                "status": Assessment.Status.APPROVED,
+            },
+        )[0]
+        for title in scores
+    }
+    batch = GradeBatch.objects.filter(offering=offering, name=batch_name).first()
+    if batch is None:
+        batch = GradeBatchService().create(offering=offering, name=batch_name)
+    for title, rows in scores.items():
+        for student, points in rows:
+            enrollment = _ensure_enrollment(offering=offering, student=student, actor=coordinator)
+            _ensure_grade(
+                enrollment=enrollment,
+                assessment=assessments[title],
+                batch=batch,
+                state=Grade.State.SCORED,
+                points_earned=points,
+                actor=grader,
+            )
+    _backfill_preexisting_enrollments(
+        offering=offering,
+        assessments=list(assessments.values()),
+        batch=batch,
+        actor=grader,
+    )
+    if batch.released_at is None:
+        GradeBatchService().release(batch=batch, actor=coordinator)
+
+
 class Command(BaseCommand):
     help = (
         "Seed a deterministic, idempotent Acibadem University CSE demo dataset "
@@ -461,6 +516,34 @@ class Command(BaseCommand):
             default="",
             help="Override demo account password (defaults to DEMO_SEED_PASSWORD env var).",
         )
+        parser.add_argument(
+            "--reset",
+            action="store_true",
+            help="Erase the local database first, so the demo starts from the same state each time.",
+        )
+        parser.add_argument(
+            "--noinput",
+            "--no-input",
+            action="store_false",
+            dest="interactive",
+            help="Do not ask for confirmation before --reset.",
+        )
+
+    def _reset_database(self, *, interactive: bool) -> None:
+        """Rebuild the schema. Audit rows are immutable, so they cannot be deleted one by one."""
+        if connection.vendor != "postgresql":
+            raise CommandError("--reset requires PostgreSQL.")
+        if connection.in_atomic_block:
+            raise CommandError("--reset cannot run inside a transaction.")
+        name = connection.settings_dict["NAME"]
+        if interactive:
+            answer = input(f'This erases every record in the local database "{name}". Type yes: ')
+            if answer.strip().lower() != "yes":
+                raise CommandError("Reset cancelled. Nothing was changed.")
+        with connection.cursor() as cursor:
+            cursor.execute("DROP SCHEMA public CASCADE")
+            cursor.execute("CREATE SCHEMA public")
+        call_command("migrate", interactive=False, verbosity=0)
 
     def handle(self, *args, **options):
         db = settings.DATABASES["default"]
@@ -475,6 +558,9 @@ class Command(BaseCommand):
             raise CommandError(
                 "Set DEMO_SEED_PASSWORD in .env (or supply the --password option) to run seed_demo."
             )
+
+        if options["reset"]:
+            self._reset_database(interactive=options["interactive"])
 
         po_payload = json.loads(PO_SEED_FILE.read_text(encoding="utf-8"))
         outcomes_v2 = po_payload["outcomes"]
@@ -671,7 +757,7 @@ class Command(BaseCommand):
                         "status": ProgramMembership.Status.ACTIVE,
                     },
                 )
-                if idx <= 10:
+                if idx <= SWE_STUDENT_COUNT:
                     ProgramMembership.objects.get_or_create(
                         program=swe_program,
                         user=user,
@@ -692,7 +778,7 @@ class Command(BaseCommand):
                 outcomes_data=outcomes_v1,
                 actor=coord_user,
             )
-            _ensure_po_set(
+            po_set_swe = _ensure_po_set(
                 program=swe_program,
                 version=1,
                 effective_date=dt.date(2026, 1, 15),
@@ -720,10 +806,14 @@ class Command(BaseCommand):
                 po_set=po_set_v1,
                 actor=coord_user,
                 learning_outcomes=[
-                    ("LO1", "Analyze processor datapaths and memory hierarchies"),
+                    (
+                        "LO1",
+                        "Processor design",
+                        "Analyze processor datapaths and memory hierarchies",
+                    ),
                 ],
                 assessments=[
-                    ("Exam", SyllabusAssessment.Kind.EXAM, Decimal("100.00")),
+                    ("Exam", SyllabusAssessment.Kind.EXAM, dt.date(2026, 1, 12)),
                 ],
                 assessment_lo_weights=[
                     ("Exam", "LO1", Decimal("100.00")),
@@ -819,88 +909,71 @@ class Command(BaseCommand):
                 po_set=po_set_v2,
                 actor=coord_user,
                 learning_outcomes=[
-                    ("LO1", "Evaluate instruction set architectures and pipelining"),
-                    ("LO2", "Design cache and virtual memory subsystems"),
+                    (
+                        "LO1",
+                        "Instruction sets and pipelining",
+                        "Evaluate instruction set architectures and pipelining",
+                    ),
+                    ("LO2", "Memory systems", "Design cache and virtual memory subsystems"),
+                    ("LO3", "Technical writing", "Document design decisions in a lab report"),
                 ],
                 assessments=[
-                    ("Midterm", SyllabusAssessment.Kind.EXAM, Decimal("100.00")),
-                    ("Lab", SyllabusAssessment.Kind.LAB, Decimal("100.00")),
+                    ("Midterm", SyllabusAssessment.Kind.EXAM, dt.date(2026, 4, 6)),
+                    ("Lab", SyllabusAssessment.Kind.LAB, dt.date(2026, 5, 18)),
+                    ("Report", SyllabusAssessment.Kind.OTHER, dt.date(2026, 6, 1)),
                 ],
                 assessment_lo_weights=[
                     ("Midterm", "LO1", Decimal("70.00")),
                     ("Lab", "LO1", Decimal("30.00")),
                     ("Lab", "LO2", Decimal("100.00")),
+                    ("Report", "LO3", Decimal("100.00")),
                 ],
                 lo_po_weights=[
                     ("LO1", "PO3", 4),
                     ("LO1", "PO5", 3),
+                    ("LO2", "PO4", 2),
                     ("LO2", "PO6", 3),
-                    ("LO2", "PO8", 2),
+                    ("LO3", "PO7", 4),
+                    ("LO3", "PO8", 2),
                 ],
                 course_po_weights=[
-                    ("PO3", 4),
-                    ("PO5", 3),
+                    ("PO3", 2),
+                    ("PO4", 2),
+                    ("PO5", 2),
                     ("PO6", 3),
+                    ("PO7", 2),
                     ("PO8", 2),
                 ],
             )
-            asmt_sp_mid, _ = Assessment.objects.get_or_create(
+            _ensure_graded_offering(
                 offering=off_spring_301,
-                title="Midterm",
-                defaults={
-                    "points_possible": Decimal("100.00"),
-                    "status": Assessment.Status.APPROVED,
+                batch_name="Demo 2026 Spring Final Release",
+                coordinator=coord_user,
+                grader=instructor_user,
+                scores={
+                    "Midterm": [
+                        (deniz, Decimal("84.00")),
+                        (kerem, Decimal("64.00")),
+                        (ece, Decimal("86.00")),
+                        (mert, Decimal("76.00")),
+                        *((u, _clamped(m - 2)) for u, m, _ in synthetic_students),
+                    ],
+                    "Lab": [
+                        (deniz, Decimal("88.00")),
+                        (kerem, Decimal("70.00")),
+                        (ece, Decimal("82.00")),
+                        (mert, Decimal("74.00")),
+                        *((u, _clamped(p + 5)) for u, _, p in synthetic_students),
+                    ],
+                    "Report": [
+                        (deniz, Decimal("76.00")),
+                        (kerem, Decimal("61.00")),
+                        (ece, Decimal("72.00")),
+                        (mert, Decimal("64.00")),
+                        *((u, _clamped(p - 6)) for u, _, p in synthetic_students),
+                    ],
                 },
             )
-            asmt_sp_lab, _ = Assessment.objects.get_or_create(
-                offering=off_spring_301,
-                title="Lab",
-                defaults={
-                    "points_possible": Decimal("100.00"),
-                    "status": Assessment.Status.APPROVED,
-                },
-            )
-            batch_sp = GradeBatch.objects.filter(
-                offering=off_spring_301, name="Demo 2026 Spring Final Release"
-            ).first()
-            if batch_sp is None:
-                batch_sp = GradeBatchService().create(
-                    offering=off_spring_301, name="Demo 2026 Spring Final Release"
-                )
-            for stu, s_mid, s_lab in [
-                (deniz, Decimal("84.00"), Decimal("88.00")),
-                (kerem, Decimal("64.00"), Decimal("70.00")),
-                (ece, Decimal("86.00"), Decimal("82.00")),
-                (mert, Decimal("76.00"), Decimal("74.00")),
-            ] + [
-                (u, Decimal(str(max(30, min(98, m - 2)))), Decimal(str(max(30, min(98, p - 1)))))
-                for u, m, p in synthetic_students
-            ]:
-                enr = _ensure_enrollment(offering=off_spring_301, student=stu, actor=coord_user)
-                _ensure_grade(
-                    enrollment=enr,
-                    assessment=asmt_sp_mid,
-                    batch=batch_sp,
-                    state=Grade.State.SCORED,
-                    points_earned=s_mid,
-                    actor=instructor_user,
-                )
-                _ensure_grade(
-                    enrollment=enr,
-                    assessment=asmt_sp_lab,
-                    batch=batch_sp,
-                    state=Grade.State.SCORED,
-                    points_earned=s_lab,
-                    actor=instructor_user,
-                )
-            _backfill_preexisting_enrollments(
-                offering=off_spring_301,
-                assessments=[asmt_sp_mid, asmt_sp_lab],
-                batch=batch_sp,
-                actor=instructor_user,
-            )
-            if batch_sp.released_at is None:
-                GradeBatchService().release(batch=batch_sp, actor=coord_user)
 
             # Publish 2025-2026 Spring historical snapshot on compatible PO-Set v2.
             _ensure_published(
@@ -990,12 +1063,20 @@ class Command(BaseCommand):
                 po_set=po_set_v2,
                 actor=coord_user,
                 learning_outcomes=[
-                    ("LO1", "Analyze requirements and architect modular software systems"),
-                    ("LO2", "Implement, verify, and deliver production-ready software"),
+                    (
+                        "LO1",
+                        "Requirements and architecture",
+                        "Analyze requirements and architect modular software systems",
+                    ),
+                    (
+                        "LO2",
+                        "Build and verify software",
+                        "Implement, verify, and deliver production-ready software",
+                    ),
                 ],
                 assessments=[
-                    ("Midterm", SyllabusAssessment.Kind.EXAM, Decimal("100.00")),
-                    ("Project", SyllabusAssessment.Kind.PROJECT, Decimal("100.00")),
+                    ("Midterm", SyllabusAssessment.Kind.EXAM, dt.date(2026, 11, 11)),
+                    ("Project", SyllabusAssessment.Kind.PROJECT, dt.date(2026, 12, 18)),
                 ],
                 assessment_lo_weights=[
                     ("Midterm", "LO1", Decimal("60.00")),
@@ -1020,12 +1101,20 @@ class Command(BaseCommand):
                 po_set=po_set_v2,
                 actor=coord_user,
                 learning_outcomes=[
-                    ("LO1", "Design normalized relational schemas and query plans"),
-                    ("LO2", "Ensure transactional integrity and concurrency control"),
+                    (
+                        "LO1",
+                        "Relational design",
+                        "Design normalized relational schemas and query plans",
+                    ),
+                    (
+                        "LO2",
+                        "Transactions and concurrency",
+                        "Ensure transactional integrity and concurrency control",
+                    ),
                 ],
                 assessments=[
-                    ("Midterm", SyllabusAssessment.Kind.EXAM, Decimal("100.00")),
-                    ("Lab", SyllabusAssessment.Kind.LAB, Decimal("100.00")),
+                    ("Midterm", SyllabusAssessment.Kind.EXAM, dt.date(2026, 11, 12)),
+                    ("Lab", SyllabusAssessment.Kind.LAB, dt.date(2026, 12, 14)),
                 ],
                 assessment_lo_weights=[
                     ("Midterm", "LO1", Decimal("60.00")),
@@ -1044,28 +1133,44 @@ class Command(BaseCommand):
                 ],
             )
 
-            # CSE 214-01 (CSE) Syllabus v1 (contributes to PO3, PO7, PO9 — leaves PO10 & PO11 unassessed)
+            # CSE 214-01 (CSE) Syllabus v1 (contributes to PO3, PO7, PO9; PO10 & PO11 stay unassessed).
+            # PO7 is the demo's weak outcome: it rests on LO3, which only the Report measures.
             _ensure_approved_syllabus(
                 offering=off_214_01_cse,
                 po_set=po_set_v2,
                 actor=coord_user,
                 learning_outcomes=[
-                    ("LO1", "Analyze algorithmic complexity and tree/graph data structures"),
-                    ("LO2", "Communicate algorithmic proofs and collaborative solutions"),
+                    (
+                        "LO1",
+                        "Algorithm analysis",
+                        "Analyze algorithmic complexity and tree/graph data structures",
+                    ),
+                    (
+                        "LO2",
+                        "Responsible collaboration",
+                        "Credit sources and share work fairly in team solutions",
+                    ),
+                    (
+                        "LO3",
+                        "Technical writing",
+                        "Explain an algorithm and its trade-offs in a written report",
+                    ),
                 ],
                 assessments=[
-                    ("Midterm", SyllabusAssessment.Kind.EXAM, Decimal("100.00")),
-                    ("Homework", SyllabusAssessment.Kind.HOMEWORK, Decimal("100.00")),
+                    ("Midterm", SyllabusAssessment.Kind.EXAM, dt.date(2026, 11, 10)),
+                    ("Homework", SyllabusAssessment.Kind.HOMEWORK, dt.date(2026, 11, 27)),
+                    ("Report", SyllabusAssessment.Kind.OTHER, dt.date(2026, 12, 11)),
                 ],
                 assessment_lo_weights=[
                     ("Midterm", "LO1", Decimal("60.00")),
                     ("Homework", "LO1", Decimal("40.00")),
                     ("Homework", "LO2", Decimal("100.00")),
+                    ("Report", "LO3", Decimal("100.00")),
                 ],
                 lo_po_weights=[
                     ("LO1", "PO3", 4),
-                    ("LO2", "PO7", 3),
-                    ("LO2", "PO9", 2),
+                    ("LO3", "PO7", 4),
+                    ("LO2", "PO9", 3),
                 ],
                 course_po_weights=[
                     ("PO3", 4),
@@ -1082,6 +1187,7 @@ class Command(BaseCommand):
                 SyllabusService().add_learning_outcome(
                     syllabus=syl_311_02,
                     code="LO1",
+                    title="Requirements and architecture",
                     description="Analyze requirements and architect modular software systems",
                     order=1,
                 )
@@ -1240,122 +1346,126 @@ class Command(BaseCommand):
             # Gradebook Assessments & Grades for CSE 321-01
             # Deniz Aydin gets 90.04/100 (displays as 90.0) so unrounded cumulative PO1:
             # (5 * 84.95238095... + 3 * 90.04) / 8 = 86.860238... -> displays 86.9!
-            asmt_321_mid, _ = Assessment.objects.get_or_create(
+            _ensure_graded_offering(
                 offering=off_321_01,
-                title="Midterm",
-                defaults={
-                    "points_possible": Decimal("100.00"),
-                    "status": Assessment.Status.APPROVED,
+                batch_name="Demo CSE321 Midterm & Lab Release",
+                coordinator=coord_user,
+                grader=coord_user,
+                scores={
+                    "Midterm": [
+                        (deniz, Decimal("90.04")),
+                        (kerem, Decimal("58.00")),
+                        (ece, Decimal("88.00")),
+                        (mert, Decimal("78.00")),
+                        *((u, _clamped(m + 1)) for u, m, _ in synthetic_students),
+                    ],
+                    "Lab": [
+                        (deniz, Decimal("90.04")),
+                        (kerem, Decimal("64.00")),
+                        (ece, Decimal("90.00")),
+                        (mert, Decimal("76.00")),
+                        *((u, _clamped(p + 9)) for u, _, p in synthetic_students),
+                    ],
                 },
             )
-            asmt_321_lab, _ = Assessment.objects.get_or_create(
-                offering=off_321_01,
-                title="Lab",
-                defaults={
-                    "points_possible": Decimal("100.00"),
-                    "status": Assessment.Status.APPROVED,
-                },
-            )
-            batch_321 = GradeBatch.objects.filter(
-                offering=off_321_01, name="Demo CSE321 Midterm & Lab Release"
-            ).first()
-            if batch_321 is None:
-                batch_321 = GradeBatchService().create(
-                    offering=off_321_01, name="Demo CSE321 Midterm & Lab Release"
-                )
-            for stu, s_mid, s_lab in [
-                (deniz, Decimal("90.04"), Decimal("90.04")),
-                (kerem, Decimal("58.00"), Decimal("64.00")),
-                (ece, Decimal("88.00"), Decimal("90.00")),
-                (mert, Decimal("78.00"), Decimal("76.00")),
-            ] + [
-                (u, Decimal(str(max(30, min(98, m + 1)))), Decimal(str(max(30, min(98, p + 2)))))
-                for u, m, p in synthetic_students
-            ]:
-                enr = _ensure_enrollment(offering=off_321_01, student=stu, actor=coord_user)
-                _ensure_grade(
-                    enrollment=enr,
-                    assessment=asmt_321_mid,
-                    batch=batch_321,
-                    state=Grade.State.SCORED,
-                    points_earned=s_mid,
-                    actor=coord_user,
-                )
-                _ensure_grade(
-                    enrollment=enr,
-                    assessment=asmt_321_lab,
-                    batch=batch_321,
-                    state=Grade.State.SCORED,
-                    points_earned=s_lab,
-                    actor=coord_user,
-                )
-            _backfill_preexisting_enrollments(
-                offering=off_321_01,
-                assessments=[asmt_321_mid, asmt_321_lab],
-                batch=batch_321,
-                actor=coord_user,
-            )
-            if batch_321.released_at is None:
-                GradeBatchService().release(batch=batch_321, actor=coord_user)
 
             # Gradebook Assessments & Grades for CSE 214-01 (CSE)
-            asmt_214_mid, _ = Assessment.objects.get_or_create(
+            # The Report is where the cohort struggles. It alone feeds LO3 and so PO7.
+            _ensure_graded_offering(
                 offering=off_214_01_cse,
-                title="Midterm",
-                defaults={
-                    "points_possible": Decimal("100.00"),
-                    "status": Assessment.Status.APPROVED,
+                batch_name="Demo CSE214 Fall Release",
+                coordinator=coord_user,
+                grader=instructor_user,
+                scores={
+                    "Midterm": [
+                        (deniz, Decimal("88.00")),
+                        (kerem, Decimal("62.00")),
+                        (ece, Decimal("85.00")),
+                        (mert, Decimal("72.00")),
+                        *((u, _clamped(m - 7)) for u, m, _ in synthetic_students),
+                    ],
+                    "Homework": [
+                        (deniz, Decimal("84.00")),
+                        (kerem, Decimal("66.00")),
+                        (ece, Decimal("89.00")),
+                        (mert, Decimal("75.00")),
+                        *((u, _clamped(p + 3)) for u, _, p in synthetic_students),
+                    ],
+                    "Report": [
+                        (deniz, Decimal("68.00")),
+                        (kerem, Decimal("41.00")),
+                        (ece, Decimal("58.00")),
+                        (mert, Decimal("49.00")),
+                        *((u, _clamped(p * 0.7)) for u, _, p in synthetic_students),
+                    ],
                 },
             )
-            asmt_214_hw, _ = Assessment.objects.get_or_create(
-                offering=off_214_01_cse,
-                title="Homework",
-                defaults={
-                    "points_possible": Decimal("100.00"),
-                    "status": Assessment.Status.APPROVED,
+
+            # SWE 310-01: gives the Software Engineering program its own published results.
+            off_swe310, _ = CourseOffering.objects.get_or_create(
+                program=swe_program,
+                course=courses["SWE310"],
+                term=term_2026_fall,
+                section="01",
+                defaults={"status": CourseOffering.Status.ACTIVE},
+            )
+            InstructorAssignment.objects.get_or_create(
+                offering=off_swe310,
+                user=instructor_user,
+                defaults={"assignment_role": InstructorAssignment.Role.INSTRUCTOR},
+            )
+            _grant_role(instructor_user, off_swe310.pk, "instructor")
+            _ensure_approved_syllabus(
+                offering=off_swe310,
+                po_set=po_set_swe,
+                actor=coord_user,
+                learning_outcomes=[
+                    (
+                        "LO1",
+                        "Test design",
+                        "Derive test cases from requirements and code structure",
+                    ),
+                    ("LO2", "Test automation", "Automate a regression suite and read its results"),
+                ],
+                assessments=[
+                    ("Midterm", SyllabusAssessment.Kind.EXAM, dt.date(2026, 11, 13)),
+                    ("Project", SyllabusAssessment.Kind.PROJECT, dt.date(2026, 12, 16)),
+                ],
+                assessment_lo_weights=[
+                    ("Midterm", "LO1", Decimal("70.00")),
+                    ("Project", "LO1", Decimal("30.00")),
+                    ("Project", "LO2", Decimal("100.00")),
+                ],
+                lo_po_weights=[
+                    ("LO1", "PO2", 4),
+                    ("LO1", "PO5", 3),
+                    ("LO2", "PO4", 4),
+                    ("LO2", "PO6", 2),
+                ],
+                course_po_weights=[
+                    ("PO2", 4),
+                    ("PO4", 4),
+                    ("PO5", 3),
+                    ("PO6", 2),
+                ],
+            )
+            swe_students = synthetic_students[:SWE_STUDENT_COUNT]
+            _ensure_graded_offering(
+                offering=off_swe310,
+                batch_name="Demo SWE310 Fall Release",
+                coordinator=coord_user,
+                grader=instructor_user,
+                scores={
+                    "Midterm": [(u, _clamped(m - 14)) for u, m, _ in swe_students],
+                    "Project": [(u, _clamped(p - 4)) for u, _, p in swe_students],
                 },
             )
-            batch_214 = GradeBatch.objects.filter(
-                offering=off_214_01_cse, name="Demo CSE214 Midterm & Homework Release"
-            ).first()
-            if batch_214 is None:
-                batch_214 = GradeBatchService().create(
-                    offering=off_214_01_cse, name="Demo CSE214 Midterm & Homework Release"
-                )
-            for stu, s_mid, s_hw in [
-                (deniz, Decimal("88.00"), Decimal("84.00")),
-                (kerem, Decimal("62.00"), Decimal("66.00")),
-                (ece, Decimal("85.00"), Decimal("89.00")),
-                (mert, Decimal("72.00"), Decimal("75.00")),
-            ] + [
-                (u, Decimal(str(max(30, min(98, m)))), Decimal(str(max(30, min(98, p)))))
-                for u, m, p in synthetic_students
-            ]:
-                enr = _ensure_enrollment(offering=off_214_01_cse, student=stu, actor=coord_user)
-                _ensure_grade(
-                    enrollment=enr,
-                    assessment=asmt_214_mid,
-                    batch=batch_214,
-                    state=Grade.State.SCORED,
-                    points_earned=s_mid,
-                    actor=instructor_user,
-                )
-                _ensure_grade(
-                    enrollment=enr,
-                    assessment=asmt_214_hw,
-                    batch=batch_214,
-                    state=Grade.State.SCORED,
-                    points_earned=s_hw,
-                    actor=instructor_user,
-                )
-            _backfill_preexisting_enrollments(
-                offering=off_214_01_cse,
-                assessments=[asmt_214_mid, asmt_214_hw],
-                batch=batch_214,
-                actor=instructor_user,
-            )
-            if batch_214.released_at is None:
-                GradeBatchService().release(batch=batch_214, actor=coord_user)
+
+            # Offering runs, so course-level PO means are present before anyone recalculates.
+            # Only the first time: later program changes alter the input hash of a fresh run.
+            for off in (off_321_01, off_214_01_cse, off_swe310):
+                if not CalculationRun.objects.filter(offering=off).exists():
+                    CalculationService().run_offering(offering=off, actor=coord_user)
 
             # 9. Publish Immutable 2026-2027 Fall Snapshots (Offering + Program, Faculty + Student)
             _ensure_published(
@@ -1388,6 +1498,14 @@ class Command(BaseCommand):
                 term=term_2026_fall,
                 audience=Publication.Audience.STUDENT,
                 idempotency_key="demo-cse-2026-fall-po-v2-student",
+                actor=coord_user,
+            )
+            _ensure_published(
+                program=swe_program,
+                offering=None,
+                term=term_2026_fall,
+                audience=Publication.Audience.FACULTY,
+                idempotency_key="demo-swe-2026-fall-po-v1-faculty",
                 actor=coord_user,
             )
 
