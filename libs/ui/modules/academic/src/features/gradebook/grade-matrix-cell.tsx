@@ -14,6 +14,8 @@ import {
   NativeSelect,
   NativeSelectOption,
   RecordStateBadge,
+  ScoreBar,
+  toScore,
   type RecordState,
 } from '@outcometrik/ui';
 import type {
@@ -74,6 +76,11 @@ function resolveStatusPill(
     return { label: 'Incomplete', variant: 'secondary' };
   }
   return null;
+}
+
+function isInvalidScore(points: string, limit: string) {
+  const value = Number(points);
+  return !(Number(limit) > 0 && value >= 0 && value <= Number(limit));
 }
 
 /**
@@ -254,6 +261,12 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
     }
   }
 
+  // Follows what is typed, so a slip such as 9 for 90 shows before saving.
+  const percent =
+    points.trim() !== '' && !isInvalidScore(points, scoreLimit)
+      ? toScore((Number(points) / Number(scoreLimit)) * 100)
+      : null;
+
   const inputIdSuffix = `${enrollmentId}-${assessment.id}`;
   const isInvalid = Boolean(cellError);
   const statusPill = resolveStatusPill(
@@ -297,27 +310,33 @@ export const GradeMatrixCell = memo(function GradeMatrixCell({
               >
                 Points earned for {studentName} (out of {scoreLimit})
               </FieldLabel>
-              <Input
-                id={`points-${inputIdSuffix}`}
-                data-grid-focus={`${rowIndex}-${colIndex}`}
-                type="number"
-                inputMode="decimal"
-                min="0"
-                max={scoreLimit}
-                step="0.01"
-                required
-                placeholder="—"
-                value={points}
-                onKeyDown={handleCellKeyDown}
-                onChange={(event) =>
-                  updateDraft({ points: event.target.value })
-                }
-                disabled={!canSave}
-                readOnly={locked}
-                aria-invalid={isInvalid}
-                aria-describedby={`points-help-${inputIdSuffix}`}
-                className="tabular-mono h-7 w-[72px] [appearance:textfield] px-2 text-right text-xs [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-              />
+              <span className="relative inline-flex">
+                <Input
+                  id={`points-${inputIdSuffix}`}
+                  data-grid-focus={`${rowIndex}-${colIndex}`}
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max={scoreLimit}
+                  step="0.01"
+                  required
+                  placeholder="—"
+                  value={points}
+                  onKeyDown={handleCellKeyDown}
+                  onChange={(event) =>
+                    updateDraft({ points: event.target.value })
+                  }
+                  disabled={!canSave}
+                  readOnly={locked}
+                  aria-invalid={isInvalid}
+                  aria-describedby={`points-help-${inputIdSuffix}`}
+                  className="tabular-mono h-7 w-[72px] [appearance:textfield] px-2 text-right text-xs [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <ScoreBar
+                  value={percent}
+                  className="absolute inset-x-1.5 bottom-0.5 h-[3px]"
+                />
+              </span>
               <span id={`points-help-${inputIdSuffix}`} className="sr-only">
                 Enter 0 for a recorded zero (0 / {scoreLimit}). Missing is never
                 converted to zero.

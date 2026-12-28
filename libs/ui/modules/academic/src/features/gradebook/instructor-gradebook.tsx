@@ -9,11 +9,6 @@ import {
   Badge,
   Button,
   Skeleton,
-  StatCard,
-  StatCardDescription,
-  StatCardHeader,
-  StatCardLabel,
-  StatCardValue,
   Tabs,
   TabsContent,
   TabsList,
@@ -26,6 +21,7 @@ import { CsvGradeImportCard } from './csv-grade-import-card';
 import { GradeBatchCard } from './gradebook-batch-card';
 import { GradebookFiltersCard } from './gradebook-filters-card';
 import { GradebookMatrixCard } from './gradebook-matrix-card';
+import { GradebookSummary } from './gradebook-summary';
 import { useInstructorGradebook } from './use-instructor-gradebook';
 import { StalePublicationsNotice } from './stale-publications-notice';
 
@@ -56,9 +52,6 @@ export function InstructorGradebook({
   }
 
   const Container = embedded ? 'section' : 'main';
-  const totalStudents = gb.sortedRoster.length;
-  const gradedRatio =
-    totalStudents > 0 ? Math.round((gb.gradedCount / totalStudents) * 100) : 0;
 
   return (
     <RoleAccessGate
@@ -140,63 +133,14 @@ export function InstructorGradebook({
 
               {gb.board.data && gb.assessments.length > 0 && (
                 <>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <StatCard density="compact" tone="accent">
-                      <StatCardHeader>
-                        <StatCardLabel>Graded students</StatCardLabel>
-                        <Badge variant="outline" className="tabular-mono">
-                          {gradedRatio}%
-                        </Badge>
-                      </StatCardHeader>
-                      <StatCardValue>
-                        {gb.gradedCount}{' '}
-                        <span className="text-sm font-normal text-muted-foreground">
-                          / {totalStudents}
-                        </span>
-                      </StatCardValue>
-                    </StatCard>
-
-                    <StatCard density="compact">
-                      <StatCardHeader>
-                        <StatCardLabel>Pending review</StatCardLabel>
-                        {gb.needsGradeCount > 0 ? (
-                          <Badge variant="warning">Action needed</Badge>
-                        ) : (
-                          <Badge variant="success">Complete</Badge>
-                        )}
-                      </StatCardHeader>
-                      <StatCardValue>{gb.needsGradeCount}</StatCardValue>
-                      <StatCardDescription>
-                        Enrolled students without full scores
-                      </StatCardDescription>
-                    </StatCard>
-
-                    <StatCard density="compact">
-                      <StatCardHeader>
-                        <StatCardLabel>Active batch</StatCardLabel>
-                        {gb.selectedBatch && (
-                          <Badge
-                            variant={
-                              gb.selectedBatch.released_at
-                                ? 'success'
-                                : 'outline'
-                            }
-                          >
-                            {gb.selectedBatch.released_at
-                              ? 'Released'
-                              : 'Draft'}
-                          </Badge>
-                        )}
-                      </StatCardHeader>
-                      <StatCardValue className="truncate text-lg">
-                        {gb.selectedBatch?.name ?? 'None'}
-                      </StatCardValue>
-                      <StatCardDescription>
-                        {gb.batches.length} total batch
-                        {gb.batches.length === 1 ? '' : 'es'}
-                      </StatCardDescription>
-                    </StatCard>
-                  </div>
+                  <GradebookSummary
+                    assessments={gb.visibleAssessments}
+                    grades={gb.board.data.grades}
+                    roster={gb.sortedRoster}
+                    needsGradeCount={gb.needsGradeCount}
+                    batch={gb.selectedBatch}
+                    batchCount={gb.batches.length}
+                  />
 
                   <StalePublicationsNotice offeringId={gb.offeringId} />
                   <Tabs defaultValue="matrix" className="w-full">

@@ -14,6 +14,7 @@ import {
   Skeleton,
   ErrorState,
   RecordStateBadge,
+  ScoreBar,
   TableSkeleton,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../academic-query';
@@ -57,7 +58,7 @@ function CourseGrades({
   return (
     <section
       aria-labelledby={headingId}
-      className="space-y-3 rounded-lg border p-4"
+      className="flex min-w-0 flex-col gap-3 rounded-lg border bg-card p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3.5">
@@ -147,16 +148,27 @@ function CourseGrades({
             },
             {
               key: 'normalized',
-              header: 'Normalized (0–100)',
+              header: 'Out of 100',
               numeric: true,
               value: (row) =>
                 row.normalized === null ? null : Number(row.normalized),
-              cell: (row) => row.normalized ?? '—',
+              cell: (row) =>
+                row.normalized === null ? (
+                  '—'
+                ) : (
+                  <span className="flex items-center justify-end gap-3">
+                    <ScoreBar
+                      value={Number(row.normalized)}
+                      className="h-1.5 w-24 max-sm:hidden"
+                    />
+                    <span className="min-w-10">{row.normalized}</span>
+                  </span>
+                ),
             },
           ]}
         />
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="mt-auto text-xs text-muted-foreground">
         <Link href="/student" className="underline underline-offset-2">
           See how this course contributes to your PO profile
         </Link>
@@ -241,7 +253,7 @@ export function StudentCoursesPanel() {
                   onRetry={() => void grades.refetch()}
                 />
               ) : (
-                <div className="flex flex-col gap-4">
+                <div className="grid gap-4 lg:grid-cols-2">
                   {data.courses.map((course, index) => (
                     <CourseGrades
                       key={course.enrollment_id}

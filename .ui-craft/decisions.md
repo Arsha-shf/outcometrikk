@@ -26,6 +26,17 @@ audience and PO-set version.
 
 <!-- Add new decisions above this comment, newest first. -->
 
+### 2026-12-29 — Score band colours, radar and grade donut
+
+**Status**: accepted
+
+The four score bands use one hue each (`--band-1` to `--band-4`), always next to a number or label.
+This replaces the single-hue ramp, whose middle bands were hard to tell apart. Navy and gold stay
+the brand colours. Attainment bars keep one colour, plus red for below target, so a band never
+competes with the target verdict. The student profile opens on a radar (`OutcomeRadar`) that breaks
+at unassessed outcomes; with fewer than three scores it falls back to columns. The gradebook's three
+stat cards became one summary with a donut (`BandDonut`).
+
 ### 2026-12-28 — Motion is feedback, never decoration (UI-25)
 
 **Status**: accepted

@@ -2,7 +2,10 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AttainmentChart, type AttainmentRow } from './attainment-chart';
+import { BandDonut } from './band-donut';
 import { GradeDistributionChart } from './distribution-charts';
+import { OutcomeRadar, scoredRuns } from './outcome-radar';
+import { ScoreBar } from './score-bar';
 import { bandOf, formatCoverage, toScore } from './scale';
 
 const rows: AttainmentRow[] = [
@@ -79,5 +82,64 @@ describe('GradeDistributionChart', () => {
       />,
     );
     expect(screen.getByText('3 scored, 2 absent.')).toBeDefined();
+  });
+});
+
+describe('OutcomeRadar', () => {
+  it('opens the shape at unassessed outcomes, also across the first axis', () => {
+    expect(scoredRuns([80, 70, 60])).toEqual([[0, 1, 2]]);
+    expect(scoredRuns([80, null, 60, 0])).toEqual([[2, 3, 0]]);
+    expect(scoredRuns([null, 70, null, 60])).toEqual([[1], [3]]);
+    expect(scoredRuns([null, null])).toEqual([]);
+  });
+
+  it('opens evidence from any label, including an unassessed one', async () => {
+    const onSelect = vi.fn();
+    const { container } = render(
+      <OutcomeRadar
+        label="Outcomes"
+        threshold={60}
+        onSelect={onSelect}
+        points={[80, 0, 70, null].map((value, index) => ({
+          id: `PO${index + 1}`,
+          code: `PO${index + 1}`,
+          title: `Outcome ${index + 1}`,
+          value,
+          display: value === null ? '' : value.toFixed(1),
+          actionLabel: `Show evidence for PO${index + 1}`,
+        }))}
+      />,
+    );
+    // Three points: the measured zero is drawn, the unassessed one is not.
+    expect(container.querySelectorAll('circle[r="1.3"]')).toHaveLength(3);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show evidence for PO4' }),
+    );
+    expect(onSelect).toHaveBeenCalledWith('PO4', expect.anything());
+  });
+});
+
+describe('BandDonut and ScoreBar', () => {
+  it('keeps unscored records out of the scored total', () => {
+    render(
+      <BandDonut
+        label="Midterm"
+        counts={{ '<50': 1, '50-69.9': 0, '70-84.9': 2, '85-100': 0 }}
+        excluded={[
+          { label: 'Absent', count: 2 },
+          { label: 'Exempt', count: 0 },
+        ]}
+      />,
+    );
+    expect(screen.getByText('scored').textContent).toBe('3scored');
+    expect(screen.getByText('Absent')).toBeDefined();
+    expect(screen.queryByText('Exempt')).toBeNull();
+  });
+
+  it('draws a bar for zero but nothing for a missing score', () => {
+    const { container, rerender } = render(<ScoreBar value={0} />);
+    expect(container.firstChild).not.toBeNull();
+    rerender(<ScoreBar value={null} />);
+    expect(container.firstChild).toBeNull();
   });
 });

@@ -198,6 +198,37 @@ export function gradeDistribution(
   };
 }
 
+/** The same bands and states, added up over several assessments. */
+export function sumGradeDistributions(
+  assessments: ReadonlyArray<{ id: string; points_possible: string | number }>,
+  grades: GradeRecord[],
+  activeEnrollmentIds: Set<string>,
+) {
+  const counts: BandCounts = {
+    '<50': 0,
+    '50-69.9': 0,
+    '70-84.9': 0,
+    '85-100': 0,
+  };
+  const excluded = new Map<string, number>();
+  for (const assessment of assessments) {
+    const one = gradeDistribution(assessment, grades, activeEnrollmentIds);
+    for (const band of Object.keys(counts) as (keyof BandCounts)[]) {
+      counts[band] += one.counts[band];
+    }
+    for (const { label, count } of one.excluded) {
+      excluded.set(label, (excluded.get(label) ?? 0) + count);
+    }
+  }
+  const total = assessments.length * activeEnrollmentIds.size;
+  return {
+    counts,
+    excluded: [...excluded].map(([label, count]) => ({ label, count })),
+    entered: total - (excluded.get('Not graded') ?? 0),
+    total,
+  };
+}
+
 /**
  * The server calculates only against the active PO set, or previews a draft. A course whose
  * approved syllabus uses a retired set cannot be calculated: returns that set's version.

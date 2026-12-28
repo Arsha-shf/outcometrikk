@@ -45,7 +45,7 @@ const NOT_ASSESSED = {
 } as const;
 
 const GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(7rem,18rem)_minmax(0,1fr)_11rem]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 md:grid-cols-[minmax(6rem,18rem)_minmax(8rem,1fr)_11rem]';
 
 const isBelow = (value: number | null, threshold: number | null) =>
   value !== null && threshold !== null && value < threshold;
@@ -85,7 +85,9 @@ function Track({
         <span
           className={cn(
             'absolute inset-y-0.5 left-0 min-w-0.5 rounded-sm transition-[width] duration-200 motion-reduce:transition-none',
-            isBelow(row.value, threshold) ? 'bg-destructive' : 'bg-primary',
+            isBelow(row.value, threshold)
+              ? 'bg-destructive'
+              : 'bg-[var(--chart-value)]',
           )}
           style={{ width: `${row.value}%` }}
         />
@@ -118,27 +120,32 @@ function Figure({
   const missing = row.missing ?? NOT_ASSESSED;
   return (
     <span className="col-start-2 row-start-1 flex flex-col items-end text-right text-xs text-muted-foreground md:col-start-3">
-      {row.value === null ? (
-        <RecordStateBadge state={missing.state} label={missing.label} />
-      ) : row.value === 0 ? (
-        <RecordStateBadge state="zero" label={`${row.display} recorded`} />
-      ) : (
-        <span className="text-sm font-semibold tabular-nums text-foreground">
-          {row.display}
-        </span>
-      )}
-      {status && (
-        <span
-          className={cn(
-            isBelow(row.value, threshold) && 'font-medium text-destructive',
-          )}
-        >
-          {isBelow(row.value, threshold) && (
-            <ArrowDownIcon className="mr-1 inline size-3" aria-hidden="true" />
-          )}
-          {status}
-        </span>
-      )}
+      <span className="flex flex-wrap-reverse items-baseline justify-end gap-x-2">
+        {status && (
+          <span
+            className={cn(
+              isBelow(row.value, threshold) && 'font-medium text-destructive',
+            )}
+          >
+            {isBelow(row.value, threshold) && (
+              <ArrowDownIcon
+                className="mr-1 inline size-3"
+                aria-hidden="true"
+              />
+            )}
+            {status}
+          </span>
+        )}
+        {row.value === null ? (
+          <RecordStateBadge state={missing.state} label={missing.label} />
+        ) : row.value === 0 ? (
+          <RecordStateBadge state="zero" label={`${row.display} recorded`} />
+        ) : (
+          <span className="text-sm font-semibold tabular-nums text-foreground">
+            {row.display}
+          </span>
+        )}
+      </span>
       {row.previous && (
         <span className="tabular-nums">
           {delta === null

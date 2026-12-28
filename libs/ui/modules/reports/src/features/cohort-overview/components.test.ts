@@ -377,7 +377,7 @@ describe('CohortOverview component', () => {
     expect(markup).toContain('role="alert"');
   });
 
-  it('shows conditional Reset filters button when term or course filter is active and uses single-hue navy bands', () => {
+  it('shows conditional Reset filters button when term or course filter is active and uses the shared score band colours', () => {
     const unfilteredMarkup = renderToStaticMarkup(
       createElement(CohortOverview, {
         programs: PROGRAMS,
@@ -398,7 +398,7 @@ describe('CohortOverview component', () => {
     );
     expect(filteredMarkup).toContain('Reset filters');
     expect(filteredMarkup).toContain('data-state-kind="measured-zero"');
-    expect(filteredMarkup).toContain('var(--status-danger-fg)');
+    expect(filteredMarkup).toContain('var(--band-1)');
   });
 
   it('draws trend charts and the table without an extra click', () => {

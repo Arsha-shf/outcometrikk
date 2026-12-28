@@ -13,6 +13,7 @@ import {
   resolveTab,
   summarizeGrades,
   gradeDistribution,
+  sumGradeDistributions,
 } from './course-data';
 
 function makeGrade(
@@ -200,6 +201,25 @@ describe('gradeDistribution', () => {
     });
     expect(excluded).toContainEqual({ label: 'Absent', count: 1 });
     expect(excluded).toContainEqual({ label: 'Not graded', count: 1 });
+  });
+
+  it('adds up assessments with different maximum points', () => {
+    const { counts, excluded, entered, total } = sumGradeDistributions(
+      [
+        { id: 'a', points_possible: '50' },
+        { id: 'b', points_possible: '100' },
+      ],
+      [
+        grade('1', 'scored', '45'),
+        grade('2', 'missing', null),
+        { ...(grade('1', 'scored', '45') as object), assessment: 'b' } as never,
+      ],
+      new Set(['1', '2']),
+    );
+    expect(counts['85-100']).toBe(1);
+    expect(counts['<50']).toBe(1);
+    expect(excluded).toContainEqual({ label: 'Absent', count: 1 });
+    expect({ entered, total }).toEqual({ entered: 3, total: 4 });
   });
 });
 

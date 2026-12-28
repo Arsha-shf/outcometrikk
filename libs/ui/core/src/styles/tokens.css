@@ -410,4 +410,21 @@
   --chart-below: var(--status-danger-fg);
   --chart-target: var(--brand-gold);
   --chart-track: var(--surface-subtle);
+
+  /* Score bands, lowest to highest. Checked for colour-blind separation. */
+  --band-1: #bf2f4d;
+  --band-2: #cf7a08;
+  --band-3: #12967c;
+  --band-4: #2b62c4;
+}
+
+/* After :root above, which has the same specificity. Values are blue here, so the
+   gold target line stays visible on them. */
+.dark,
+[data-theme='dark'] {
+  --chart-value: var(--band-4);
+  --band-1: #e5566f;
+  --band-2: #c9861a;
+  --band-3: #1fa58a;
+  --band-4: #5b8def;
 }
