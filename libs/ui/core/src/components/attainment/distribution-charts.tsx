@@ -1,7 +1,11 @@
 import { cn } from '../../utils/cn';
 import { RecordStateBadge } from '../record-state-badge';
-import { Bar, BarChart, XAxis, YAxis } from 'recharts';
-import { ChartContainer, type ChartConfig } from '../chart';
+import { Bar, BarChart, Cell, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  ChartContainer,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '../chart';
 import { ChartFrame } from './chart-frame';
 import { SCORE_BANDS, type BandCounts } from './scale';
 
@@ -32,6 +36,72 @@ export interface BandDistributionRow {
   code: string;
   label?: string;
   counts: BandCounts;
+}
+
+export interface OutcomeBarRow {
+  id: string;
+  code: string;
+  label?: string;
+  value: number | null;
+  detail?: string;
+}
+
+/** Responsive class-average bars for the instructor course overview. */
+export function OutcomeBarChart({
+  label,
+  rows,
+}: {
+  label: string;
+  rows: readonly OutcomeBarRow[];
+}) {
+  const chartConfig = {
+    score: { label: 'Class average', color: 'var(--chart-value)' },
+  } satisfies ChartConfig;
+  return (
+    <ChartFrame
+      table={{
+        caption: `${label}.`,
+        columns: ['Outcome', 'Class average', 'Coverage'],
+        rows: rows.map((row) => ({
+          id: row.id,
+          cells: [
+            row.label ? `${row.code} · ${row.label}` : row.code,
+            row.value === null ? '—' : row.value.toFixed(1),
+            row.detail ?? '—',
+          ],
+        })),
+      }}
+    >
+      <ChartContainer
+        config={chartConfig}
+        className="h-[min(28rem,70vh)] w-full min-w-0"
+      >
+        <BarChart
+          layout="vertical"
+          data={rows}
+          margin={{ top: 4, right: 12, bottom: 4, left: 4 }}
+        >
+          <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
+          <YAxis
+            type="category"
+            dataKey="code"
+            width={52}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip content={<ChartTooltipContent />} />
+          <Bar
+            dataKey="value"
+            name="Class average"
+            fill="var(--color-score)"
+            radius={[0, 4, 4, 0]}
+            isAnimationActive
+            animationDuration={450}
+          />
+        </BarChart>
+      </ChartContainer>
+    </ChartFrame>
+  );
 }
 
 /** One stacked bar per outcome: how many students fall in each of the four bands. */
@@ -145,11 +215,16 @@ export function GradeDistributionChart({
               <YAxis allowDecimals={false} hide />
               <Bar
                 dataKey="count"
-                fill="var(--color-value)"
+                name="Students"
                 radius={[4, 4, 0, 0]}
                 isAnimationActive
                 animationDuration={450}
-              />
+              >
+                {SCORE_BANDS.map((band) => (
+                  <Cell key={band.key} fill={band.color} />
+                ))}
+              </Bar>
+              <Tooltip content={<ChartTooltipContent />} />
             </BarChart>
           </ChartContainer>
         )}

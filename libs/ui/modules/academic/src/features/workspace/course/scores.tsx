@@ -6,8 +6,8 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  AttainmentChart,
   Button,
+  OutcomeBarChart,
   Skeleton,
 } from '@outcometrik/ui';
 import { AcademicQuery } from '../../academic-query';
@@ -70,16 +70,14 @@ function Bars({ title, scores }: { title: string; scores: Score[] }) {
       <h3 className="text-section-title">{title}</h3>
       {rows.length === 0 && <p className="text-sm">No scores yet.</p>}
       {rows.length > 0 && (
-        <AttainmentChart
+        <OutcomeBarChart
           label={`${title}: class average, 0 to 100`}
           rows={rows.map((r) => ({
             id: r.code,
             code: r.code,
             value: r.mean,
-            display: r.mean === null ? '' : r.mean.toFixed(1),
-            coverage: `${r.count} of ${scores.filter((s) => s.outcome_code === r.code).length} students`,
+            detail: `${r.count} students scored`,
           }))}
-          threshold={null}
         />
       )}
     </section>
