@@ -254,6 +254,19 @@ student Deniz Aydın `2023041018` with `LO1=86.0`, `LO2=82.9`, `PO1=85.0`,
 blocking `ABSENT`, `WITHDRAWN`), direct capability grants, historical and active
 publications, a pending `v2 Draft` syllabus, and initial audit log events.
 
+PO7 (written and oral communication) is seeded as the weak outcome. It is the
+only one below the target of 60, it fell from 66.3 in Spring to 57.1 in Fall, and
+the Outcome Map traces it to the CSE 214 report. `B.Sc. Software Engineering` has
+its own published snapshot through `SWE 310-01`.
+
+`seed_demo` never rewrites existing records. To pick up changes to the demo data,
+or to start a rehearsal from a clean state, erase and reseed the local database:
+
+```sh
+make reset-demo
+# or, without the confirmation: ./tools/manage-api.sh seed_demo --reset --noinput
+```
+
 Local demo credentials (set `DEMO_SEED_PASSWORD` in your local `.env` or pass
 `--password` when running `seed_demo`; never hardcoded in production bundles):
 

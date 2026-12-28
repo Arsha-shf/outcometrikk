@@ -255,6 +255,38 @@ def test_seed_demo_is_idempotent_and_satisfies_prd_reference_scenario(settings, 
     for bucket in ("<50", "50-69.9", "70-84.9", "85-100"):
         assert po1_summary["distribution"][bucket] > 0
 
+    # The demo's weak outcome: only PO7 misses the target, it fell since Spring, and it
+    # traces back to one assessment (CSE 214 Report, the only evidence for LO3).
+    fall_means = {o["code"]: o["mean"] for o in summary["outcomes"] if o["mean"] is not None}
+    below = [
+        c for c, mean in fall_means.items() if float(mean) < settings.OUTCOME_ATTAINMENT_THRESHOLD
+    ]
+    assert below == ["PO7"]
+    spring_means = {
+        o["code"]: o["mean"]
+        for o in analytics_svc.cohort_summary(publication=pub_spring_v2)["outcomes"]
+    }
+    assert float(spring_means["PO7"]) > settings.OUTCOME_ATTAINMENT_THRESHOLD
+    syllabus_214 = off_214_01.syllabi.get(status=Syllabus.Status.APPROVED)
+    assert set(
+        syllabus_214.lo_po_mappings.filter(program_outcome__code="PO7").values_list(
+            "learning_outcome__code", flat=True
+        )
+    ) == {"LO3"}
+    assert set(
+        syllabus_214.assessment_lo_mappings.filter(learning_outcome__code="LO3").values_list(
+            "assessment__code", flat=True
+        )
+    ) == {"Report"}
+
+    # Every graded Fall offering has a run, and the second program has results of its own.
+    for off in (off_321, off_214_01):
+        assert CalculationRun.objects.filter(offering=off, status="completed").exists()
+    pub_swe = Publication.objects.get(idempotency_key="demo-swe-2026-fall-po-v1-faculty")
+    assert any(
+        o["mean"] is not None for o in analytics_svc.cohort_summary(publication=pub_swe)["outcomes"]
+    )
+
     # 10. Initial Audit Log events (OPS-02).
     audit_actions = set(AuditEvent.objects.values_list("action", flat=True))
     assert {
@@ -270,6 +302,23 @@ def test_seed_demo_refuses_non_debug_environment(settings):
     settings.DEBUG = False
     with pytest.raises(CommandError, match="DEBUG"):
         call_command("seed_demo")
+
+
+@pytest.mark.django_db
+def test_seed_demo_reset_never_runs_inside_a_transaction(settings):
+    """The schema drop must refuse here instead of wiping the test database."""
+    settings.DEBUG = True
+    users = User.objects.count()
+    with pytest.raises(CommandError, match="--reset"):
+        call_command("seed_demo", password="test-demo-seed-pass", reset=True, interactive=False)
+    assert User.objects.count() == users
+
+
+@pytest.mark.django_db
+def test_seed_demo_reset_refuses_non_debug_environment(settings):
+    settings.DEBUG = False
+    with pytest.raises(CommandError, match="DEBUG"):
+        call_command("seed_demo", password="test-demo-seed-pass", reset=True, interactive=False)
 
 
 @pytest.mark.django_db
