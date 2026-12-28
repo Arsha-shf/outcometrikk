@@ -148,8 +148,14 @@ class EnrollmentController(
                 ),
                 payload=job_payload,
             )
-        except JobIdempotencyConflict as exc:
-            return Response({"code": "idempotency_conflict", "detail": str(exc)}, status=409)
+        except JobIdempotencyConflict:
+            return Response(
+                {
+                    "code": "idempotency_conflict",
+                    "detail": "A conflicting request already exists for this operation.",
+                },
+                status=409,
+            )
         response = Response(
             {
                 "job_id": str(job.pk),
