@@ -41,6 +41,7 @@ runs:
   using: composite
   steps:
     - name: Download Python benchmark artifact
+      if: inputs.python_status == 'success'
       uses: actions/download-artifact@v7
       continue-on-error: true
       with:
@@ -48,6 +49,7 @@ runs:
         path: performance/results
 
     - name: Download DB benchmark artifact
+      if: inputs.db_status == 'success'
       uses: actions/download-artifact@v7
       continue-on-error: true
       with:
@@ -55,6 +57,7 @@ runs:
         path: performance/results
 
     - name: Download k6 smoke artifact
+      if: inputs.k6_status == 'success'
       uses: actions/download-artifact@v7
       continue-on-error: true
       with:
@@ -62,6 +65,7 @@ runs:
         path: performance/results
 
     - name: Download Next.js bundle result
+      if: inputs.nextjs_status == 'success'
       uses: actions/download-artifact@v7
       continue-on-error: true
       with:
