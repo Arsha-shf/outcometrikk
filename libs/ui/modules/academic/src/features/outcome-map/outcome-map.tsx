@@ -26,17 +26,17 @@ export function OutcomeMap({
   offeringId,
   courses,
   programId,
-  initialAllCourses = false,
+  programWide = false,
 }: {
   offeringId: string;
   /** This instructor's courses in the same program and term, current one included. */
   courses: MapCourse[];
   programId?: string;
-  /** Start with every course in `courses` instead of only the current one. */
-  initialAllCourses?: boolean;
+  /** Coordinator view: always every course in `courses`, with no single-course toggle. */
+  programWide?: boolean;
 }) {
   const [view, setView] = useState<View>('map');
-  const [allCourses, setAllCourses] = useState(initialAllCourses);
+  const [allCourses, setAllCourses] = useState(programWide);
   const [showAverages, setShowAverages] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -70,8 +70,9 @@ export function OutcomeMap({
   if (graph.nodes.length === 0)
     return (
       <p className="text-sm">
-        Nothing to map yet. Add a syllabus with learning outcomes and
-        assessments, then connect them in the Mapping studio.
+        {programWide
+          ? 'Nothing to map yet. No course in this term has a draft or approved syllabus.'
+          : 'Nothing to map yet. Add a syllabus with learning outcomes and assessments, then connect them in the Mapping studio.'}
       </p>
     );
 
@@ -155,7 +156,7 @@ export function OutcomeMap({
               </NativeSelectOption>
             ))}
         </NativeSelect>
-        {courses.length > 1 && (
+        {!programWide && courses.length > 1 && (
           <Button
             type="button"
             size="sm"

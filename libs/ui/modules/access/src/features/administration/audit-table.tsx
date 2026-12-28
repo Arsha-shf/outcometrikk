@@ -14,7 +14,7 @@ import {
   DataTableRow,
 } from '@outcometrik/ui';
 import type { AuditEntry, AuditFeedPage } from './audit-api';
-import { formatProvenance } from './audit-format';
+import { formatAuditAction, formatProvenance } from './audit-format';
 
 const sortKeys = ['occurred', 'event', 'actor', 'subject', 'scope'];
 const columns = ['Occurred', 'Event', 'Actor', 'Subject', 'Target scope'];
@@ -70,7 +70,10 @@ const AuditRow = memo(function AuditRow({ entry }: { entry: AuditEntry }) {
         </time>
       </DataTableCell>
       <DataTableCell>
-        <code className="font-mono text-xs">{entry.action}</code>
+        <span className="block">{formatAuditAction(entry.action)}</span>
+        <code className="font-mono text-xs text-muted-foreground">
+          {entry.action}
+        </code>
       </DataTableCell>
       <DataTableCell>{entry.actor}</DataTableCell>
       <DataTableCell>

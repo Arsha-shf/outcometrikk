@@ -23,6 +23,7 @@ import type {
   CohortProgramOption,
   CohortTermOption,
 } from '../types';
+import { CohortComparison } from './cohort-comparison';
 import { CohortFilterBar } from './cohort-filter-bar';
 import { toAttainmentRow } from './cohort-rows';
 import { CohortPublicationSummary } from './cohort-publication-summary';
@@ -290,6 +291,8 @@ export function CohortOverview({
                           poSetVersion={data.po_set_version}
                           outcomes={data.outcomes}
                         />
+
+                        <CohortComparison analytics={data} />
                       </>
                     )}
                   </CohortQuery.Ready>

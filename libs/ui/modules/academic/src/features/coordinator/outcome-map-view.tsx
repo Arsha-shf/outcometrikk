@@ -20,7 +20,7 @@ export function CoordinatorOutcomeMap(props: CoordinatorViewProps) {
             key={`${data.selected_program}:${data.selected_term}`}
             offeringId={data.offerings[0].id}
             programId={data.selected_program}
-            initialAllCourses
+            programWide
             courses={data.offerings.map((o) => ({
               offeringId: o.id,
               label: o.label,

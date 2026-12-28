@@ -150,7 +150,7 @@ export function PeoplePanel({
                                 .join(' ') || user.username}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {user.email || user.username}
+                              {user.email || user.username} · ID {user.id}
                             </p>
                           </div>
                         </div>
@@ -252,40 +252,41 @@ export function StructurePanel({ data }: { data: Dashboard }) {
             </EmptyContent>
           </Empty>
         ) : (
-          programs.map((program) => (
-            <Card key={program.id}>
-              <CardHeader>
-                <CardTitle>
-                  <h3>{program.label}</h3>
-                </CardTitle>
-                <CardDescription>Program</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ul className="flex flex-col gap-3">
-                  {data.scopes
-                    .filter((s) => s.parent_id === program.id)
-                    .map((offering) => (
-                      <li
-                        className="flex flex-wrap items-center gap-3 text-sm"
-                        key={offering.id}
-                      >
-                        <BookOpenIcon aria-hidden="true" className="size-4" />
-                        <span>{offering.label}</span>
-                        <Badge variant="outline">Course offering</Badge>
-                      </li>
-                    ))}
-                </ul>
-                {!data.scopes.some((s) => s.parent_id === program.id) && (
-                  <p className="text-sm text-muted-foreground">
-                    No course offerings yet.
-                  </p>
-                )}
-                <Button asChild variant="outline" size="sm" className="mt-4">
-                  <a href="/admin/academic">Manage academic structure</a>
-                </Button>
-              </CardContent>
-            </Card>
-          ))
+          <>
+            <ul className="divide-y divide-border">
+              {programs.map((program) => {
+                const offerings = data.scopes.filter(
+                  (s) => s.parent_id === program.id,
+                );
+                return (
+                  <li key={program.id} className="py-3">
+                    <h3 className="text-sm font-medium">
+                      {program.label}{' '}
+                      <Badge variant="outline">
+                        {offerings.length === 0
+                          ? 'No offerings yet'
+                          : `${offerings.length} ${offerings.length === 1 ? 'offering' : 'offerings'}`}
+                      </Badge>
+                    </h3>
+                    <ul className="mt-2 flex flex-col gap-2">
+                      {offerings.map((offering) => (
+                        <li
+                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                          key={offering.id}
+                        >
+                          <BookOpenIcon aria-hidden="true" className="size-4" />
+                          {offering.label}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+            <Button asChild variant="outline" size="sm" className="self-start">
+              <a href="/admin/academic">Manage academic structure</a>
+            </Button>
+          </>
         )}
       </CardContent>
     </Card>

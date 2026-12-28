@@ -5,6 +5,7 @@ import {
   Layers3Icon,
   UsersIcon,
 } from 'lucide-react';
+import { setupSteps } from './setup-steps';
 import type { Dashboard } from './types';
 
 type AreaLink = readonly [label: string, href: string];
@@ -62,8 +63,28 @@ function ManagementSection({
 }
 
 export function AdminOverviewSections({ data }: { data: Dashboard }) {
+  const steps = setupSteps(data);
   return (
     <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+      {steps.length > 0 && (
+        <section
+          aria-labelledby="next-steps-h"
+          className="border-t border-border pt-4 sm:col-span-2"
+        >
+          <h2 id="next-steps-h" className="text-sm font-semibold">
+            Next steps
+          </h2>
+          <ol className="mt-2 list-decimal pl-5 text-sm">
+            {steps.map((step) => (
+              <li key={step.href} className="py-1">
+                <a href={step.href} className="underline underline-offset-4">
+                  {step.label}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <ManagementSection
         title="People & access"
         icon={UsersIcon}

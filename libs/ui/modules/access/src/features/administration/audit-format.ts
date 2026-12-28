@@ -21,6 +21,12 @@ export function formatProvenance(iso: string, timeZone?: string) {
   return `${part.month} ${part.day}, ${part.year} · ${part.hour}:${part.minute}`;
 }
 
+/** `grade.corrected` reads as "Grade corrected"; the raw code stays visible beside it. */
+export function formatAuditAction(action: string) {
+  const words = action.replace(/[._-]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function auditRange(
   page: number,
   pageSize: number,

@@ -6,6 +6,7 @@ import {
   CoordinatorDashboardShell,
   type CoordinatorViewProps,
 } from './dashboard-shell';
+import { ProgramHealth } from './program-health';
 import { ReadinessMatrix } from './readiness-matrix';
 
 export function CoordinatorCommandCenter(props: CoordinatorViewProps) {
@@ -13,8 +14,9 @@ export function CoordinatorCommandCenter(props: CoordinatorViewProps) {
     <CoordinatorDashboardShell title="Coordinator dashboard" {...props}>
       {(data) => (
         <>
-          <AttainmentChart data={data} />
+          <ProgramHealth data={data} />
           <ActionQueue data={data} />
+          <AttainmentChart data={data} />
           <ReadinessMatrix data={data} />
         </>
       )}

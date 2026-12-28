@@ -88,12 +88,19 @@ function CoordinatorAnalyticsContent() {
       onTabChange={handleTabChange}
       onSelectionChange={handleSelectionChange}
       sidebarSlot={
-        <ExportPanel
-          scope="cohort"
-          programId={selection.programId}
-          publicationId={selection.publicationId}
-          title="Scoped cohort export"
-        />
+        <div id="export-report">
+          <ExportPanel
+            scope="cohort"
+            programId={selection.programId}
+            publicationId={selection.publicationId}
+            title="Export report"
+            note={
+              termId || courseId
+                ? 'The file contains the whole snapshot. Term and course filters are not applied.'
+                : undefined
+            }
+          />
+        </div>
       }
     />
   );
@@ -108,6 +115,14 @@ export default function CoordinatorAnalyticsPage() {
       <PageHeader
         titleId="coordinator-analytics-title"
         title="Cohort analytics & trends"
+        actions={
+          <a
+            href="#export-report"
+            className="text-sm font-medium underline underline-offset-4"
+          >
+            Export report
+          </a>
+        }
         description="Inspect immutable PO1–PO11 distributions, measurement coverage, exclusion breakdowns, chronological trends, and accreditation exports."
       />
       <Suspense

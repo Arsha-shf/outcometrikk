@@ -13,6 +13,21 @@ export function scopedHref(
   return `${path}${query ? `?${query}` : ''}${hash}`;
 }
 
+/** One sentence on the program's health. Unassessed outcomes never count as on target. */
+export function describeHealth(
+  data: Pick<CoordinatorDashboardData, 'outcomes' | 'threshold' | 'actions'>,
+): string {
+  const assessed = data.outcomes.filter((o) => o.mean !== null);
+  const below = assessed.filter((o) => o.below_target).length;
+  const missing = data.outcomes.length - assessed.length;
+  const health =
+    assessed.length === 0
+      ? 'No program outcome has a published result yet.'
+      : `${below} of ${assessed.length} assessed outcomes below the target of ${data.threshold}${missing ? `, ${missing} not assessed` : ''}.`;
+  const count = data.actions.length;
+  return `${health} ${count === 0 ? 'No actions waiting.' : `${count} ${count === 1 ? 'action needs' : 'actions need'} you.`}`;
+}
+
 export function describeAction(
   action: CoordinatorAction,
   data: Pick<CoordinatorDashboardData, 'selected_program' | 'selected_term'>,
