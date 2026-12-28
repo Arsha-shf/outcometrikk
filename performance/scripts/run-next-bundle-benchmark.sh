@@ -16,12 +16,36 @@ mkdir -p "$RESULTS_DIR"
 EXPORT_PATH="$RESULTS_DIR/nextjs-bundle-${SNAPSHOT_NAME}.jsonl.gz"
 REPORT_JSON="$RESULTS_DIR/nextjs-bundle-${SNAPSHOT_NAME}.json"
 REPORT_MD="$RESULTS_DIR/nextjs-bundle-${SNAPSHOT_NAME}.md"
+ANALYZE_LOG="$(mktemp)"
+trap 'rm -f "$ANALYZE_LOG"' EXIT
 
+set +e
 (
   cd "$ROOT_DIR/apps/web"
-  pnpm exec next analyze --output --snapshot "$SNAPSHOT_NAME" >&2
-  pnpm exec next analyze export --snapshot "$SNAPSHOT_NAME"
+  pnpm exec next analyze --output --snapshot "$SNAPSHOT_NAME" >"$ANALYZE_LOG" 2>&1
+  analyze_status=$?
+  cat "$ANALYZE_LOG" >&2
+  if (( analyze_status == 0 )); then
+    pnpm exec next analyze export --snapshot "$SNAPSHOT_NAME"
+  fi
+  exit "$analyze_status"
 ) | gzip > "$EXPORT_PATH"
+analyze_status=${PIPESTATUS[0]}
+set -e
+
+if (( analyze_status != 0 )); then
+  if grep -q "binding to a port" "$ANALYZE_LOG" && grep -q "Operation not permitted" "$ANALYZE_LOG"; then
+    printf '{"status":"skipped","reason":"Next.js analyzer worker could not bind to a port"}\n' > "$REPORT_JSON"
+    cat > "$REPORT_MD" <<EOF
+## Next.js Bundle — ⏭️ SKIPPED
+
+The Next.js analyzer was unavailable in this runner because its CSS analysis worker could not bind to a port. The bundle benchmark was skipped; no bundle regression was evaluated.
+EOF
+    echo "Next.js analyzer unavailable in this runner; bundle benchmark skipped." >&2
+    exit 0
+  fi
+  exit "$analyze_status"
+fi
 
 gzip -t "$EXPORT_PATH"
 
