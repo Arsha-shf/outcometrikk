@@ -15,9 +15,11 @@ from academic.models import (
 from access.models import AuditEvent, RoleAssignment, Scope
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from jobs.models import Job
 from rest_framework.test import APIClient
 
 from gradebook.services import EnrollmentService, compute_csv_checksum
+from gradebook.tasks import apply_roster_import
 
 PREVIEW = "/api/v1/enrollments/import/preview/"
 APPLY = "/api/v1/enrollments/import/apply/"
@@ -139,6 +141,35 @@ def _apply_payload(offering, csv_text, preview):
     }
 
 
+def _submit_roster_import(client, payload):
+    response = client.post(APPLY, payload, format="json")
+    assert response.status_code == 202
+    job = Job.objects.get(pk=response.data["job_id"])
+    apply_roster_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    job.refresh_from_db()
+    return response, client.get(response.data["poll_url"]), job
+
+
+def test_apply_submits_durable_job_and_redelivery_is_idempotent(roster_world):
+    offering = roster_world["offering"]
+    client = _client_for(roster_world["coordinator"])
+    preview = _preview(client, offering).json()
+    payload = _apply_payload(offering, MIXED_CSV, preview)
+
+    response = client.post(APPLY, payload, format="json")
+    assert response.status_code == 202
+    job = Job.objects.get(pk=response.data["job_id"])
+    apply_roster_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    job.refresh_from_db()
+    first_count = Enrollment.objects.filter(offering=offering).count()
+    assert job.status == Job.Status.SUCCEEDED
+    assert job.result_payload["enrolled_count"] == 2
+
+    apply_roster_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    assert Enrollment.objects.filter(offering=offering).count() == first_count
+    assert AuditEvent.objects.filter(action="roster.csv_imported").count() == 1
+
+
 def test_preview_classifies_rows_and_writes_nothing(roster_world):
     offering = roster_world["offering"]
     before = Enrollment.objects.count()
@@ -179,9 +210,9 @@ def test_apply_enrolls_only_valid_rows_and_audits(roster_world):
     client = _client_for(roster_world["coordinator"])
     preview = _preview(client, offering).json()
 
-    resp = client.post(APPLY, _apply_payload(offering, MIXED_CSV, preview), format="json")
-    assert resp.status_code == 201
-    data = resp.json()
+    resp, poll, _ = _submit_roster_import(client, _apply_payload(offering, MIXED_CSV, preview))
+    assert resp.status_code == 202
+    data = poll.json()["result"]
     assert data["enrolled_count"] == 2
     assert data["duplicate_count"] == 2
     assert data["invalid_count"] == 3
@@ -207,12 +238,14 @@ def test_reapplying_same_csv_after_success_is_stale_and_writes_nothing(roster_wo
     client = _client_for(roster_world["coordinator"])
     preview = _preview(client, offering).json()
     payload = _apply_payload(offering, MIXED_CSV, preview)
-    assert client.post(APPLY, payload, format="json").status_code == 201
+    first, _, _ = _submit_roster_import(client, payload)
+    assert first.status_code == 202
 
     count = Enrollment.objects.count()
     resp = client.post(APPLY, payload, format="json")
-    assert resp.status_code == 409
-    assert resp.json()["code"] == "stale_preview"
+    assert resp.status_code == 202
+    poll = client.get(resp.data["poll_url"])
+    assert poll.json()["status"] == "succeeded"
     assert Enrollment.objects.count() == count
     assert AuditEvent.objects.filter(action="roster.csv_imported").count() == 1
 
@@ -229,9 +262,10 @@ def test_stale_roster_fingerprint_returns_409_and_writes_nothing(roster_world):
     )
     count = Enrollment.objects.count()
 
-    resp = client.post(APPLY, _apply_payload(offering, MIXED_CSV, preview), format="json")
-    assert resp.status_code == 409
-    assert resp.json()["code"] == "stale_preview"
+    resp, poll, job = _submit_roster_import(client, _apply_payload(offering, MIXED_CSV, preview))
+    assert resp.status_code == 202
+    assert job.status == Job.Status.FAILED
+    assert poll.json()["error"]["code"] == "stale_preview"
     assert Enrollment.objects.count() == count
     assert AuditEvent.objects.filter(action="roster.csv_imported").count() == 0
 
@@ -242,8 +276,10 @@ def test_stale_input_revision_returns_409(roster_world):
     preview = _preview(client, offering).json()
     CourseOffering.objects.filter(pk=offering.pk).update(input_revision=9)
 
-    resp = client.post(APPLY, _apply_payload(offering, MIXED_CSV, preview), format="json")
-    assert resp.status_code == 409
+    resp, poll, job = _submit_roster_import(client, _apply_payload(offering, MIXED_CSV, preview))
+    assert resp.status_code == 202
+    assert job.status == Job.Status.FAILED
+    assert poll.json()["error"]["code"] == "stale_preview"
     assert Enrollment.objects.filter(offering=offering).count() == 1
 
 
@@ -254,8 +290,10 @@ def test_apply_with_no_valid_rows_writes_nothing(roster_world):
     preview = _preview(client, offering, csv_text).json()
     assert preview["can_apply"] is False
 
-    resp = client.post(APPLY, _apply_payload(offering, csv_text, preview), format="json")
-    assert resp.status_code == 400
+    resp, poll, job = _submit_roster_import(client, _apply_payload(offering, csv_text, preview))
+    assert resp.status_code == 202
+    assert job.status == Job.Status.FAILED
+    assert poll.json()["error"]["code"] == "validation_error"
     assert Enrollment.objects.filter(offering=offering).count() == 1
     assert AuditEvent.objects.filter(action="roster.csv_imported").count() == 0
 
@@ -266,7 +304,10 @@ def test_checksum_mismatch_is_rejected(roster_world):
     preview = _preview(client, offering).json()
     payload = _apply_payload(offering, MIXED_CSV, preview)
     payload["file_checksum"] = "0" * 64
-    assert client.post(APPLY, payload, format="json").status_code == 400
+    resp, poll, job = _submit_roster_import(client, payload)
+    assert resp.status_code == 202
+    assert job.status == Job.Status.FAILED
+    assert poll.json()["error"]["code"] == "validation_error"
     assert Enrollment.objects.filter(offering=offering).count() == 1
 
 
@@ -285,8 +326,10 @@ def test_failure_midway_rolls_back_every_enrollment(roster_world, monkeypatch):
         return original(self, **kwargs)
 
     monkeypatch.setattr(EnrollmentService, "create", flaky)
-    resp = client.post(APPLY, _apply_payload(offering, MIXED_CSV, preview), format="json")
-    assert resp.status_code == 400
+    resp, poll, job = _submit_roster_import(client, _apply_payload(offering, MIXED_CSV, preview))
+    assert resp.status_code == 202
+    assert job.status == Job.Status.FAILED
+    assert poll.json()["error"]["code"] == "validation_error"
     assert Enrollment.objects.filter(offering=offering).count() == 1  # only "already"
     assert EnrollmentStatusEvent.objects.filter(enrollment__student=roster_world["s1"]).count() == 0
     assert AuditEvent.objects.filter(action="roster.csv_imported").count() == 0
@@ -352,8 +395,8 @@ def test_bom_crlf_default_filename_and_no_store_headers(roster_world):
     assert preview["valid_rows"] == 1
     assert preview["can_apply"] is True
 
-    apply_resp = client.post(
-        APPLY,
+    apply_resp, poll, _ = _submit_roster_import(
+        client,
         {
             "offering": str(offering.pk),
             "csv_text": bom_csv,
@@ -362,11 +405,10 @@ def test_bom_crlf_default_filename_and_no_store_headers(roster_world):
             "expected_input_revision": preview["expected_input_revision"],
             "filename": "",
         },
-        format="json",
     )
-    assert apply_resp.status_code == 201
+    assert apply_resp.status_code == 202
     assert apply_resp["Cache-Control"] == "no-store"
-    assert apply_resp.json()["sanitized_filename"] == "roster.csv"
+    assert poll.json()["result"]["sanitized_filename"] == "roster.csv"
 
 
 def test_preview_flags_inactive_student_and_extra_columns(roster_world):

@@ -19,6 +19,7 @@ from academic.models import (
 )
 from access.models import AuditEvent, RoleAssignment, Scope
 from django.contrib.auth import get_user_model
+from jobs.models import Job
 from rest_framework.test import APIClient
 
 from gradebook.services import (
@@ -29,6 +30,7 @@ from gradebook.services import (
     escape_csv_formula,
     sanitize_filename,
 )
+from gradebook.tasks import apply_grade_import
 
 
 def _grant_role(user, scope_id, role_slug):
@@ -178,6 +180,67 @@ def _client_for(user):
     return client
 
 
+def _submit_grade_import(client, payload):
+    response = client.post("/api/v1/grades/import/apply/", payload, format="json")
+    assert response.status_code == 202
+    job = Job.objects.get(pk=response.data["job_id"])
+    apply_grade_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    job.refresh_from_db()
+    return response, client.get(response.data["poll_url"]), job
+
+
+def test_apply_submits_durable_job_and_persists_terminal_result(import_world):
+    offering = import_world["offering"]
+    client = _client_for(import_world["teacher"])
+    csv_text = (
+        "student_identifier,assessment,state,points_earned,reason\nS1001,Midterm Exam,scored,88.00,"
+    )
+    payload = {
+        "offering": str(offering.pk),
+        "csv_text": csv_text,
+        "idempotency_key": "async-grade-1",
+        "file_checksum": compute_csv_checksum(csv_text),
+        "filename": "async.csv",
+    }
+
+    response = client.post("/api/v1/grades/import/apply/", payload, format="json")
+    assert response.status_code == 202
+    job = Job.objects.get(pk=response.data["job_id"])
+    assert job.status == Job.Status.QUEUED
+    assert job.outbox.task_name == "gradebook.tasks.apply_grade_import"
+
+    apply_grade_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    job.refresh_from_db()
+    assert job.status == Job.Status.SUCCEEDED
+    assert job.result_payload["created_count"] == 1
+    assert client.get(response.data["poll_url"]).data["result"]["created_count"] == 1
+
+    apply_grade_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    assert Job.objects.get(pk=job.pk).status == Job.Status.SUCCEEDED
+
+
+def test_async_import_persists_terminal_validation_errors(import_world):
+    offering = import_world["offering"]
+    client = _client_for(import_world["teacher"])
+    csv_text = "student_identifier,assessment,state,points_earned,reason\nS1001,Midterm Exam,scored,999.00,"
+    response = client.post(
+        "/api/v1/grades/import/apply/",
+        {
+            "offering": str(offering.pk),
+            "csv_text": csv_text,
+            "idempotency_key": "async-grade-invalid",
+            "file_checksum": compute_csv_checksum(csv_text),
+        },
+        format="json",
+    )
+    job = Job.objects.get(pk=response.data["job_id"])
+    apply_grade_import.apply(kwargs={"job_id": str(job.pk), "payload": job.payload}, throw=True)
+    job.refresh_from_db()
+    assert job.status == Job.Status.FAILED
+    assert job.error_code == "validation_error"
+    assert job.result_payload["errors"]
+
+
 def test_dry_run_reports_actionable_errors_and_writes_nothing(import_world):
     offering = import_world["offering"]
     client = _client_for(import_world["teacher"])
@@ -266,8 +329,8 @@ def test_atomic_apply_commits_zero_rows_when_any_row_invalid(import_world):
 
     csv_text = "student_identifier,assessment,state,points_earned,reason\nS1001,Midterm Exam,scored,90.50,\nS1002,Midterm Exam,missing,,\nS1001,Lab 1,scored,999.00,"
 
-    resp = client.post(
-        "/api/v1/grades/import/apply/",
+    _, poll, job = _submit_grade_import(
+        client,
         {
             "offering": str(offering.pk),
             "csv_text": csv_text,
@@ -276,9 +339,10 @@ def test_atomic_apply_commits_zero_rows_when_any_row_invalid(import_world):
             "batch_name": "Should Roll Back",
             "filename": "partial.csv",
         },
-        format="json",
     )
-    assert resp.status_code == 400
+    assert poll.status_code == 200
+    assert job.status == Job.Status.FAILED
+    assert poll.data["error"]["code"] == "validation_error"
     assert Grade.objects.count() == 0
     assert GradeHistory.objects.count() == 0
     assert GradeBatch.objects.filter(name="Should Roll Back").count() == 0
@@ -322,9 +386,9 @@ def test_valid_apply_is_atomic_idempotent_audited_and_unreleased_private(import_
         "batch_name": "Midterm CSV Batch",
         "filename": "midterm.csv",
     }
-    first_resp = teacher_client.post("/api/v1/grades/import/apply/", apply_payload, format="json")
-    assert first_resp.status_code == 201
-    first_data = first_resp.json()
+    first_resp, first_poll, _ = _submit_grade_import(teacher_client, apply_payload)
+    assert first_resp.status_code == 202
+    first_data = first_poll.json()["result"]
     assert first_data["created_count"] == 3
     assert first_data["updated_count"] == 0
     assert first_data["unchanged_count"] == 0
@@ -348,8 +412,8 @@ def test_valid_apply_is_atomic_idempotent_audited_and_unreleased_private(import_
 
     # 4. Idempotent replay with same key & checksum -> 200 OK, zero duplicate history/audit
     replay_resp = teacher_client.post("/api/v1/grades/import/apply/", apply_payload, format="json")
-    assert replay_resp.status_code == 200
-    assert replay_resp.json() == first_data
+    assert replay_resp.status_code == 202
+    assert teacher_client.get(replay_resp.data["poll_url"]).json()["result"] == first_data
     assert GradeHistory.objects.count() == 3
     assert AuditEvent.objects.filter(action="grades.csv_imported").count() == 1
 
@@ -388,8 +452,8 @@ def test_stale_revision_conflict_returns_409(import_world):
     # Simulate offering input_revision advancing after dry-run
     CourseOffering.objects.filter(pk=offering.pk).update(input_revision=5)
 
-    resp = client.post(
-        "/api/v1/grades/import/apply/",
+    _, poll, job = _submit_grade_import(
+        client,
         {
             "offering": str(offering.pk),
             "csv_text": csv_text,
@@ -398,10 +462,10 @@ def test_stale_revision_conflict_returns_409(import_world):
             "expected_input_revision": 4,
             "filename": "stale.csv",
         },
-        format="json",
     )
-    assert resp.status_code == 409
-    assert resp.json()["code"] == "stale_revision"
+    assert poll.status_code == 200
+    assert job.status == Job.Status.FAILED
+    assert poll.json()["error"]["code"] == "stale_revision"
     assert Grade.objects.count() == 0
 
 
@@ -515,8 +579,8 @@ def test_apply_updates_skips_unchanged_and_bumps_revision_for_released_batch(imp
 
     batch = GradeBatch.objects.create(offering=offering, name="Final Batch")
     initial_csv = "student_identifier,assessment,state,points_earned,reason\nS1001,Midterm Exam,scored,70.00,\nS1002,Midterm Exam,missing,,"
-    resp1 = client.post(
-        "/api/v1/grades/import/apply/",
+    resp1, poll1, _ = _submit_grade_import(
+        client,
         {
             "offering": str(offering.pk),
             "batch": str(batch.pk),
@@ -524,10 +588,9 @@ def test_apply_updates_skips_unchanged_and_bumps_revision_for_released_batch(imp
             "idempotency_key": "imp-upd-1",
             "file_checksum": compute_csv_checksum(initial_csv),
         },
-        format="json",
     )
-    assert resp1.status_code == 201
-    assert resp1.json()["created_count"] == 2
+    assert resp1.status_code == 202
+    assert poll1.json()["result"]["created_count"] == 2
 
     # Release the batch
     GradeBatchService().release(batch=batch, actor=import_world["teacher"])
@@ -545,8 +608,8 @@ def test_apply_updates_skips_unchanged_and_bumps_revision_for_released_batch(imp
     assert dry2.json()["unchanged_count"] == 1
     assert dry2.json()["update_count"] == 1
 
-    resp2 = client.post(
-        "/api/v1/grades/import/apply/",
+    resp2, poll2, _ = _submit_grade_import(
+        client,
         {
             "offering": str(offering.pk),
             "batch": str(batch.pk),
@@ -555,10 +618,9 @@ def test_apply_updates_skips_unchanged_and_bumps_revision_for_released_batch(imp
             "file_checksum": compute_csv_checksum(second_csv),
             "expected_input_revision": rev_after_release,
         },
-        format="json",
     )
-    assert resp2.status_code == 201
-    data2 = resp2.json()
+    assert resp2.status_code == 202
+    data2 = poll2.json()["result"]
     assert data2["updated_count"] == 1
     assert data2["unchanged_count"] == 1
     assert data2["resulting_input_revision"] == rev_after_release + 1

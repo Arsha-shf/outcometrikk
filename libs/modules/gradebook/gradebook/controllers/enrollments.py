@@ -1,3 +1,6 @@
+import hashlib
+
+from academic.services import academic_service_provider
 from access.http import (
     DefaultApiPagination,
     controller,
@@ -9,6 +12,7 @@ from access.http import (
 )
 from catalog.models import CourseOffering
 from django.shortcuts import get_object_or_404
+from jobs.services import JobIdempotencyConflict, JobService
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -19,7 +23,7 @@ from gradebook.serializers import (
     RosterImportApplySerializer,
     RosterImportPreviewSerializer,
 )
-from gradebook.services import EnrollmentService, RosterImportConflict, RosterImportService
+from gradebook.services import EnrollmentService, RosterImportService
 
 
 @controller("enrollments", basename="enrollment")
@@ -119,13 +123,43 @@ class EnrollmentController(
     )
     @validate_payload(RosterImportApplySerializer)
     def import_apply(self, request, *args, payload=None, **kwargs):
+        checksum = payload["file_checksum"]
+        idempotency_key = payload.get("idempotency_key") or (
+            f"roster-import:{payload['offering'].pk}:{checksum}"
+        )
+        job_payload = {
+            "offering_id": str(payload["offering"].pk),
+            "csv_text": payload["csv_text"],
+            "file_checksum": checksum,
+            "roster_fingerprint": payload["roster_fingerprint"],
+            "expected_input_revision": payload.get("expected_input_revision"),
+            "idempotency_key": idempotency_key,
+            "filename": payload.get("filename", ""),
+        }
         try:
-            result = self.import_service.apply(actor=request.user, **payload)
-        except RosterImportConflict as exc:
-            return Response(
-                {"code": exc.code, "detail": exc.detail}, status=status.HTTP_409_CONFLICT
+            job, _ = academic_service_provider.provide(JobService).create(
+                owner=request.user,
+                task_name="gradebook.tasks.apply_roster_import",
+                idempotency_key=(
+                    "roster-import:"
+                    + hashlib.sha256(
+                        f"{job_payload['offering_id']}:{idempotency_key}".encode()
+                    ).hexdigest()
+                ),
+                payload=job_payload,
             )
-        return Response(result, status=status.HTTP_201_CREATED)
+        except JobIdempotencyConflict as exc:
+            return Response({"code": "idempotency_conflict", "detail": str(exc)}, status=409)
+        response = Response(
+            {
+                "job_id": str(job.pk),
+                "status": job.status,
+                "poll_url": f"/api/v1/jobs/{job.pk}/",
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+        response["Location"] = f"/api/v1/jobs/{job.pk}/"
+        return response
 
     def perform_create(self, serializer):
         serializer.instance = self.service.create(

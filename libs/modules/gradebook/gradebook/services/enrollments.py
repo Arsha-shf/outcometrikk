@@ -50,14 +50,15 @@ class EnrollmentService:
         **extra,
     ) -> Enrollment:
         effective_actor = extra.get("actor", self.actor)
+        locked_offering = type(offering).objects.select_for_update().get(pk=offering.pk)
         if not RoleAssignment.objects.filter(
-            user=student, scope_id=offering.pk, role_id="student", revoked_at__isnull=True
+            user=student, scope_id=locked_offering.pk, role_id="student", revoked_at__isnull=True
         ).exists():
             raise ValidationError("The student must have an active student role in this offering.")
         if not student.is_active:
             raise ValidationError("The student account must be active before enrollment.")
         enrollment = Enrollment(
-            offering=offering,
+            offering=locked_offering,
             student=student,
             status=status,
             attempt_number=attempt_number,
@@ -76,7 +77,9 @@ class EnrollmentService:
             changed_by=effective_actor,
         )
         if enrollment.eligible_for_outcomes:
-            RevisionTracker.bump(program_id=offering.program_id, offering_id=offering.pk)
+            RevisionTracker.bump(
+                program_id=locked_offering.program_id, offering_id=locked_offering.pk
+            )
         return enrollment
 
     @transaction.atomic

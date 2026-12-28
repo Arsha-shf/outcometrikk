@@ -77,7 +77,7 @@ class BenchmarkSuiteRunner:
         for hook in self._after_hooks:
             hook(results)
 
-        comparison = self._compare_baseline(results, baseline_file, max_regression_pct)
+        comparison = self._compare_baseline(results, baseline_file, max_regression_pct, targets)
         if comparison is not None:
             results["comparison"] = comparison.to_dict()
 
@@ -103,10 +103,16 @@ class BenchmarkSuiteRunner:
         results: dict[str, Any],
         baseline_file: Path | None,
         max_regression_pct: float,
+        targets: dict[str, dict[str, Any]],
     ) -> RegressionReport | None:
         if baseline_file is None:
             return None
         if not baseline_file.exists():
             raise FileNotFoundError(f"Baseline file not found: {baseline_file}")
         baseline_data = json.loads(baseline_file.read_text(encoding="utf-8"))
-        return compare_runs(baseline_data, results, max_regression_pct=max_regression_pct)
+        return compare_runs(
+            baseline_data,
+            results,
+            max_regression_pct=max_regression_pct,
+            targets=targets,
+        )

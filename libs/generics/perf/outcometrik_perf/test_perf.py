@@ -251,6 +251,44 @@ def test_compare_runs_suppresses_unreliable_p95_regressions():
     assert "p95 n<20; not gated" in render_markdown(current, {}, comparison=comparison)
 
 
+def test_compare_runs_does_not_block_when_current_latency_is_within_budget():
+    baseline = {
+        "latency": [{"name": "stable_query", "n": 80, "p50": 20.0, "p95": 50.0, "queries": 1}]
+    }
+    current = {
+        "latency": [{"name": "stable_query", "n": 80, "p50": 30.0, "p95": 100.0, "queries": 1}]
+    }
+
+    comparison = compare_runs(
+        baseline,
+        current,
+        targets={"stable_query": {"p95_ms": 150}},
+    )
+
+    assert comparison.passed is True
+    assert comparison.comparisons[0].regressed is False
+
+
+def test_compare_runs_does_not_gate_latency_from_an_already_over_budget_baseline():
+    baseline = {
+        "latency": [{"name": "known_slow_query", "n": 80, "p50": 700.0, "p95": 900.0, "queries": 1}]
+    }
+    current = {
+        "latency": [
+            {"name": "known_slow_query", "n": 80, "p50": 800.0, "p95": 1200.0, "queries": 1}
+        ]
+    }
+
+    comparison = compare_runs(
+        baseline,
+        current,
+        targets={"known_slow_query": {"p95_ms": 800}},
+    )
+
+    assert comparison.passed is True
+    assert comparison.comparisons[0].regressed is False
+
+
 def test_compare_runs_keeps_serial_and_concurrent_rows_separate():
     baseline = {
         "latency": [

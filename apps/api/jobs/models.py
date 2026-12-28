@@ -26,7 +26,9 @@ class Job(models.Model):
     progress = models.PositiveSmallIntegerField(default=0)
     progress_message = models.CharField(max_length=500, blank=True)
     celery_task_id = models.CharField(max_length=255, blank=True)
+    execution_token = models.UUIDField(null=True, blank=True, editable=False)
     result_reference = models.CharField(max_length=500, blank=True)
+    result_payload = models.JSONField(default=dict, blank=True)
     error_code = models.CharField(max_length=100, blank=True)
     error_message = models.CharField(max_length=1000, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -62,11 +64,12 @@ class Job(models.Model):
 
         self._save_locked(("status", "started_at", "updated_at"), update)
 
-    def update_progress(self, percent: int, message: str = "") -> None:
+    def update_progress(self, percent: int, message: str = "", execution_token=None) -> None:
         if not 0 <= percent <= 100:
             raise ValueError("Job progress must be between 0 and 100")
 
         def update(job: Job) -> None:
+            job._assert_execution_token(execution_token)
             if job.status not in {job.Status.QUEUED, job.Status.RUNNING}:
                 raise ValueError("Only queued or running jobs can report progress")
             job.progress = percent
@@ -74,26 +77,57 @@ class Job(models.Model):
 
         self._save_locked(("progress", "progress_message", "updated_at"), update)
 
-    def mark_succeeded(self, result_reference: str = "") -> None:
+    def mark_succeeded(
+        self,
+        result_reference: str = "",
+        result_payload: dict | None = None,
+        execution_token=None,
+    ) -> None:
         def update(job: Job) -> None:
+            job._assert_execution_token(execution_token)
             job._transition(job.Status.SUCCEEDED)
             job.progress = 100
             job.result_reference = result_reference[:500]
+            job.result_payload = result_payload or {}
             job.completed_at = timezone.now()
 
         self._save_locked(
-            ("status", "progress", "result_reference", "completed_at", "updated_at"), update
+            (
+                "status",
+                "progress",
+                "result_reference",
+                "result_payload",
+                "completed_at",
+                "updated_at",
+            ),
+            update,
         )
 
-    def mark_failed(self, code: str, message: str) -> None:
+    def mark_failed(
+        self,
+        code: str,
+        message: str,
+        result_payload: dict | None = None,
+        execution_token=None,
+    ) -> None:
         def update(job: Job) -> None:
+            job._assert_execution_token(execution_token)
             job._transition(job.Status.FAILED)
             job.error_code = code[:100]
             job.error_message = message[:1000]
+            job.result_payload = result_payload or {}
             job.completed_at = timezone.now()
 
         self._save_locked(
-            ("status", "error_code", "error_message", "completed_at", "updated_at"), update
+            (
+                "status",
+                "error_code",
+                "error_message",
+                "result_payload",
+                "completed_at",
+                "updated_at",
+            ),
+            update,
         )
 
     def mark_cancelled(self, message: str = "") -> None:
@@ -133,6 +167,10 @@ class Job(models.Model):
         if target not in allowed[self.status]:
             raise ValueError(f"Cannot transition job from {self.status} to {target}")
         self.status = target
+
+    def _assert_execution_token(self, execution_token) -> None:
+        if execution_token is not None and self.execution_token != execution_token:
+            raise ValueError("Job execution token is no longer valid")
 
 
 class OutboxMessage(models.Model):

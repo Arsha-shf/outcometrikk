@@ -20,6 +20,7 @@ def test_task_routes_reserve_domain_queues_without_registering_tasks():
     assert app.conf.task_routes == {
         "scoring.tasks.*": {"queue": "scoring", "routing_key": "scoring"},
         "imports.tasks.*": {"queue": "imports", "routing_key": "imports"},
+        "gradebook.tasks.*": {"queue": "imports", "routing_key": "imports"},
         "reports.tasks.*": {"queue": "reports", "routing_key": "reports"},
         "maintenance.tasks.*": {"queue": "maintenance", "routing_key": "maintenance"},
     }

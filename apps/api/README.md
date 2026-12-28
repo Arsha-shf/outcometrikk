@@ -305,11 +305,12 @@ For CSV grade imports (IMP-01), all endpoints require `grades.edit` on the targe
 - `POST /api/v1/grades/import/dry-run/`: validates headers, enrollment/assessment scope, states,
   ranges, duplicates, and released-batch reasons without writing any database rows; returns row
   actions, actionable row/column errors, SHA-256 `file_checksum`, and `expected_input_revision`.
-- `POST /api/v1/grades/import/apply/`: applies all-or-nothing inside a single transaction using
-  `idempotency_key`, `file_checksum`, and optional `expected_input_revision`. Writes grades into an
-  unreleased batch by default, appends `GradeHistory`, records `AuditEvent` (`grades.csv_imported`),
-  and stores a `GradeImportRecord`. Repeating the same key and checksum returns `200 OK` without
-  duplicating history; reusing a key with a different payload or a stale revision returns `409 Conflict`.
+- `POST /api/v1/grades/import/apply/`: submits a durable import job (`202 Accepted`) using
+  `idempotency_key`, `file_checksum`, and optional `expected_input_revision`; poll the returned
+  `poll_url` under `/api/v1/jobs/<id>/`. The imports worker applies the entire batch in one
+  transaction, appends `GradeHistory`, records `AuditEvent` (`grades.csv_imported`), and stores a
+  `GradeImportRecord`. PostgreSQL job results retain terminal validation errors and row counts;
+  retries and redelivery replay the same idempotent record without duplicating history.
 
 Only staff with `grades.edit` for an offering can access its gradebook, batches,
 assessment choices and history, and enter, correct or release grades. Students
@@ -387,9 +388,10 @@ bundled fonts, so no system fonts or libraries are needed.
 
 `GET /api/v1/enrollments/import/template/?offering={id}`, `POST /api/v1/enrollments/import/preview/`,
 and `POST /api/v1/enrollments/import/apply/` allow staff with `offering.manage` on an active offering
-to preview and atomically enroll eligible program students from a UTF-8 CSV (`student_identifier`
+to preview and enqueue an import of eligible program students from a UTF-8 CSV (`student_identifier`
 column; 1 MB / 2,000 rows max). Preview writes nothing and returns `file_checksum`,
-`roster_fingerprint`, and `expected_input_revision`; apply rechecks those under a row lock (returning
-`409 stale_preview` on drift), enrolls valid rows atomically through `EnrollmentService.create`,
-reports skipped duplicate/invalid rows, emits a `roster.csv_imported` audit event, and sets
-`Cache-Control: no-store`. See [`docs/plan/ROST-01-roster-import.md`](../../docs/plan/ROST-01-roster-import.md).
+`roster_fingerprint`, and `expected_input_revision`; apply returns `202 Accepted` with a job poll URL.
+The imports worker rechecks the preview under a row lock, enrolls valid rows atomically through
+`EnrollmentService.create`, persists skipped duplicate/invalid rows in the job result, and emits a
+`roster.csv_imported` audit event. A durable roster import ledger prevents duplicate enrollment
+mutations after retries or worker redelivery. See [`docs/plan/ROST-01-roster-import.md`](../../docs/plan/ROST-01-roster-import.md).

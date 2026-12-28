@@ -288,3 +288,28 @@ class GradeImportRecord(TimestampedModel):
 
     def __str__(self) -> str:
         return f"{self.offering_id}:{self.idempotency_key}"
+
+
+class RosterImportRecord(TimestampedModel):
+    """Durable idempotency ledger for applied CSV roster imports."""
+
+    offering = models.ForeignKey(
+        CourseOffering, on_delete=models.PROTECT, related_name="roster_imports"
+    )
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    idempotency_key = models.CharField(max_length=128)
+    file_checksum = models.CharField(max_length=64)
+    response_payload = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = "academic_rosterimportrecord"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["offering", "idempotency_key"],
+                name="uniq_roster_import_offering_idempotency",
+            )
+        ]
+        ordering = ["-created_at", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.offering_id}:{self.idempotency_key}"

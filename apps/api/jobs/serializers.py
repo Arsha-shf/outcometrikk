@@ -5,6 +5,7 @@ from .models import Job
 
 class JobStatusSerializer(serializers.ModelSerializer):
     error = serializers.SerializerMethodField()
+    result = serializers.JSONField(source="result_payload", read_only=True)
 
     class Meta:
         model = Job
@@ -20,6 +21,7 @@ class JobStatusSerializer(serializers.ModelSerializer):
             "completed_at",
             "error",
             "result_reference",
+            "result",
         )
 
     def get_error(self, job: Job) -> dict[str, str] | None:

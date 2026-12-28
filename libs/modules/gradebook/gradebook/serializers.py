@@ -203,6 +203,9 @@ class RosterImportPreviewSerializer(serializers.Serializer):
 
 
 class RosterImportApplySerializer(RosterImportPreviewSerializer):
+    idempotency_key = serializers.CharField(
+        max_length=128, required=False, allow_blank=True, default=""
+    )
     file_checksum = serializers.CharField(max_length=64)
     roster_fingerprint = serializers.CharField(max_length=64)
     expected_input_revision = serializers.IntegerField(
@@ -214,3 +217,6 @@ class RosterImportApplySerializer(RosterImportPreviewSerializer):
         if not cleaned:
             raise serializers.ValidationError("This field may not be blank.")
         return cleaned
+
+    def validate_idempotency_key(self, value: str) -> str:
+        return value.strip()

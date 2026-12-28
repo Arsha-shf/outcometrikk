@@ -604,6 +604,8 @@ class GradeImportService:
         enrollment_ids = {row["enrollment_id"] for row in report["rows"] if row["enrollment_id"]}
         assessment_ids = {row["assessment_id"] for row in report["rows"] if row["assessment_id"]}
 
+        # Lock the rows identified by the preview, then validate again. This closes
+        # the preview/write window for concurrent grade edits.
         existing_grade_rows = list(
             Grade.objects.filter(
                 offering=locked_offering,
@@ -611,6 +613,26 @@ class GradeImportService:
                 assessment_id__in=assessment_ids,
             ).values("pk", "batch_id")
         )
+        list(
+            Grade.objects.select_for_update(of=("self",))
+            .filter(pk__in=[row["pk"] for row in existing_grade_rows])
+            .order_by("pk")
+        )
+        report = self.dry_run(
+            offering=locked_offering,
+            csv_text=csv_text,
+            batch=target_batch,
+            filename=filename,
+        )
+        if report["invalid_rows"] > 0 or not report["can_apply"]:
+            raise ValidationError(
+                {
+                    "detail": "CSV import failed validation; no grades were written.",
+                    "errors": report["errors"],
+                }
+            )
+        enrollment_ids = {row["enrollment_id"] for row in report["rows"] if row["enrollment_id"]}
+        assessment_ids = {row["assessment_id"] for row in report["rows"] if row["assessment_id"]}
         batch_ids = {target_batch.pk} | {row["batch_id"] for row in existing_grade_rows}
         locked_batches = {
             b.pk: b

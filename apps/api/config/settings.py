@@ -277,6 +277,7 @@ CELERY_TASK_QUEUES = tuple(
 CELERY_TASK_ROUTES = {
     "scoring.tasks.*": {"queue": "scoring", "routing_key": "scoring"},
     "imports.tasks.*": {"queue": "imports", "routing_key": "imports"},
+    "gradebook.tasks.*": {"queue": "imports", "routing_key": "imports"},
     "reports.tasks.*": {"queue": "reports", "routing_key": "reports"},
     "maintenance.tasks.*": {"queue": "maintenance", "routing_key": "maintenance"},
 }

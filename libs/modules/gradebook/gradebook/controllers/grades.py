@@ -1,3 +1,6 @@
+import hashlib
+
+from academic.services import academic_service_provider
 from access.http import (
     DefaultApiPagination,
     controller,
@@ -9,6 +12,7 @@ from access.http import (
 )
 from catalog.models import CourseOffering
 from django.shortcuts import get_object_or_404
+from jobs.services import JobIdempotencyConflict, JobService
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -25,7 +29,6 @@ from gradebook.serializers import (
 )
 from gradebook.services import (
     GradeBatchService,
-    GradeImportConflict,
     GradeImportService,
     GradeService,
     GradeVersionConflict,
@@ -180,17 +183,40 @@ class GradeController(
     )
     @validate_payload(GradeImportApplySerializer)
     def import_apply(self, request, *args, payload=None, **kwargs):
+        job_payload = {
+            "offering_id": str(payload["offering"].pk),
+            "csv_text": payload["csv_text"],
+            "idempotency_key": payload["idempotency_key"],
+            "file_checksum": payload["file_checksum"],
+            "expected_input_revision": payload.get("expected_input_revision"),
+            "batch_id": str(payload["batch"].pk) if payload.get("batch") else None,
+            "batch_name": payload.get("batch_name", ""),
+            "filename": payload.get("filename", ""),
+        }
         try:
-            result, replayed = self.import_service.apply(actor=request.user, **payload)
-        except GradeImportConflict as exc:
-            return Response(
-                {"code": exc.code, "detail": exc.detail},
-                status=status.HTTP_409_CONFLICT,
+            job, _ = academic_service_provider.provide(JobService).create(
+                owner=request.user,
+                task_name="gradebook.tasks.apply_grade_import",
+                idempotency_key=(
+                    "grade-import:"
+                    + hashlib.sha256(
+                        f"{job_payload['offering_id']}:{payload['idempotency_key']}".encode()
+                    ).hexdigest()
+                ),
+                payload=job_payload,
             )
-        return Response(
-            result,
-            status=status.HTTP_200_OK if replayed else status.HTTP_201_CREATED,
+        except JobIdempotencyConflict as exc:
+            return Response({"code": "idempotency_conflict", "detail": str(exc)}, status=409)
+        response = Response(
+            {
+                "job_id": str(job.pk),
+                "status": job.status,
+                "poll_url": f"/api/v1/jobs/{job.pk}/",
+            },
+            status=status.HTTP_202_ACCEPTED,
         )
+        response["Location"] = f"/api/v1/jobs/{job.pk}/"
+        return response
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

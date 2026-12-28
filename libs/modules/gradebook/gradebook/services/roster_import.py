@@ -15,7 +15,7 @@ from django.db import transaction
 from django.db.models import Q
 from wireup import injectable
 
-from ..models import Enrollment
+from ..models import Enrollment, RosterImportRecord
 from .enrollments import EnrollmentService
 from .grade_import import compute_csv_checksum, escape_csv_formula, sanitize_filename
 
@@ -270,6 +270,7 @@ class RosterImportService:
         file_checksum: str,
         roster_fingerprint: str,
         expected_input_revision: int | None = None,
+        idempotency_key: str = "",
         filename: str = "",
     ) -> dict[str, Any]:
         """Enroll every valid row or nothing. Duplicate/invalid rows are skipped and reported."""
@@ -281,6 +282,21 @@ class RosterImportService:
             )
 
         locked = CourseOffering.objects.select_for_update().get(pk=offering.pk)
+
+        clean_key = idempotency_key.strip()
+        if clean_key:
+            existing_record = (
+                RosterImportRecord.objects.select_for_update()
+                .filter(offering=locked, idempotency_key=clean_key)
+                .first()
+            )
+            if existing_record is not None:
+                if existing_record.file_checksum != computed:
+                    raise RosterImportConflict(
+                        code="idempotency_conflict",
+                        detail="This idempotency key was already used with a different CSV payload.",
+                    )
+                return existing_record.response_payload
 
         if expected_input_revision is not None and locked.input_revision != expected_input_revision:
             raise RosterImportConflict(
@@ -336,6 +352,14 @@ class RosterImportService:
             "skipped_rows": skipped,
             "resulting_input_revision": locked.input_revision,
         }
+        if clean_key:
+            RosterImportRecord.objects.create(
+                offering=locked,
+                actor=effective_actor,
+                idempotency_key=clean_key,
+                file_checksum=computed,
+                response_payload=result,
+            )
         AuditEvent.objects.create(
             actor=effective_actor,
             scope=Scope.objects.get(pk=locked.pk),
