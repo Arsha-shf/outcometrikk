@@ -237,12 +237,14 @@ least 20 observations and `p95_reliable: true`. Smaller samples remain visible i
 but their percentile delta is marked `not gated` because a single timing observation can create
 a large, non-actionable percentage change. Query-count regressions remain enforced independently.
 
-For same-repository performance PRs, the summary job can promote a materially better p95 target
+For same-repository PRs that run the performance suite, the summary job can promote a materially better p95 target
 automatically. A metric must improve against its baseline by at least 10% and 5 ms, and the
 current result must be at least 10% below its existing target. The new target keeps 10% headroom
-above the measured p95, then the action creates a separate
-`chore(perf/metric): bump <name> standard by <percent>% [skip ci]` commit. The skip marker prevents
-recursive workflow runs; failed or noisy runs leave `targets.json` unchanged.
+above the measured p95, then the action creates one atomic
+`chore(perf): promote measured metric standards [skip ci]` commit. Promotion is independent of
+PR title/labels (those only control whether a comment is posted), restricted to same-repository
+PRs, and the skip marker prevents recursive workflow runs. Failed or noisy runs leave
+`targets.json` unchanged.
 
 ## 7. Next.js Bundle Benchmark
 

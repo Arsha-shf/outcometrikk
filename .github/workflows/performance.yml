@@ -49,6 +49,7 @@ jobs:
     outputs:
       should_run: ${{ steps.performance-gate.outputs.should_run }}
       should_comment: ${{ steps.performance-gate.outputs.should_comment }}
+      can_promote: ${{ steps.performance-gate.outputs.can_promote }}
       run_k6_smoke: ${{ steps.performance-gate.outputs.run_k6_smoke }}
       fail_on_regression: ${{ steps.performance-gate.outputs.fail_on_regression }}
       fail_on_target_miss: ${{ steps.performance-gate.outputs.fail_on_target_miss }}
@@ -199,3 +200,4 @@ jobs:
           nextjs_status: ${{ needs.nextjs-bundle.result }}
           is_main_baseline_run: ${{ needs.gate.outputs.is_main_baseline_run }}
           should_comment: ${{ needs.gate.outputs.should_comment }}
+          can_promote: ${{ needs.gate.outputs.can_promote }}

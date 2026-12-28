@@ -8,6 +8,9 @@ outputs:
   should_comment:
     description: Whether to publish or update a same-repository performance PR comment.
     value: ${{ steps.evaluate.outputs.should_comment }}
+  can_promote:
+    description: Whether this run may promote performance standards on a same-repository PR.
+    value: ${{ steps.evaluate.outputs.can_promote }}
   run_k6_smoke:
     description: Whether the k6 smoke benchmark should run.
     value: ${{ steps.evaluate.outputs.run_k6_smoke }}
@@ -55,6 +58,7 @@ runs:
           core.setOutput('fail_on_regression', failOnRegression);
           core.setOutput('fail_on_target_miss', failOnTargetMiss);
           core.setOutput('is_main_baseline_run', String(isMainBaselineRun));
+          core.setOutput('can_promote', 'false');
 
           if (eventName !== 'pull_request') {
             core.info(`Running performance suite for event '${eventName}'.`);
@@ -99,9 +103,11 @@ runs:
 
           const shouldRun = isPerfPr || touchesHotPath;
           const shouldComment = isPerfPr && Boolean(isSameRepo);
+          const canPromote = Boolean(isSameRepo) && shouldRun;
           core.info(`PR #${pr.number}: isPerfPr=${isPerfPr}, touchesHotPath=${touchesHotPath}, shouldRun=${shouldRun}, shouldComment=${shouldComment}`);
           core.setOutput('should_run', String(shouldRun));
           core.setOutput('should_comment', String(shouldComment));
+          core.setOutput('can_promote', String(canPromote));
 
     - name: Locate latest main baseline artifacts
       id: baselines

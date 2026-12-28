@@ -30,6 +30,9 @@ inputs:
   should_comment:
     description: Whether to post a performance PR summary comment.
     required: true
+  can_promote:
+    description: Whether this same-repository PR may promote performance standards.
+    required: true
 
 runs:
   using: composite
@@ -74,7 +77,7 @@ runs:
 
     - name: Promote significant performance improvements
       if: >-
-        inputs.should_comment == 'true' &&
+        inputs.can_promote == 'true' &&
         inputs.python_status == 'success' &&
         inputs.db_status == 'success' &&
         inputs.k6_status == 'success'
@@ -111,17 +114,14 @@ runs:
           python3 -c 'import json,sys; [print("| `{name}` | {old_target_ms} ms | {new_target_ms} ms | -{percent}% | {baseline_p95_ms} ms | {current_p95_ms} ms |".format(**item)) for item in json.loads(sys.argv[1])]' "$PROMOTIONS"
         } > performance/results/metric-promotions.md
 
-        while IFS=$'\t' read -r metric percent; do
-          python3 performance/scripts/promote_significant_improvements.py \
-            --targets performance/thresholds/targets.json \
-            --current-db performance/results/db-benchmark-results.json \
-            --baseline-db performance/results/baseline/db-benchmark-results.json \
-            --current-k6 performance/results/k6-smoke-summary.json \
-            --baseline-k6 performance/results/baseline/k6-smoke-summary.json \
-            --only-name "$metric" >/dev/null
-          git add performance/thresholds/targets.json
-          git commit -m "chore(perf/metric): bump $metric standard by $percent% [skip ci]"
-        done < <(python3 -c 'import json,sys; [print("{}\t{}".format(item["name"], item["percent"])) for item in json.loads(sys.argv[1])]' "$PROMOTIONS")
+        python3 performance/scripts/promote_significant_improvements.py \
+          --targets performance/thresholds/targets.json \
+          --current-db performance/results/db-benchmark-results.json \
+          --baseline-db performance/results/baseline/db-benchmark-results.json \
+          --current-k6 performance/results/k6-smoke-summary.json \
+          --baseline-k6 performance/results/baseline/k6-smoke-summary.json >/dev/null
+        git add performance/thresholds/targets.json
+        git commit -m "chore(perf): promote measured metric standards [skip ci]"
         git push origin "HEAD:$PR_BRANCH"
 
     - name: Render unified Markdown summary

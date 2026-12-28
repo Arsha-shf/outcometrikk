@@ -28,3 +28,6 @@ infra/backups/
 *.dump
 *.sql.gz
 *.bak
+/gitstats-report
+/infra/terraform/.terraform/providers/registry.terraform.io/hashicorp
+/infra/terraform/terraform.local.env

@@ -52,7 +52,7 @@
     "max_queries": 3
   },
   "analytics_cohort_offering": {
-    "p95_ms": 500,
+    "p95_ms": 13,
     "max_queries": 15
   },
   "analytics_cohort_program": {
