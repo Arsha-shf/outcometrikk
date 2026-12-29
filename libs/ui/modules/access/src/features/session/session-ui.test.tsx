@@ -314,6 +314,7 @@ describe('unauthorized redirect and role access', () => {
     expect(nav.map((item) => item.href)).toEqual([
       '/instructor',
       '/instructor/courses',
+      '/instructor/students',
       '/instructor/gradebook',
     ]);
     expect(
@@ -333,6 +334,7 @@ describe('unauthorized redirect and role access', () => {
     expect(nav.map((item) => item.href)).toEqual([
       '/instructor',
       '/instructor/courses',
+      '/instructor/students',
       '/instructor/gradebook',
       '/instructor/courses/cse301',
       '/instructor/courses/cse301/students',
