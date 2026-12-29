@@ -1,13 +1,25 @@
+'use client';
+
+import { Suspense, lazy } from 'react';
 import { cn } from '../../utils/cn';
 import { RecordStateBadge } from '../record-state-badge';
-import { Bar, BarChart, Cell, Tooltip, XAxis, YAxis } from 'recharts';
-import {
-  ChartContainer,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../chart';
 import { ChartFrame } from './chart-frame';
+import type { OutcomeBarRow } from './distribution-charts-canvas';
 import { SCORE_BANDS, type BandCounts } from './scale';
+
+export type { OutcomeBarRow };
+
+const OutcomeBarCanvas = lazy(() =>
+  import('./distribution-charts-canvas').then((mod) => ({
+    default: mod.OutcomeBarCanvas,
+  })),
+);
+
+const GradeDistributionCanvas = lazy(() =>
+  import('./distribution-charts-canvas').then((mod) => ({
+    default: mod.GradeDistributionCanvas,
+  })),
+);
 
 const total = (counts: BandCounts) =>
   SCORE_BANDS.reduce((sum, band) => sum + counts[band.key], 0);
@@ -38,14 +50,6 @@ export interface BandDistributionRow {
   counts: BandCounts;
 }
 
-export interface OutcomeBarRow {
-  id: string;
-  code: string;
-  label?: string;
-  value: number | null;
-  detail?: string;
-}
-
 /** Responsive class-average bars for the instructor course overview. */
 export function OutcomeBarChart({
   label,
@@ -54,9 +58,6 @@ export function OutcomeBarChart({
   label: string;
   rows: readonly OutcomeBarRow[];
 }) {
-  const chartConfig = {
-    score: { label: 'Class average', color: 'var(--chart-value)' },
-  } satisfies ChartConfig;
   return (
     <ChartFrame
       table={{
@@ -72,34 +73,16 @@ export function OutcomeBarChart({
         })),
       }}
     >
-      <ChartContainer
-        config={chartConfig}
-        className="h-[min(28rem,70vh)] w-full min-w-0"
+      <Suspense
+        fallback={
+          <div
+            data-slot="chart"
+            className="h-[min(28rem,70vh)] w-full min-w-0 rounded-md bg-muted/20"
+          />
+        }
       >
-        <BarChart
-          layout="vertical"
-          data={rows}
-          margin={{ top: 4, right: 12, bottom: 4, left: 4 }}
-        >
-          <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} />
-          <YAxis
-            type="category"
-            dataKey="code"
-            width={52}
-            tickLine={false}
-            axisLine={false}
-          />
-          <Tooltip content={<ChartTooltipContent />} />
-          <Bar
-            dataKey="value"
-            name="Class average"
-            fill="var(--color-score)"
-            radius={[0, 4, 4, 0]}
-            isAnimationActive
-            animationDuration={450}
-          />
-        </BarChart>
-      </ChartContainer>
+        <OutcomeBarCanvas rows={rows} />
+      </Suspense>
     </ChartFrame>
   );
 }
@@ -147,7 +130,23 @@ export function BandDistributionChart({
                 />
               ) : (
                 <>
-                  <BandStackedBar row={row} />
+                  <span aria-hidden="true" className="flex h-6 gap-0.5">
+                    {SCORE_BANDS.map(
+                      (band) =>
+                        row.counts[band.key] > 0 && (
+                          <span
+                            key={band.key}
+                            title={`${band.label}: ${row.counts[band.key]}`}
+                            className={cn('min-w-1 rounded-sm', band.fill)}
+                            style={{
+                              flexGrow: row.counts[band.key],
+                              flexBasis: 0,
+                              backgroundColor: band.color,
+                            }}
+                          />
+                        ),
+                    )}
+                  </span>
                   <span className="col-start-2 text-xs tabular-nums text-muted-foreground">
                     {SCORE_BANDS.map(
                       (band) => `${band.label}: ${row.counts[band.key]}`,
@@ -175,9 +174,6 @@ export function GradeDistributionChart({
 }) {
   const scored = total(counts);
   const rest = excluded.filter((item) => item.count > 0);
-  const chartConfig = {
-    value: { label: 'Students', color: 'var(--chart-value)' },
-  } satisfies ChartConfig;
   return (
     <ChartFrame
       table={{
@@ -203,30 +199,16 @@ export function GradeDistributionChart({
             className="w-fit"
           />
         ) : (
-          <ChartContainer config={chartConfig} className="h-48 w-full max-w-lg">
-            <BarChart
-              data={SCORE_BANDS.map((band) => ({
-                band: band.label,
-                count: counts[band.key],
-              }))}
-              margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
-            >
-              <XAxis dataKey="band" tickLine={false} axisLine={false} />
-              <YAxis allowDecimals={false} hide />
-              <Bar
-                dataKey="count"
-                name="Students"
-                radius={[4, 4, 0, 0]}
-                isAnimationActive
-                animationDuration={450}
-              >
-                {SCORE_BANDS.map((band) => (
-                  <Cell key={band.key} fill={band.color} />
-                ))}
-              </Bar>
-              <Tooltip content={<ChartTooltipContent />} />
-            </BarChart>
-          </ChartContainer>
+          <Suspense
+            fallback={
+              <div
+                data-slot="chart"
+                className="h-48 w-full max-w-lg rounded-md bg-muted/20"
+              />
+            }
+          >
+            <GradeDistributionCanvas counts={counts} />
+          </Suspense>
         )}
         <p className="text-xs text-muted-foreground">
           {scored} scored
@@ -234,44 +216,5 @@ export function GradeDistributionChart({
         </p>
       </div>
     </ChartFrame>
-  );
-}
-
-function BandStackedBar({ row }: { row: BandDistributionRow }) {
-  const chartConfig = Object.fromEntries(
-    SCORE_BANDS.map((band, index) => [
-      `band${index + 1}`,
-      { label: band.label, color: band.color },
-    ]),
-  ) satisfies ChartConfig;
-  const data = [
-    Object.fromEntries(
-      SCORE_BANDS.map((band, index) => [
-        `band${index + 1}`,
-        row.counts[band.key],
-      ]),
-    ),
-  ];
-  return (
-    <ChartContainer config={chartConfig} className="h-6 min-w-0 flex-1">
-      <BarChart
-        layout="vertical"
-        data={data}
-        margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
-      >
-        <XAxis type="number" domain={[0, 'dataMax']} hide />
-        <YAxis type="category" dataKey="code" hide />
-        {SCORE_BANDS.map((band, index) => (
-          <Bar
-            key={band.key}
-            dataKey={`band${index + 1}`}
-            stackId="bands"
-            fill={`var(--color-band${index + 1})`}
-            isAnimationActive
-            animationDuration={450}
-          />
-        ))}
-      </BarChart>
-    </ChartContainer>
   );
 }

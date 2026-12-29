@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { errorMessage } from '@outcometrik/access';
 import {
@@ -12,10 +13,18 @@ import {
   CardHeader,
   CardTitle,
   ErrorState,
+  Skeleton,
 } from '@outcometrik/ui';
 import type { Syllabus } from './api';
 import { MappingDataTables } from './mapping-data-tables';
-import { MappingFlowEditor } from './mapping-flow';
+
+const MappingFlowEditor = dynamic(
+  () => import('./mapping-flow').then((mod) => mod.MappingFlowEditor),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[36rem] w-full" />,
+  },
+);
 import {
   ALoMatrixSection,
   LoPoMatrixSection,

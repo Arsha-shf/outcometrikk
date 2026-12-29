@@ -1,19 +1,9 @@
 'use client';
 
-import {
-  PolarAngleAxis,
-  PolarGrid,
-  PolarRadiusAxis,
-  Radar,
-  RadarChart,
-  Tooltip,
-} from 'recharts';
-import {
-  ChartContainer,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../chart';
+import { Suspense, lazy } from 'react';
 import { cn } from '../../utils/cn';
+
+const OutcomeRadarCanvas = lazy(() => import('./outcome-radar-canvas'));
 
 export interface RadarPoint {
   id: string;
@@ -70,56 +60,21 @@ export function OutcomeRadar({
     target: threshold,
     display: point.display,
   }));
-  const chartConfig = {
-    value: { label: 'Score', color: 'var(--chart-value)' },
-    target: { label: 'Target', color: 'var(--chart-target)' },
-  } satisfies ChartConfig;
 
   return (
     <div className="mx-auto w-full max-w-sm">
       <div className="relative aspect-square">
-        <ChartContainer
-          config={chartConfig}
-          className="absolute inset-0 aspect-square h-full w-full"
-          aria-hidden="true"
+        <Suspense
+          fallback={
+            <div
+              data-slot="chart"
+              aria-hidden="true"
+              className="absolute inset-0 aspect-square h-full w-full rounded-full bg-muted/20"
+            />
+          }
         >
-          <RadarChart
-            data={chartData}
-            margin={{ top: 8, right: 8, bottom: 8, left: 8 }}
-          >
-            <PolarGrid />
-            <PolarAngleAxis dataKey="code" tick={false} />
-            <PolarRadiusAxis
-              domain={[0, 100]}
-              ticks={[25, 50, 75, 100]}
-              tick={false}
-            />
-            <Tooltip content={<ChartTooltipContent />} />
-            <Radar
-              dataKey="value"
-              name="Score"
-              fill="var(--color-value)"
-              fillOpacity={0.18}
-              stroke="var(--color-value)"
-              strokeWidth={2}
-              connectNulls={false}
-              isAnimationActive
-              animationDuration={500}
-            />
-            {threshold !== null && (
-              <Radar
-                dataKey="target"
-                name="Target"
-                fill="none"
-                stroke="var(--color-target)"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive
-                animationDuration={500}
-              />
-            )}
-          </RadarChart>
-        </ChartContainer>
+          <OutcomeRadarCanvas data={chartData} threshold={threshold} />
+        </Suspense>
         <ul aria-label={label}>
           {points.map((point, index) => {
             const spot = polar(index, points.length, LABEL_RADIUS);

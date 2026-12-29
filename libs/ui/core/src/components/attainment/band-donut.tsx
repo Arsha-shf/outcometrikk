@@ -1,10 +1,9 @@
-import { Cell, Pie, PieChart, Tooltip } from 'recharts';
-import {
-  ChartContainer,
-  ChartTooltipContent,
-  type ChartConfig,
-} from '../chart';
+'use client';
+
+import { Suspense, lazy } from 'react';
 import { SCORE_BANDS, type BandCounts } from './scale';
+
+const BandDonutCanvas = lazy(() => import('./band-donut-canvas'));
 
 /** Share of grades per score band. The legend carries every number. */
 export function BandDonut({
@@ -29,37 +28,20 @@ export function BandDonut({
   ];
   const scored = SCORE_BANDS.reduce((sum, band) => sum + counts[band.key], 0);
   const drawn = slices.filter((slice) => slice.count > 0);
-  const chartConfig = Object.fromEntries(
-    slices.map((slice) => [
-      slice.label,
-      { label: slice.label, color: slice.color },
-    ]),
-  ) satisfies ChartConfig;
 
   return (
     <div role="group" aria-label={label} className="flex items-center gap-5">
       <div className="relative size-28 shrink-0" aria-hidden="true">
-        <ChartContainer config={chartConfig} className="size-full">
-          <PieChart>
-            <Tooltip content={<ChartTooltipContent hideLabel />} />
-            <Pie
-              data={drawn}
-              dataKey="count"
-              nameKey="label"
-              innerRadius="62%"
-              outerRadius="92%"
-              paddingAngle={drawn.length > 1 ? 2 : 0}
-              stroke="var(--background)"
-              strokeWidth={2}
-              isAnimationActive
-              animationDuration={500}
-            >
-              {drawn.map((slice) => (
-                <Cell key={slice.label} fill={slice.color} />
-              ))}
-            </Pie>
-          </PieChart>
-        </ChartContainer>
+        <Suspense
+          fallback={
+            <div
+              data-slot="chart"
+              className="size-full rounded-full bg-muted/30"
+            />
+          }
+        >
+          <BandDonutCanvas slices={slices} drawn={drawn} />
+        </Suspense>
         <p className="absolute inset-0 flex flex-col items-center justify-center text-xs text-muted-foreground">
           <span className="text-xl leading-6 font-semibold tabular-nums text-foreground">
             {scored}
