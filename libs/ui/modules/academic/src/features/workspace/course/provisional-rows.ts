@@ -96,5 +96,9 @@ export function buildProvisionalTable(
       };
     })
     .sort((a, b) => collator.compare(a.name, b.name));
-  return { loCodes: codes('lo'), poCodes: codes('course_po'), rows };
+  const loCodes = codes('lo');
+  const poCodes = codes('course_po').filter((code) =>
+    rows.some((row) => row.cells[`course_po:${code}`]?.tone === 'value'),
+  );
+  return { loCodes, poCodes, rows };
 }

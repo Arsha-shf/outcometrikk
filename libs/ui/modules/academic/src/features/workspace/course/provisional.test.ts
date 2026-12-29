@@ -59,6 +59,13 @@ it('builds one row per active student with sorted outcome columns', () => {
     score({ outcome_code: 'LO10' }),
     score({ outcome_code: 'LO2', display_value: '82.9' }),
     score({ level: 'course_po', outcome_code: 'PO1', display_value: '85.0' }),
+    score({
+      level: 'course_po',
+      outcome_code: 'PO2',
+      status: 'NOT_ASSESSED',
+      value: null,
+      display_value: null,
+    }),
     score({ level: 'cumulative_po', outcome_code: 'PO9' }),
     score({ student: 2, outcome_code: 'LO2' }),
   ]);

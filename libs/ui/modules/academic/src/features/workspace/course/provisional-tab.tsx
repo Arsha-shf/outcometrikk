@@ -29,17 +29,30 @@ import {
   type ProvisionalCell,
 } from './provisional-rows';
 
+function heatStyle(value: string) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return undefined;
+  const opacity =
+    numeric >= 85 ? 42 : numeric >= 70 ? 32 : numeric >= 55 ? 23 : 15;
+  return {
+    backgroundColor: `color-mix(in oklab, var(--chart-value) ${opacity}%, var(--surface-panel))`,
+  };
+}
+
 function Cell({ cell }: { cell: ProvisionalCell | undefined }) {
   if (!cell) return <span className="text-muted-foreground">—</span>;
   return (
-    <div className="flex flex-col gap-0.5">
+    <div
+      className={`flex min-h-9 min-w-16 flex-col justify-center rounded-md border px-2 py-1 ${cell.tone === 'value' ? 'border-[color-mix(in_oklab,var(--chart-value)_24%,var(--border))]' : cell.tone === 'blocked' ? 'border-[var(--status-danger-border)] bg-[color-mix(in_oklab,var(--status-danger-bg)_60%,var(--surface-panel))]' : 'border-dashed border-border/70 bg-muted/30'}`}
+      style={cell.tone === 'value' ? heatStyle(cell.text) : undefined}
+    >
       <span
         className={
           cell.tone === 'value'
-            ? 'font-mono tabular-nums'
+            ? 'font-mono text-sm font-medium tabular-nums'
             : cell.tone === 'blocked'
               ? 'font-medium text-destructive'
-              : 'text-muted-foreground'
+              : 'text-xs text-muted-foreground'
         }
       >
         {cell.text}
@@ -119,21 +132,56 @@ export function ProvisionalOutcomesTab({
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
-            <Table>
+            <Table
+              className="min-w-[680px] table-fixed"
+              containerClassName="max-h-[min(68vh,42rem)] overflow-auto"
+            >
               <TableCaption>
                 Learning outcomes (LO) and course program outcomes (PO) per
                 student
               </TableCaption>
               <TableHeader>
+                <TableRow className="border-0 hover:bg-transparent">
+                  <TableHead
+                    scope="col"
+                    rowSpan={2}
+                    className="w-52 align-bottom"
+                  >
+                    Student
+                  </TableHead>
+                  <TableHead
+                    scope="col"
+                    colSpan={table.loCodes.length}
+                    className="border-l border-border/70 bg-[color-mix(in_oklab,var(--chart-value)_8%,var(--surface-tray))] text-center text-[10px] tracking-[0.12em] uppercase"
+                  >
+                    Learning outcomes
+                  </TableHead>
+                  {table.poCodes.length > 0 && (
+                    <TableHead
+                      scope="col"
+                      colSpan={table.poCodes.length}
+                      className="border-l border-border/70 bg-[color-mix(in_oklab,var(--brand-gold)_10%,var(--surface-tray))] text-center text-[10px] tracking-[0.12em] uppercase"
+                    >
+                      Program outcomes
+                    </TableHead>
+                  )}
+                </TableRow>
                 <TableRow>
-                  <TableHead scope="col">Student</TableHead>
                   {table.loCodes.map((code) => (
-                    <TableHead key={code} scope="col" className="tabular-nums">
+                    <TableHead
+                      key={code}
+                      scope="col"
+                      className="border-l border-border/70 text-center tabular-nums"
+                    >
                       {code}
                     </TableHead>
                   ))}
                   {table.poCodes.map((code) => (
-                    <TableHead key={code} scope="col" className="tabular-nums">
+                    <TableHead
+                      key={code}
+                      scope="col"
+                      className="border-l border-border/70 text-center tabular-nums"
+                    >
                       {code}
                     </TableHead>
                   ))}
@@ -141,8 +189,8 @@ export function ProvisionalOutcomesTab({
               </TableHeader>
               <TableBody>
                 {table.rows.map((row) => (
-                  <TableRow key={row.enrollmentId}>
-                    <TableHead scope="row" className="font-medium">
+                  <TableRow key={row.enrollmentId} className="align-top">
+                    <TableHead scope="row" className="font-medium align-top">
                       {row.name}
                       {row.studentNumber && (
                         <span className="block font-mono text-xs font-normal text-muted-foreground tabular-nums">
@@ -151,12 +199,18 @@ export function ProvisionalOutcomesTab({
                       )}
                     </TableHead>
                     {table.loCodes.map((code) => (
-                      <TableCell key={code}>
+                      <TableCell
+                        key={code}
+                        className="border-l border-border/50"
+                      >
                         <Cell cell={row.cells[`lo:${code}`]} />
                       </TableCell>
                     ))}
                     {table.poCodes.map((code) => (
-                      <TableCell key={code}>
+                      <TableCell
+                        key={code}
+                        className="border-l border-border/50"
+                      >
                         <Cell cell={row.cells[`course_po:${code}`]} />
                       </TableCell>
                     ))}
@@ -164,6 +218,13 @@ export function ProvisionalOutcomesTab({
                 ))}
               </TableBody>
             </Table>
+            {table.poCodes.length === 0 && (
+              <p className="border-t border-border/70 bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+                Program outcomes are hidden because no active student has a
+                measured value yet. Not-assessed outcomes will appear once
+                evidence exists.
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
