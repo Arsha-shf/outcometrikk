@@ -15,7 +15,7 @@ import {
 } from '@outcometrik/ui';
 import type { Syllabus } from './api';
 import { MappingDataTables } from './mapping-data-tables';
-import { MappingFlowEditor } from './mapping-flow-editor';
+import { MappingFlowEditor } from './mapping-flow';
 import {
   ALoMatrixSection,
   LoPoMatrixSection,
