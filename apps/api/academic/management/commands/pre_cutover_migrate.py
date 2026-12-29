@@ -64,4 +64,4 @@ class Command(BaseCommand):
         )
         if not outcome.cutover_allowed:
             raise CommandError(f"Pre-cutover migration failed: {outcome.failure_code.value}")
-        self.stdout.write(f"CUTOVER_ALLOWED deployment={outcome.deployment_id}")
+        self.stdout.write(f"CUTOVER_ALLOWED=true deployment={outcome.deployment_id}")

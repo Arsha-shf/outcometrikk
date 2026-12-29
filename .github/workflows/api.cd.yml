@@ -38,36 +38,12 @@ jobs:
         shell: bash
         run: |
           echo "tag=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/outcometrik-api:${{ github.event.workflow_run.head_sha }}" >> "$GITHUB_OUTPUT"
-          echo "latest=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/outcometrik-api:latest" >> "$GITHUB_OUTPUT"
       - name: Build and publish API image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: apps/api/Dockerfile
           push: true
-          tags: |
-            ${{ steps.image.outputs.tag }}
-            ${{ steps.image.outputs.latest }}
+          tags: ${{ steps.image.outputs.tag }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
-
-  deploy-render:
-    needs: build-api-image
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_branch == 'main'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger Render deployment
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
-          IMAGE_URL: ${{ needs.build-api-image.outputs.image-url }}
-        run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "RENDER_DEPLOY_HOOK secret is required to deploy the API to Render." >&2
-            exit 1
-          fi
-          curl --fail --silent --show-error --get --request POST \
-            --data-urlencode "imgURL=$IMAGE_URL" \
-            "$RENDER_DEPLOY_HOOK"

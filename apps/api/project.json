@@ -22,7 +22,7 @@
       "cache": false
     },
     "sync": {
-      "command": "uv sync --all-groups",
+      "command": "uv sync --locked --all-groups",
       "options": { "cwd": "apps/api" },
       "cache": false
     },

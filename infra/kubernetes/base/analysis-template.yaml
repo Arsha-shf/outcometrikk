@@ -1,0 +1,81 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: outcometrik-api-pre-promotion
+  labels:
+    app.kubernetes.io/name: outcometrik-api
+spec:
+  args:
+    - name: deployment-id
+    - name: candidate-url
+  metrics:
+    - name: guarded-migration
+      count: 1
+      failureLimit: 0
+      provider:
+        job:
+          metadata:
+            labels:
+              app.kubernetes.io/name: outcometrik-api-migration
+              app.kubernetes.io/component: migration
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 1800
+            ttlSecondsAfterFinished: 86400
+            template:
+              metadata:
+                labels:
+                  app.kubernetes.io/name: outcometrik-api-migration
+                  app.kubernetes.io/component: migration
+              spec:
+                serviceAccountName: outcometrik-api
+                automountServiceAccountToken: false
+                restartPolicy: Never
+                securityContext:
+                  runAsNonRoot: true
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: migration
+                    image: ghcr.io/krr0ption/outcometrik-api:release
+                    imagePullPolicy: IfNotPresent
+                    command: ["sh", "-c"]
+                    args:
+                      - >-
+                        exec python manage.py pre_cutover_migrate
+                        --deployment-id "{{args.deployment-id}}"
+                        --candidate-url "{{args.candidate-url}}"
+                        --backup-script /workspace/infra/scripts/backup-db.sh
+                        --lock-timeout 5s
+                        --statement-timeout 15min
+                    env:
+                      - name: DJANGO_DEBUG
+                        value: "false"
+                      - name: BACKUP_OUTPUT_DIR
+                        value: /var/backups
+                    envFrom:
+                      - secretRef:
+                          name: outcometrik-runtime
+                    resources:
+                      requests:
+                        cpu: 250m
+                        memory: 512Mi
+                      limits:
+                        cpu: "1"
+                        memory: 1Gi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      capabilities:
+                        drop: ["ALL"]
+                      readOnlyRootFilesystem: true
+                    volumeMounts:
+                      - name: backup-store
+                        mountPath: /var/backups
+                      - name: tmp
+                        mountPath: /tmp
+                volumes:
+                  - name: backup-store
+                    persistentVolumeClaim:
+                      claimName: outcometrik-db-backups
+                  - name: tmp
+                    emptyDir: {}

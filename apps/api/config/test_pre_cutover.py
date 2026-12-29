@@ -100,6 +100,14 @@ def test_backup_failure_aborts_before_lock_or_migration():
     assert "migrate" not in fakes.calls
 
 
+def test_plan_failure_aborts_before_backup():
+    fakes = Fakes(plan_ok=False)
+    outcome = fakes.runner().run_pre_cutover(DeploymentPlan("deploy-185"))
+
+    assert outcome.failure_code is FailureCode.PLAN_REJECTED
+    assert fakes.calls == ["plan"]
+
+
 def test_lock_contention_aborts_before_migration():
     fakes = Fakes(lock_ok=False)
     outcome = fakes.runner().run_pre_cutover(DeploymentPlan("deploy-185"))
@@ -116,6 +124,14 @@ def test_migration_failure_never_runs_health_or_cutover():
     assert fakes.calls == ["plan", "backup", "lock", "migrate", "unlock"]
 
 
+def test_system_health_failure_never_runs_candidate_health_or_cutover():
+    fakes = Fakes(system_ok=False)
+    outcome = fakes.runner().run_pre_cutover(DeploymentPlan("deploy-185"))
+
+    assert outcome.failure_code is FailureCode.SYSTEM_UNHEALTHY
+    assert fakes.calls == ["plan", "backup", "lock", "migrate", "system", "unlock"]
+
+
 def test_candidate_health_failure_never_allows_cutover():
     fakes = Fakes(candidate_ok=False)
     outcome = fakes.runner().run_pre_cutover(DeploymentPlan("deploy-185"))
@@ -123,6 +139,14 @@ def test_candidate_health_failure_never_allows_cutover():
     assert outcome.failure_code is FailureCode.CANDIDATE_UNHEALTHY
     assert "cutover" not in fakes.calls
     assert fakes.calls[-1] == "unlock"
+
+
+def test_cutover_failure_never_allows_switching():
+    fakes = Fakes(cutover_ok=False)
+    outcome = fakes.runner().run_pre_cutover(DeploymentPlan("deploy-185"))
+
+    assert outcome.failure_code is FailureCode.CUTOVER_NOT_READY
+    assert fakes.calls[-2:] == ["cutover", "unlock"]
 
 
 def test_invalid_configuration_aborts_before_any_external_effect():
