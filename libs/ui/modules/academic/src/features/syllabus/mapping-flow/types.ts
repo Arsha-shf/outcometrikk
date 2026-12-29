@@ -22,13 +22,15 @@ export interface MappingNodeData extends Record<string, unknown> {
 export interface MappingEdgeData extends Record<string, unknown> {
   kind: MappingKind;
   weight: string;
+  /** Normalized contribution of this edge among all LO inputs to its PO. */
+  percentage: number;
 }
 
 export type FlowNode = Node<MappingNodeData>;
 export type FlowEdge = Edge<MappingEdgeData>;
 
-const LAYER_X = { assessment: 24, lo: 300, po: 576 } as const;
-const ROW_HEIGHT = 124;
+const LAYER_X = { assessment: 24, lo: 328, po: 632 } as const;
+const ROW_HEIGHT = 152;
 
 export function edgeKind(
   sourceKind: MappingNodeKind,
@@ -54,26 +56,61 @@ export function buildMappingEdges(
       source,
       target,
       type: 'smoothstep',
-      data: { kind: 'assessment-lo', weight },
+      data: {
+        kind: 'assessment-lo',
+        weight,
+        percentage: Number(weight),
+      },
       label: `${Number(weight)}%`,
       style: { strokeWidth: 1.5 + Math.min(Number(weight) / 100, 1) * 2 },
     });
+  }
+  const totals = new Map<string, number>();
+  for (const [cellKey, weight] of Object.entries(loPoDraft)) {
+    const [, target] = cellKey.split(':');
+    const numericWeight = Number(weight);
+    if (target && Number.isFinite(numericWeight) && numericWeight > 0)
+      totals.set(target, (totals.get(target) ?? 0) + numericWeight);
   }
   for (const [cellKey, weight] of Object.entries(loPoDraft)) {
     if (!weight.trim() || Number(weight) <= 0) continue;
     const [source, target] = cellKey.split(':');
     if (!source || !target) continue;
+    const percentage = (Number(weight) / (totals.get(target) ?? 1)) * 100;
     result.push({
       id: cellKey,
       source,
       target,
       type: 'smoothstep',
-      data: { kind: 'lo-po', weight },
-      label: `${weight} / 5`,
+      data: { kind: 'lo-po', weight, percentage },
+      label: `${formatContributionPercentage(percentage)}%`,
       style: { strokeWidth: 1.5 + Number(weight) / 2 },
     });
   }
   return result;
+}
+
+export function formatContributionPercentage(value: number): string {
+  return Number(value.toFixed(1)).toString();
+}
+
+export function getLoPoContributionPercentage(
+  loPoDraft: Record<string, string>,
+  cellKey: string,
+): number {
+  const [, target] = cellKey.split(':');
+  if (!target) return 0;
+  const total = Object.entries(loPoDraft).reduce((sum, [key, value]) => {
+    if (key.split(':')[1] !== target) return sum;
+    const numericWeight = Number(value);
+    return Number.isFinite(numericWeight) && numericWeight > 0
+      ? sum + numericWeight
+      : sum;
+  }, 0);
+  const weight = Number(loPoDraft[cellKey]);
+  return total > 0 && Number.isFinite(weight) && weight > 0
+    ? (weight / total) * 100
+    : 0;
 }
 
 /** Builds only connected nodes; isolated items belong in the unresolved rail. */

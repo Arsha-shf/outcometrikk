@@ -13,13 +13,11 @@ import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
+  Popover,
+  PopoverAnchor,
+  PopoverClose,
+  PopoverContent,
 } from '@outcometrik/ui';
 import type { Syllabus } from '../api';
 import { MappingFlowProvider, useMappingFlowStore } from './mapping-flow-store';
@@ -29,6 +27,8 @@ import {
   buildConnectedNodes,
   buildMappingEdges,
   edgeKind,
+  formatContributionPercentage,
+  getLoPoContributionPercentage,
   type MappingDefinition,
   type MappingKind,
   type MappingNodeKind,
@@ -39,6 +39,12 @@ interface EditingMapping {
   target: string;
   kind: MappingKind;
   weight: string;
+  percentage: number;
+}
+
+interface PopoverPoint {
+  x: number;
+  y: number;
 }
 
 const nodeTypes = { mapping: MappingNode };
@@ -92,7 +98,12 @@ function MappingFlowCanvas({
   ) => void;
 }) {
   const [editing, setEditing] = useState<EditingMapping | null>(null);
+  const [popoverPoint, setPopoverPoint] = useState<PopoverPoint>({
+    x: 320,
+    y: 180,
+  });
   const [message, setMessage] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const flowNodes = useMappingFlowStore((state) => state.nodes);
   const flowEdges = useMappingFlowStore((state) => state.edges);
   const onNodesChange = useMappingFlowStore((state) => state.onNodesChange);
@@ -113,8 +124,12 @@ function MappingFlowCanvas({
         kind === 'assessment-lo'
           ? (aLoDraft[`${source}:${target}`] ?? '')
           : (loPoDraft[`${source}:${target}`] ?? '');
+      const percentage =
+        kind === 'assessment-lo'
+          ? Number(value) || 0
+          : getLoPoContributionPercentage(loPoDraft, `${source}:${target}`);
       setMessage(null);
-      setEditing({ source, target, kind, weight: value });
+      setEditing({ source, target, kind, weight: value, percentage });
     },
     [aLoDraft, loPoDraft],
   );
@@ -237,13 +252,13 @@ function MappingFlowCanvas({
           {message}
         </p>
       )}
-      <div className="grid h-[560px] min-h-0 overflow-hidden rounded-xl border border-border/80 bg-muted/15 shadow-[var(--elevation-inset)] lg:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="grid h-[600px] min-h-0 overflow-hidden rounded-xl border border-border/80 bg-muted/15 shadow-[var(--elevation-inset)] lg:grid-cols-[232px_minmax(0,1fr)]">
         <UnmappedRail
           items={unmappedItems}
           editable={editable}
           onDragStart={startSidebarDrag}
         />
-        <div className="relative min-h-0 min-w-0">
+        <div ref={canvasRef} className="relative min-h-0 min-w-0">
           <ReactFlow
             nodes={flowNodes}
             edges={flowEdges}
@@ -263,7 +278,7 @@ function MappingFlowCanvas({
               );
             }}
             fitView
-            fitViewOptions={{ padding: 0.18 }}
+            fitViewOptions={{ padding: 0.12, minZoom: 0.72, maxZoom: 1.05 }}
             minZoom={0.45}
             proOptions={{ hideAttribution: false }}
             style={
@@ -276,9 +291,17 @@ function MappingFlowCanvas({
                 '--xy-controls-button-color': 'var(--text-primary)',
               } as React.CSSProperties
             }
-            onEdgeClick={(_, edge) => {
+            onEdgeClick={(event, edge) => {
               const kind = edge.data?.kind;
-              if (kind) openEditor(edge.source, edge.target, kind);
+              if (!kind) return;
+              const bounds = canvasRef.current?.getBoundingClientRect();
+              if (bounds) {
+                setPopoverPoint({
+                  x: event.clientX - bounds.left,
+                  y: event.clientY - bounds.top,
+                });
+              }
+              openEditor(edge.source, edge.target, kind);
             }}
           >
             <Background
@@ -309,58 +332,108 @@ function MappingFlowCanvas({
           nodes or create connections.
         </p>
       )}
-      <Dialog
+      <Popover
         open={editing !== null}
         onOpenChange={(open) => !open && setEditing(null)}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editing?.kind === 'assessment-lo'
-                ? 'Assessment → learning outcome'
-                : 'Learning outcome → program outcome'}
-            </DialogTitle>
-            <DialogDescription>
-              Set the edge weight, or leave it empty to remove this connection.
-            </DialogDescription>
-          </DialogHeader>
-          <label
-            className="flex flex-col gap-2 text-sm font-medium"
-            htmlFor="mapping-edge-weight"
-          >
-            Weight {editing?.kind === 'assessment-lo' ? '(%)' : '(1–5)'}
-            <Input
-              id="mapping-edge-weight"
-              inputMode={
-                editing?.kind === 'assessment-lo' ? 'decimal' : 'numeric'
-              }
-              min={editing?.kind === 'assessment-lo' ? 0 : 1}
-              max={editing?.kind === 'lo-po' ? 5 : undefined}
-              step={editing?.kind === 'assessment-lo' ? 'any' : 1}
-              value={editing?.weight ?? ''}
-              onChange={(event) =>
-                setEditing((current) =>
-                  current
-                    ? { ...current, weight: event.target.value }
-                    : current,
-                )
-              }
-            />
-          </label>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEditing(null)}
+        <PopoverAnchor
+          asChild
+          style={{ left: popoverPoint.x, top: popoverPoint.y }}
+          className="pointer-events-none absolute h-0 w-0"
+        >
+          <span aria-hidden="true" />
+        </PopoverAnchor>
+        <PopoverContent side="bottom" align="center" className="w-[320px]">
+          <div className="border-b border-border/70 px-4 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">
+                  {editing?.kind === 'assessment-lo'
+                    ? 'Assessment → learning outcome'
+                    : 'Learning outcome → program outcome'}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Click any edge to edit its mapping weight.
+                </p>
+              </div>
+              <PopoverClose asChild>
+                <Button type="button" size="icon-xs" variant="ghost">
+                  <span aria-hidden="true">×</span>
+                  <span className="sr-only">Close mapping editor</span>
+                </Button>
+              </PopoverClose>
+            </div>
+          </div>
+          <div className="flex flex-col gap-3 px-4 py-3">
+            <label
+              className="flex flex-col gap-2 text-sm font-medium"
+              htmlFor="mapping-edge-weight"
             >
-              Cancel
-            </Button>
-            <Button type="button" onClick={apply} disabled={!editable}>
-              Apply connection
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              {editing?.kind === 'assessment-lo'
+                ? 'Assessment weight (%)'
+                : 'Mapping weight (1–5)'}
+              <Input
+                id="mapping-edge-weight"
+                inputMode={
+                  editing?.kind === 'assessment-lo' ? 'decimal' : 'numeric'
+                }
+                min={editing?.kind === 'assessment-lo' ? 0 : 1}
+                max={editing?.kind === 'lo-po' ? 5 : undefined}
+                step={editing?.kind === 'assessment-lo' ? 'any' : 1}
+                value={editing?.weight ?? ''}
+                onChange={(event) =>
+                  setEditing((current) =>
+                    current
+                      ? {
+                          ...current,
+                          weight: event.target.value,
+                          percentage:
+                            current.kind === 'lo-po'
+                              ? getLoPoContributionPercentage(
+                                  {
+                                    ...loPoDraft,
+                                    [`${current.source}:${current.target}`]:
+                                      event.target.value,
+                                  },
+                                  `${current.source}:${current.target}`,
+                                )
+                              : Number(event.target.value) || 0,
+                        }
+                      : current,
+                  )
+                }
+              />
+            </label>
+            {editing?.kind === 'lo-po' && (
+              <div className="rounded-lg border border-border/70 bg-muted/35 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-muted-foreground">
+                    Contribution to this PO
+                  </span>
+                  <strong>
+                    {formatContributionPercentage(editing.percentage)}%
+                  </strong>
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  Incoming LO contributions are normalized to 100%.
+                </p>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditing(null)}
+              >
+                Cancel
+              </Button>
+              <Button type="button" onClick={apply} disabled={!editable}>
+                Apply
+              </Button>
+            </div>
+          </div>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

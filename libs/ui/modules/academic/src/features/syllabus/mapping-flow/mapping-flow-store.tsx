@@ -28,14 +28,20 @@ export function createMappingFlowStore(
     edges,
     replaceGraph: (nextNodes, nextEdges) =>
       set((state) => {
+        const sameNodeSet =
+          state.nodes.length === nextNodes.length &&
+          state.nodes.every((node) =>
+            nextNodes.some((nextNode) => nextNode.id === node.id),
+          );
         const positions = new Map(
           state.nodes.map((node) => [node.id, node.position]),
         );
         return {
-          nodes: nextNodes.map((node) => ({
-            ...node,
-            position: positions.get(node.id) ?? node.position,
-          })),
+          nodes: nextNodes.map((node) =>
+            sameNodeSet
+              ? { ...node, position: positions.get(node.id) ?? node.position }
+              : node,
+          ),
           edges: nextEdges,
         };
       }),
