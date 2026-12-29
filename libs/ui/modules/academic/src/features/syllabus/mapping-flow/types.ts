@@ -29,6 +29,11 @@ export interface MappingEdgeData extends Record<string, unknown> {
 export type FlowNode = Node<MappingNodeData>;
 export type FlowEdge = Edge<MappingEdgeData>;
 
+export interface LoPoRemapValue {
+  source: string;
+  weight: string;
+}
+
 const LAYER_X = { assessment: 24, lo: 328, po: 632 } as const;
 const ROW_HEIGHT = 152;
 
@@ -91,6 +96,7 @@ export function buildMappingEdges(
 }
 
 export function formatContributionPercentage(value: number): string {
+  if (!Number.isFinite(value)) return '—';
   return Number(value.toFixed(1)).toString();
 }
 
@@ -111,6 +117,31 @@ export function getLoPoContributionPercentage(
   return total > 0 && Number.isFinite(weight) && weight > 0
     ? (weight / total) * 100
     : 0;
+}
+
+export function getLoPoRemapShares(values: LoPoRemapValue[]) {
+  const total = values.reduce((sum, item) => sum + Number(item.weight), 0);
+  return new Map(
+    values.map((item) => [
+      item.source,
+      total > 0 ? (Number(item.weight) / total) * 100 : 0,
+    ]),
+  );
+}
+
+export function validateLoPoRemapValues(
+  values: LoPoRemapValue[],
+): string | null {
+  if (values.length === 0) return 'At least one learning outcome is required.';
+  for (const item of values) {
+    if (!/^[1-5]$/.test(item.weight.trim())) {
+      return 'Each LO→PO mapping weight must be an integer from 1 to 5.';
+    }
+  }
+  const total = values.reduce((sum, item) => sum + Number(item.weight), 0);
+  if (total <= 0)
+    return 'The incoming LO contribution total must be greater than 0.';
+  return null;
 }
 
 /** Builds only connected nodes; isolated items belong in the unresolved rail. */

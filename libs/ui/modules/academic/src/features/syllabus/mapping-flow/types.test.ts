@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMappingEdges,
   edgeKind,
+  getLoPoRemapShares,
   getLoPoContributionPercentage,
+  validateLoPoRemapValues,
 } from './types';
 
 describe('mapping flow graph rules', () => {
@@ -30,5 +32,21 @@ describe('mapping flow graph rules', () => {
         .reduce((sum, edge) => sum + (edge.data?.percentage ?? 0), 0),
     ).toBe(100);
     expect(getLoPoContributionPercentage(draft, 'lo-2:po-1')).toBe(60);
+  });
+
+  it('validates remapping weights and reports normalized shares', () => {
+    const values = [
+      { source: 'lo-1', weight: '3' },
+      { source: 'lo-2', weight: '2' },
+    ];
+    expect(validateLoPoRemapValues(values)).toBeNull();
+    expect(getLoPoRemapShares(values).get('lo-1')).toBe(60);
+    expect(getLoPoRemapShares(values).get('lo-2')).toBe(40);
+    expect(
+      validateLoPoRemapValues([
+        { source: 'lo-1', weight: '6' },
+        { source: 'lo-2', weight: '2' },
+      ]),
+    ).toContain('integer from 1 to 5');
   });
 });

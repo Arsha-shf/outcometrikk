@@ -13,6 +13,12 @@ import '@xyflow/react/dist/style.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Input,
   Popover,
   PopoverAnchor,
@@ -28,10 +34,13 @@ import {
   buildMappingEdges,
   edgeKind,
   formatContributionPercentage,
+  getLoPoRemapShares,
   getLoPoContributionPercentage,
+  validateLoPoRemapValues,
   type MappingDefinition,
   type MappingKind,
   type MappingNodeKind,
+  type LoPoRemapValue,
 } from './types';
 
 interface EditingMapping {
@@ -45,6 +54,11 @@ interface EditingMapping {
 interface PopoverPoint {
   x: number;
   y: number;
+}
+
+interface Remapping {
+  target: string;
+  values: LoPoRemapValue[];
 }
 
 const nodeTypes = { mapping: MappingNode };
@@ -98,6 +112,8 @@ function MappingFlowCanvas({
   ) => void;
 }) {
   const [editing, setEditing] = useState<EditingMapping | null>(null);
+  const [remapping, setRemapping] = useState<Remapping | null>(null);
+  const [remappingError, setRemappingError] = useState<string | null>(null);
   const [popoverPoint, setPopoverPoint] = useState<PopoverPoint>({
     x: 320,
     y: 180,
@@ -117,6 +133,10 @@ function MappingFlowCanvas({
     () => new Map(definitions.map((node) => [node.id, node.kind])),
     [definitions],
   );
+  const definitionsById = useMemo(
+    () => new Map(definitions.map((definition) => [definition.id, definition])),
+    [definitions],
+  );
 
   const openEditor = useCallback(
     (source: string, target: string, kind: MappingKind) => {
@@ -134,6 +154,39 @@ function MappingFlowCanvas({
     [aLoDraft, loPoDraft],
   );
 
+  const openConnection = useCallback(
+    (source: string, target: string, kind: MappingKind) => {
+      if (kind !== 'lo-po') {
+        openEditor(source, target, kind);
+        return;
+      }
+      const incoming = flowEdges.filter(
+        (edge) => edge.data?.kind === 'lo-po' && edge.target === target,
+      );
+      if (
+        incoming.length === 0 ||
+        incoming.some((edge) => edge.source === source)
+      ) {
+        openEditor(source, target, kind);
+        return;
+      }
+      setEditing(null);
+      setMessage(null);
+      setRemappingError(null);
+      setRemapping({
+        target,
+        values: [
+          ...incoming.map((edge) => ({
+            source: edge.source,
+            weight: edge.data?.weight ?? '',
+          })),
+          { source, weight: '1' },
+        ],
+      });
+    },
+    [flowEdges, openEditor],
+  );
+
   const openDroppedConnection = useCallback(
     (itemId: string, targetId: string) => {
       const itemKind = nodeKinds.get(itemId);
@@ -141,19 +194,19 @@ function MappingFlowCanvas({
       if (!itemKind || !targetKind || itemId === targetId) return;
       const forward = edgeKind(itemKind, targetKind);
       if (forward) {
-        openEditor(itemId, targetId, forward);
+        openConnection(itemId, targetId, forward);
         return;
       }
       const reverse = edgeKind(targetKind, itemKind);
       if (reverse) {
-        openEditor(targetId, itemId, reverse);
+        openConnection(targetId, itemId, reverse);
         return;
       }
       setMessage(
         'Connect assessments to learning outcomes, or learning outcomes to program outcomes.',
       );
     },
-    [nodeKinds, openEditor],
+    [nodeKinds, openConnection],
   );
 
   useEffect(() => {
@@ -183,9 +236,9 @@ function MappingFlowCanvas({
         );
         return;
       }
-      openEditor(connection.source, connection.target, kind);
+      openConnection(connection.source, connection.target, kind);
     },
-    [nodeKinds, openEditor],
+    [nodeKinds, openConnection],
   );
 
   const apply = () => {
@@ -207,6 +260,37 @@ function MappingFlowCanvas({
     setEditing(null);
     setMessage(null);
   };
+
+  const applyRemapping = () => {
+    if (!remapping) return;
+    const error = validateLoPoRemapValues(remapping.values);
+    if (error) {
+      setRemappingError(error);
+      return;
+    }
+    const currentSources = new Set(remapping.values.map((item) => item.source));
+    for (const edge of flowEdges) {
+      if (
+        edge.data?.kind === 'lo-po' &&
+        edge.target === remapping.target &&
+        !currentSources.has(edge.source)
+      ) {
+        onUpdateLoPo(`${edge.source}:${edge.target}`, '');
+      }
+    }
+    for (const item of remapping.values) {
+      onUpdateLoPo(`${item.source}:${remapping.target}`, item.weight.trim());
+    }
+    setRemapping(null);
+    setRemappingError(null);
+  };
+
+  const remapShares = remapping
+    ? getLoPoRemapShares(remapping.values)
+    : new Map<string, number>();
+  const remapTarget = remapping
+    ? definitionsById.get(remapping.target)
+    : undefined;
 
   const startSidebarDrag = (
     event: React.DragEvent<HTMLButtonElement>,
@@ -434,6 +518,107 @@ function MappingFlowCanvas({
           </div>
         </PopoverContent>
       </Popover>
+      <Dialog
+        open={remapping !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemapping(null);
+            setRemappingError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Remap program outcome contributions</DialogTitle>
+            <DialogDescription>
+              {remapTarget?.code ?? 'This program outcome'} already has{' '}
+              {Math.max((remapping?.values.length ?? 1) - 1, 1)} other learning
+              outcome{(remapping?.values.length ?? 1) - 1 === 1 ? '' : 's'}.
+              Adjust the relative weights together; their effective shares are
+              normalized to 100%.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            {remapping?.values.map((item) => {
+              const definition = definitionsById.get(item.source);
+              return (
+                <div
+                  key={item.source}
+                  className="grid grid-cols-[minmax(0,1fr)_5rem_4.5rem] items-center gap-3 rounded-lg border border-border/70 bg-muted/25 px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {definition?.code ?? item.source}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {definition?.title || 'Learning outcome'}
+                    </p>
+                  </div>
+                  <label className="flex flex-col gap-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    Weight
+                    <Input
+                      aria-label={`${definition?.code ?? item.source} mapping weight`}
+                      inputMode="numeric"
+                      min={1}
+                      max={5}
+                      value={item.weight}
+                      onChange={(event) => {
+                        setRemappingError(null);
+                        setRemapping((current) =>
+                          current
+                            ? {
+                                ...current,
+                                values: current.values.map((value) =>
+                                  value.source === item.source
+                                    ? { ...value, weight: event.target.value }
+                                    : value,
+                                ),
+                              }
+                            : current,
+                        );
+                      }}
+                    />
+                  </label>
+                  <div className="text-right">
+                    <p className="text-xs text-muted-foreground">Share</p>
+                    <p className="font-mono text-sm font-semibold tabular-nums">
+                      {formatContributionPercentage(
+                        remapShares.get(item.source) ?? 0,
+                      )}
+                      %
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Effective total</span>
+            <strong className="font-mono tabular-nums">
+              {remapping && !validateLoPoRemapValues(remapping.values)
+                ? '100%'
+                : 'Needs valid weights'}
+            </strong>
+          </div>
+          {remappingError && (
+            <p className="text-sm text-destructive" role="alert">
+              {remappingError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRemapping(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={applyRemapping} disabled={!editable}>
+              Apply remapping
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
