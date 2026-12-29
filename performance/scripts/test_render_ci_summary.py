@@ -344,6 +344,25 @@ def test_k6_smoke_sample_does_not_create_latency_regression(tmp_path: Path) -> N
     assert "regressed" not in report.markdown
 
 
+def test_k6_advisory_latency_miss_does_not_fail_smoke_gate(tmp_path: Path) -> None:
+    current = _sample_k6_json()
+    current["metrics"]["sdk_gradebook_full_ms"]["values"]["p(95)"] = 900.0
+    del current["metrics"]["sdk_gradebook_full_ms"]["thresholds"]
+    targets = _write_json(tmp_path / "targets.json", {"gradebook_full": {"p95_ms": 800}})
+
+    report = aggregate_performance_summary(
+        python_json=_write_json(tmp_path / "python-current.json", _sample_python_json()),
+        db_json=_write_json(tmp_path / "db-current.json", _sample_db_json(with_comparison=False)),
+        k6_json=_write_json(tmp_path / "k6-current.json", current),
+        targets_file=targets,
+        fail_on_target_miss=True,
+    )
+
+    assert report.overall_status == "WARN"
+    assert not report.has_failures
+    assert "MISS" in report.markdown
+
+
 def test_cli_writes_markdown_and_step_summary(tmp_path: Path) -> None:
     py_curr = _write_json(tmp_path / "py.json", _sample_python_json())
     db_curr = _write_json(tmp_path / "db.json", _sample_db_json(with_comparison=False))

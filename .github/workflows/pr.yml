@@ -1,4 +1,3 @@
-
 name: PR Validation
 
 on:
@@ -20,9 +19,10 @@ jobs:
     steps:
       - name: Check if issue reference is required
         id: issue-check
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          TITLE="${{ github.event.pull_request.title }}"
-          if echo "$TITLE" | grep -qE '^(feat|fix|perf|refactor|improve|story)(\(.*\))?!?:'; then
+          if echo "$PR_TITLE" | grep -qE '^(feat|fix|perf|refactor|improve|story)(\(.*\))?!?:'; then
             echo "required=true" >> "$GITHUB_OUTPUT"
           else
             echo "required=false" >> "$GITHUB_OUTPUT"
@@ -41,5 +41,3 @@ jobs:
           draft: true
           bot: true
           strict: true
-
-

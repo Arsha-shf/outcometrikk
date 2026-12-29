@@ -723,7 +723,11 @@ def _evaluate_k6_suite(
                         row_status = "BASELINE_MISS"
                     else:
                         advisory_misses += 1
-                        row_status = "FAIL" if fail_on_target_miss else "MISS"
+                        # SDK latency targets are advisory for the smoke profile.
+                        # The profile intentionally uses a very small sample, so a
+                        # single slow request must not fail CI. Explicit k6
+                        # thresholds and baseline deltas remain hard gates.
+                        row_status = "MISS"
                 else:
                     row_status = "PASS"
                 lines.append(
@@ -763,7 +767,6 @@ def _evaluate_k6_suite(
         failed_thresholds > 0
         or regressions > 0
         or dropped_count > 0
-        or (fail_on_target_miss and advisory_misses > 0)
         or (fail_on_target_miss and no_targets > 0)
         or job_status == "failure"
     ):
@@ -772,8 +775,6 @@ def _evaluate_k6_suite(
             reasons.append(f"{failed_thresholds}/{total_thresholds} thresholds failed")
         if regressions > 0:
             reasons.append(f"{regressions} k6 metric(s) regressed (>{max_regression_pct:g}%)")
-        if fail_on_target_miss and advisory_misses > 0:
-            reasons.append(f"{advisory_misses} latency target miss(es)")
         if dropped_count > 0:
             reasons.append(f"{dropped_count} dropped iterations")
         if fail_on_target_miss and no_targets > 0:

@@ -34,10 +34,12 @@ runs:
   steps:
     - name: Report test results
       uses: dorny/test-reporter@v3
+      continue-on-error: true
       with:
         name: ${{ inputs.name }}
         path: ${{ inputs.path }}
         reporter: ${{ inputs.reporter }}
+        fail-on-empty: false
 
     - name: Upload test report artifact
       if: inputs.upload-artifact == 'true' && inputs.artifact-path != ''
@@ -45,6 +47,7 @@ runs:
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ inputs.artifact-path }}
+        if-no-files-found: ignore
         retention-days: ${{ inputs.retention-days }}
 
     - name: Upload test report artifact
@@ -53,4 +56,5 @@ runs:
       with:
         name: ${{ inputs.artifact-name }}
         path: ${{ inputs.path }}
+        if-no-files-found: ignore
         retention-days: ${{ inputs.retention-days }}

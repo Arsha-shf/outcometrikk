@@ -20,7 +20,7 @@
     "max_queries": null
   },
   "gradebook_page_200": {
-    "p95_ms": 54,
+    "p95_ms": 53,
     "max_queries": null
   },
   "evidence_student_drilldown": {
@@ -76,7 +76,7 @@
     "max_queries": 20
   },
   "export_student_pdf": {
-    "p95_ms": 5000,
+    "p95_ms": 29,
     "max_queries": 20
   }
 }
