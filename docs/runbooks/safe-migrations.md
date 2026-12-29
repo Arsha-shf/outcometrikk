@@ -40,14 +40,14 @@ Non-atomic migration failures can leave partially applied DDL; inspect the datab
 and migration history before retrying. Never automatically reverse schema during
 an application rollback.
 
-Current Render, development, and load startup commands run this guard before the
-web server starts. This provides serialization and bounded DDL waits; it does not
-provide a backup or a zero-downtime deployment guarantee. The AWS blue/green
-`deploy-api.sh` is absent from main. When that deployment lands, move migration
-execution into its serialized pre-cutover stage, require a successful backup
-using `infra/scripts/backup-db.sh` or the managed database snapshot mechanism,
-and abort before switching traffic on any failure. Remove startup migration only
-when that replacement gate is operational.
+The Kubernetes deployment runs this guard from the Argo Rollouts
+pre-promotion Analysis Job after the preview Service is ready. The Job provides
+the candidate URL, backup identity, and migration result; Argo Rollouts keeps
+the active Service on the previous ReplicaSet until the AnalysisRun succeeds.
+The Render, development, and load startup commands still use `safe_migrate` and
+remain legacy/local paths. Remove startup migration from the Kubernetes Rollout
+only after the Analysis Job has been installed, exercised, and accepted by the
+cluster owner.
 
 CI scans changed migration files with `infra/scripts/lint_migrations.py --base
 <commit>`. It rejects known destructive operations, table-rewrite risks, unsafe

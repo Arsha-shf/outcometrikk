@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: outcometrik
+
+resources:
+  - namespace.yaml
+  - service-account.yaml
+  - backup-pvc.yaml
+  - services.yaml
+  - analysis-template.yaml
+  - rollout.yaml
+
+# CI/GitOps updates this one value for each immutable image release. The
+# placeholder tag is deliberately not `latest`.
+images:
+  - name: ghcr.io/krr0ption/outcometrik-api
+    newTag: "0868c5d"

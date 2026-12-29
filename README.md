@@ -419,12 +419,16 @@ The web deployment target uses OpenNext and Cloudflare:
 pnpm nx run web:deploy
 ```
 
-The backend Render Blueprint is defined in [`render.yaml`](render.yaml). Connect
-this repository in Render as a Blueprint to create the API web service and its
-PostgreSQL database. `CD/API` builds the API image and triggers a Render deploy;
+The production backend deployment is defined under
+[`infra/kubernetes/base`](infra/kubernetes/base) for Argo CD and Argo Rollouts.
+`CD/API` builds the API image and publishes its immutable GHCR tag; the GitOps
+release updates the pinned image reference consumed by the cluster. The Render
+Blueprint in [`infra/render.yaml`](infra/render.yaml) remains a legacy/local
+deployment path; do not use its deploy hook for the Kubernetes environment.
 `CD/Web` uses Nx affected-project analysis and deploys to Cloudflare only when
-the web project is affected. The API runs database migrations at startup and
-exposes `/api/health/status` for health checks. Set
+the web project is affected. Kubernetes runs guarded migrations in the
+pre-promotion Analysis Job; legacy/local startup retains `safe_migrate`. The
+API exposes `/api/health/status` for health checks. Set
 `DJANGO_CSRF_TRUSTED_ORIGINS` in Render to the public HTTPS origin of the web
 application before using authenticated browser writes. Add the Render service's
 deploy hook URL as the GitHub Actions secret `RENDER_DEPLOY_HOOK`; frontend

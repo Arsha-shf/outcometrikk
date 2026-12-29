@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: outcometrik-api
+  labels:
+    app.kubernetes.io/name: outcometrik-api
+spec:
+  selector:
+    app.kubernetes.io/name: outcometrik-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: ClusterIP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: outcometrik-api-preview
+  labels:
+    app.kubernetes.io/name: outcometrik-api
+    app.kubernetes.io/component: preview
+spec:
+  selector:
+    app.kubernetes.io/name: outcometrik-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+  type: ClusterIP
