@@ -9,6 +9,10 @@ import {
   AlertDescription,
   AlertTitle,
   Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   Skeleton,
   Table,
   TableBody,
@@ -108,50 +112,60 @@ export function ProvisionalOutcomesTab({
         </p>
       )}
       {scores.isSuccess && !empty && (
-        <Table>
-          <TableCaption>
-            Learning outcomes (LO) and course program outcomes (PO) per student
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Student</TableHead>
-              {table.loCodes.map((code) => (
-                <TableHead key={code} scope="col" className="tabular-nums">
-                  {code}
-                </TableHead>
-              ))}
-              {table.poCodes.map((code) => (
-                <TableHead key={code} scope="col" className="tabular-nums">
-                  {code}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {table.rows.map((row) => (
-              <TableRow key={row.enrollmentId}>
-                <TableHead scope="row" className="font-medium">
-                  {row.name}
-                  {row.studentNumber && (
-                    <span className="block font-mono text-xs font-normal text-muted-foreground tabular-nums">
-                      {row.studentNumber}
-                    </span>
-                  )}
-                </TableHead>
-                {table.loCodes.map((code) => (
-                  <TableCell key={code}>
-                    <Cell cell={row.cells[`lo:${code}`]} />
-                  </TableCell>
+        <Card className="gap-0 overflow-hidden">
+          <CardHeader className="border-b border-border/70 bg-muted/25 py-4">
+            <CardTitle className="text-base">
+              Provisional outcome preview
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableCaption>
+                Learning outcomes (LO) and course program outcomes (PO) per
+                student
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Student</TableHead>
+                  {table.loCodes.map((code) => (
+                    <TableHead key={code} scope="col" className="tabular-nums">
+                      {code}
+                    </TableHead>
+                  ))}
+                  {table.poCodes.map((code) => (
+                    <TableHead key={code} scope="col" className="tabular-nums">
+                      {code}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {table.rows.map((row) => (
+                  <TableRow key={row.enrollmentId}>
+                    <TableHead scope="row" className="font-medium">
+                      {row.name}
+                      {row.studentNumber && (
+                        <span className="block font-mono text-xs font-normal text-muted-foreground tabular-nums">
+                          {row.studentNumber}
+                        </span>
+                      )}
+                    </TableHead>
+                    {table.loCodes.map((code) => (
+                      <TableCell key={code}>
+                        <Cell cell={row.cells[`lo:${code}`]} />
+                      </TableCell>
+                    ))}
+                    {table.poCodes.map((code) => (
+                      <TableCell key={code}>
+                        <Cell cell={row.cells[`course_po:${code}`]} />
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 ))}
-                {table.poCodes.map((code) => (
-                  <TableCell key={code}>
-                    <Cell cell={row.cells[`course_po:${code}`]} />
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </section>
   );

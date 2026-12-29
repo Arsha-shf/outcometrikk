@@ -560,7 +560,10 @@ function Shell({
         }
       />
       {data?.read_only && (
-        <p role="status" className="rounded-md border p-3 text-sm">
+        <p
+          role="status"
+          className="rounded-[var(--radius-card)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] px-4 py-3 text-sm shadow-[var(--elevation-raised,var(--shadow-sm))]"
+        >
           This is a past term. You can review grades and syllabi but not change
           them.
         </p>

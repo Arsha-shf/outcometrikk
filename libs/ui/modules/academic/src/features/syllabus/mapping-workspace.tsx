@@ -46,7 +46,7 @@ export function SyllabusMappingWorkspace({
 
   return (
     <section className="flex flex-col gap-5" aria-label="Mapping studio">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/70 pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--radius-card)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] px-5 py-4 shadow-[var(--elevation-raised,var(--shadow-sm))]">
         <div className="space-y-1">
           <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
             Course design

@@ -2,6 +2,10 @@
 
 import { useId, useState } from 'react';
 import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
   GradeDistributionChart,
   NativeSelect,
   NativeSelectOption,
@@ -25,11 +29,11 @@ export function GradeDistribution({
   if (!assessment) return null;
   const { counts, excluded } = gradeDistribution(assessment, grades, activeIds);
   return (
-    <section aria-labelledby={`${id}-h`} className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={`${id}-h`} className="text-section-title">
+    <Card className="gap-0 overflow-hidden" aria-labelledby={`${id}-h`}>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 bg-muted/25 py-4">
+        <CardTitle id={`${id}-h`} className="text-base">
           Grade distribution
-        </h2>
+        </CardTitle>
         <div className="flex items-center gap-2 text-sm">
           <label htmlFor={id}>Assessment</label>
           <NativeSelect
@@ -45,12 +49,14 @@ export function GradeDistribution({
             ))}
           </NativeSelect>
         </div>
-      </div>
-      <GradeDistributionChart
-        label={`Grades for ${assessment.title}, as percent of ${assessment.points_possible} points`}
-        counts={counts}
-        excluded={excluded}
-      />
-    </section>
+      </CardHeader>
+      <CardContent className="pt-5">
+        <GradeDistributionChart
+          label={`Grades for ${assessment.title}, as percent of ${assessment.points_possible} points`}
+          counts={counts}
+          excluded={excluded}
+        />
+      </CardContent>
+    </Card>
   );
 }

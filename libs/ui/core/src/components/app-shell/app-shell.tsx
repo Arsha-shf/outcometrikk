@@ -169,7 +169,7 @@ export function AppShellContent({
       <div
         data-slot="role-sidebar-content"
         className={cn(
-          'mx-auto w-full max-w-7xl px-5 py-6 sm:px-8 lg:px-10 lg:py-8',
+          'mx-auto min-h-[calc(100svh-3.5rem)] w-full max-w-7xl bg-[var(--surface-tray)]/20 px-5 py-6 sm:px-8 lg:px-10 lg:py-8',
           containerClassName,
         )}
       >

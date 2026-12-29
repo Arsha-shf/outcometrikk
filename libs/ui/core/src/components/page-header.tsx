@@ -15,7 +15,7 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border pb-4">
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 rounded-[var(--radius-card,10px)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] px-5 py-4 shadow-[var(--elevation-raised,var(--shadow-sm))]">
       <div className="min-w-0 space-y-1">
         <h1
           id={titleId}

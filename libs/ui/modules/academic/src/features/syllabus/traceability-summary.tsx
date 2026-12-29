@@ -21,7 +21,7 @@ export const TraceabilitySummarySection = memo(
       <>
         {liveDiagnostics.traceabilityRows.length > 0 && (
           <div
-            className="flex flex-col gap-2 border-t pt-3"
+            className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] p-5 shadow-[var(--elevation-raised,var(--shadow-sm))]"
             aria-label="Equivalent traceability summary table"
           >
             <h5 className="text-sm font-medium">
@@ -93,7 +93,7 @@ export const TraceabilitySummarySection = memo(
         )}
 
         <div
-          className="flex flex-col gap-2 border-t pt-3 text-sm"
+          className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] p-5 text-sm shadow-[var(--elevation-raised,var(--shadow-sm))]"
           aria-label="Mapping diagnostics"
         >
           <div className="flex flex-wrap items-center gap-2">

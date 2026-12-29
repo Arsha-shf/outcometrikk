@@ -78,7 +78,7 @@ export const ALoMatrixSection = memo(function ALoMatrixSection({
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border/80 bg-muted/15 p-4"
+      className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--hairline,var(--border))] bg-[var(--surface-panel,var(--card))] p-5 shadow-[var(--elevation-raised,var(--shadow-sm))]"
       noValidate
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
