@@ -29,29 +29,18 @@ import {
   type ProvisionalCell,
 } from './provisional-rows';
 
-function heatStyle(value: string) {
-  const numeric = Number(value);
-  if (!Number.isFinite(numeric)) return undefined;
-  const opacity =
-    numeric >= 85 ? 18 : numeric >= 70 ? 14 : numeric >= 55 ? 10 : 6;
-  return {
-    backgroundColor: `color-mix(in oklab, var(--chart-value) ${opacity}%, var(--surface-panel))`,
-  };
-}
-
 function Cell({ cell }: { cell: ProvisionalCell | undefined }) {
   if (!cell) return <span className="text-muted-foreground">—</span>;
   const numericValue = Number(cell.text);
   const hasMeter = cell.tone === 'value' && Number.isFinite(numericValue);
   return (
     <div
-      className={`relative flex min-h-9 min-w-16 flex-col justify-center overflow-hidden rounded-md border px-2 py-1 ${cell.tone === 'value' ? 'border-[var(--hairline)]' : cell.tone === 'blocked' ? 'border-[var(--status-danger-border)] bg-[color-mix(in_oklab,var(--status-danger-bg)_60%,var(--surface-panel))]' : 'border-dashed border-border/70 bg-muted/30'}`}
-      style={cell.tone === 'value' ? heatStyle(cell.text) : undefined}
+      className={`relative flex min-h-9 min-w-16 flex-col justify-center overflow-hidden px-2 py-1 ${cell.tone === 'value' ? '' : cell.tone === 'blocked' ? 'rounded-md border border-[var(--status-danger-border)] bg-[color-mix(in_oklab,var(--status-danger-bg)_60%,var(--surface-panel))]' : 'rounded-md border border-dashed border-border/70 bg-muted/30'}`}
     >
       {hasMeter && (
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-[var(--chart-value)] opacity-60"
+          className="absolute inset-x-2 bottom-0 h-0.5 origin-left bg-[var(--chart-value)] opacity-55"
           style={{ width: `${Math.max(0, Math.min(100, numericValue))}%` }}
         />
       )}
